@@ -7,14 +7,14 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
-WIDTH, HEIGHT = 3600, 2250
-PPU = 100  # Same pixels per model unit as the side plate.
-# Image coordinates of each specimen and the baseline area for its caption.
+WIDTH, HEIGHT = 3840, 2660
+PPU = 100
+# Centre of each specimen and caption baseline in image coordinates.
 LAYOUT = [
-    (186, 396, 538), (441, 396, 538), (730, 396, 538),
-    (1080, 396, 538), (1528, 396, 538),
-    (443, 850, 1067), (1298, 850, 1067),
-    (911, 1630, 2121), (2690, 1090, 2121),
+    (224, 440, 614), (514, 440, 614), (841, 440, 614),
+    (1225, 440, 614), (1682, 440, 614),
+    (492, 966, 1224), (1420, 966, 1224),
+    (1000, 1911, 2518), (2872, 1364, 2518),
 ]
 
 
@@ -92,74 +92,139 @@ def render_top():
 
 
 def typeset(plate, labels):
-    """Match the side sheet's typography and ocean palette without running its exporter."""
-    from math import exp, sin
-    import random
-    from PIL import Image, ImageDraw, ImageFont
+    """Deep water, engraved currents and the two scales of the field guide."""
+    from math import cos, exp, pi, sin
+    from random import Random
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-    ivory, gold, aqua, rule = '#F2FBFA', '#FFD383', '#87D7DE', '#33596D'
+    gold, jade, ivory = '#FFD389', '#8CDED8', '#FFF6DE'
 
-    def font(size, cn=False):
-        face = 'Hiragino Sans GB' if cn else 'Avenir Next'
-        return ImageFont.truetype(f'/System/Library/Fonts/{face}.ttc', size, index=2)
+    def font(size, face='Avenir Next', index=2):
+        return ImageFont.truetype(f'/System/Library/Fonts/{face}.ttc', size, index=index)
 
-    # Soft bands of light, suspended particles and a wave along the lower edge.
-    sea = Image.new('RGB', (WIDTH // 8, HEIGHT // 8))
-    for j in range(sea.height):
-        y = j / sea.height
-        for i in range(sea.width):
-            x = i / sea.width
-            light = exp(-((x - .36) ** 2 * 5 + y * y * 6))
-            haze = exp(-((x - .79) ** 2 * 20 + (y - .57) ** 2 * 12))
-            beam = (max(0, sin(49 * (x + .29 * y))) ** 5
-                    + .8 * max(0, sin(92 * (x + .31 * y))) ** 7) * light
-            sea.putpixel((i, j), (int(6 + 2 * light + 6 * haze),
-                                  int(21 + 36 * light + 19 * haze + 6 * beam),
-                                  int(43 + 33 * light + 24 * haze + 6 * beam)))
-    im = sea.resize((WIDTH, HEIGHT), Image.Resampling.BICUBIC)
-    pen = ImageDraw.Draw(im, 'RGBA')
-    rng = random.Random(66)
-    for _ in range(1850):
-        x, y = rng.randrange(WIDTH), rng.randrange(HEIGHT)
-        r = rng.choice([1, 1, 1, 2, 3, 4])
-        pen.ellipse((x-r, y-r, x+r, y+r), fill=(160, 231, 247, rng.randrange(12, 72)))
-    for j in range(12):
-        pen.line([(x, HEIGHT + 3 - j * 3 + 15 * sin(x / 232 + j * .095)
-                   + 10 * sin(x / 478)) for x in range(0, WIDTH, 3)],
-                 fill=(73, 180, 212, 55 - j * 3), width=2)
+    def song(size):
+        return font(size, 'Supplemental/Songti', 0)
+
+    def star(draw, x, y, r, color):
+        draw.polygon([(x+cos(a*pi/4)*r*(.26 if a%2 else 1),
+                       y+sin(a*pi/4)*r*(.26 if a%2 else 1)) for a in range(8)], fill=color)
+
+    def water(w, h, overview):
+        small = Image.new('RGB', (w//7, h//7))
+        for j in range(small.height):
+            y = j / small.height
+            for i in range(small.width):
+                x = i / small.width
+                light = exp(-6*(x-.16)**2 - 11*(y+.08)**2)
+                tide = exp(-17*(x-.24)**2 - 16*(y-.74)**2)
+                sun = exp(-24*(x-.76)**2 - 12*(y-.5)**2)
+                ray = light*(max(0,sin(63*x+23*y))**4 + .54*max(0,sin(97*x+39*y))**3)
+                small.putpixel((i,j), (int(4+2*light+4*tide+23*sun),
+                                       int(17+45*light+25*tide+18*sun+6*ray),
+                                       int(39+43*light+39*tide+29*sun+7*ray)))
+        im = small.resize((w,h), Image.Resampling.BICUBIC)
+        pen = ImageDraw.Draw(im, 'RGBA')
+        rng = Random(37)
+        for _ in range(w*h//5800):
+            x, y = rng.randrange(w), rng.randrange(h)
+            r = rng.choice((1,1,2,2,3))
+            pen.ellipse((x-r,y-r,x+r,y+r), fill=(134,218,228,rng.randrange(14,84)))
+        # Drifting lines subtly frame the lower corners without crossing labels.
+        for direction in (1,-1):
+            for j in range(38):
+                pts=[]
+                for i in range(420):
+                    t=i/419
+                    x=1200*t
+                    y=h+87-471*(1-t)**2 + (j-17)*(4+5*sin(t*6+.8)) + 114*sin(7*t+j*.019)
+                    pts.append((x if direction==1 else w-x,y))
+                pen.line(pts,fill=(55,180,214,66 if j%6==0 else 32),width=2)
+        if overview:
+            for (x,y,_),r,color in zip(LAYOUT[-2:],(465,778),[(109,221,228),(255,202,134)]):
+                for radius,alpha in [(r,55),(r+21,29),(.74*r,26)]:
+                    pen.ellipse((x-radius,y-radius,x+radius,y+radius),outline=(*color,alpha),width=2)
+                for i in range(120):
+                    theta=i*pi/60
+                    def radial(dist):
+                        return x+cos(theta)*dist,y+sin(theta)*dist
+                    pen.line([radial(r+5),radial(r+(37 if i%5==0 else 14))],fill=(*color,67),width=2)
+                    if i%15==0:
+                        star(pen,*radial(r),14,(*color,177))
+                for _ in range(26):
+                    theta=rng.random()*2*pi
+                    d=rng.uniform(.59,1.14)*r
+                    star(pen,x+d*cos(theta),y+d*sin(theta),rng.randrange(4,11),(*color,124))
+        return im
+
+    def header(im, overview):
+        w=im.width
+        pen=ImageDraw.Draw(im,'RGBA')
+        # Sun over a wave, drawn at the same weight as the caption ornaments.
+        pen.arc((94,80,213,199),180,360,fill=gold,width=5)
+        pen.arc((116,102,191,177),180,360,fill=gold,width=3)
+        for j in range(4):
+            pen.line([(86+i,152+j*12+6*sin(i/20+j*.35)) for i in range(136)],fill=jade,width=3)
+        pen.text((262,132),'大鱼吞噬进化',font=song(109),fill=ivory,anchor='lm')
+        pen.line((970,93,970,181),fill=(251,219,153,153),width=2)
+        pen.text((1024,137),'扶 摇 出 海',font=song(56),fill=gold,anchor='lm')
+        pen.text((w-100,132),'九阶图鉴   ·   同比例俯视' if overview else '九阶图鉴   ·   俯视放大',
+                 font=song(52),fill=ivory,anchor='rm')
+        if overview:
+            # Four units on this ruler match the shark's full length.
+            x=w-1260
+            for j in range(5):
+                xx=x+j*PPU
+                pen.line((xx,155,xx,134 if j%2==0 else 142),fill=jade,width=3)
+                if j%2==0:
+                    pen.text((xx,109),str(j)+'×' if j else '0',font=font(29),fill=jade,anchor='mm')
+            pen.line((x,155,x+PPU*4,155),fill=jade,width=3)
+        pen.line((94,257,w-94,257),fill=(255,218,146,101),width=2)
+        for x in [94,w-94]:
+            star(pen,x,257,12,gold)
+
+    def label(im,x,y,i,hero=False):
+        number,name=labels[i].split()
+        pen=ImageDraw.Draw(im,'RGBA')
+        nf,cf=font(46 if hero else 40),song(66 if hero else 55)
+        split=x+(pen.textlength(number,nf)-pen.textlength(name,cf))/2
+        pen.text((split-12,y),number,font=nf,fill=gold,anchor='rm')
+        pen.text((split+10,y-3),name,font=cf,fill=ivory,anchor='lm')
+        pen.text((x,y+64),f'{2**(i/2):.2f} ×',font=font(37),fill=jade,anchor='mm')
+        if hero:
+            for s in (-1,1):
+                pen.line((x+s*128,y,x+s*285,y),fill=(255,215,154,102),width=2)
+                star(pen,x+s*128,y,10,gold)
+
+    def place(im,layer,x=0,y=0):
+        mask=layer.getchannel('A')
+        shadow=mask.filter(ImageFilter.GaussianBlur(19)).point(lambda v: v*.54)
+        im.paste((0,6,22),(x,y+19,x+layer.width,y+layer.height+19),shadow)
+        im.paste(layer,(x,y),mask)
+
+    im=water(WIDTH,HEIGHT,True)
+    header(im,True)
     with Image.open(plate) as layer:
-        im.paste(layer, mask=layer.getchannel('A'))
+        place(im,layer)
+    pen=ImageDraw.Draw(im,'RGBA')
+    for y in (728,1341):
+        pen.line((94,y,1906,y), fill=(132,223,221,50), width=2)
+        star(pen,1000,y,10,(155,223,217,162))
+    for i,(x,_,y) in enumerate(LAYOUT):
+        label(im,x,y,i,i>=7)
+    im.save(OUT/'top-contact-sheet.png')
 
-    pen = ImageDraw.Draw(im)
-    pen.text((89, 119), '大鱼吞噬进化', font=font(92, True), fill=ivory, anchor='lm')
-    pen.line((698, 80, 698, 162), fill=aqua, width=3)
-    pen.text((755, 96), '扶摇出海', font=font(46, True), fill=gold, anchor='lm')
-    pen.text((757, 155), 'A   /   0 1   —   0 9', font=font(26), fill=aqua, anchor='lm')
-    pen.text((3510, 123), '九阶体长对照   /   同比例俯视',
-             font=font(39, True), fill=aqua, anchor='rm')
-    pen.line((90, 233, 3510, 233), fill=rule, width=2)
-    for y in (648, 1160):
-        pen.line((90, y, 1770, y), fill=rule, width=2)
-    pen.line((1820, 290, 1820, 2170), fill=rule, width=2)
-
-    # The scale bar spans the full X extent of the ninth stage.
-    start = LAYOUT[-1][0] - 8 * PPU
-    pen.line((start, 1920, start + 16 * PPU, 1920), fill=rule, width=3)
-    for n in range(17):
-        x = start + n * PPU
-        major = n % 4 == 0
-        pen.line((x, 1920, x, 1892 if major else 1906), fill=aqua if major else rule, width=3)
-        if major:
-            pen.text((x, 1960), f'{n} ×' if n else '0', font=font(29), fill=aqua, anchor='mm')
-
-    number_font, name_font, scale_font = font(43), font(47, True), font(32)
-    for i, ((x, _, y), caption) in enumerate(zip(LAYOUT, labels)):
-        number, name = caption.split()
-        split = x + (pen.textlength(number, number_font) - pen.textlength(name, name_font)) / 2
-        pen.text((split - 9, y), number, font=number_font, fill=gold, anchor='rm')
-        pen.text((split + 9, y), name, font=name_font, fill=ivory, anchor='lm')
-        pen.text((x, y + 54), f'{2 ** (i / 2):.2f} ×', font=scale_font, fill=aqua, anchor='mm')
-    im.save(OUT / 'top-contact-sheet.png')
+    # A separate nine-up proof keeps the small stages easy to inspect.
+    im=water(3000,2830,False)
+    header(im,False)
+    for i in range(9):
+        path, = OUT.glob(f'top-{i+1:02d}-*.png')
+        x,y=540+960*(i%3),600+835*(i//3)
+        with Image.open(path) as src:
+            tile=src.crop(src.getchannel('A').getbbox())
+            tile.thumbnail((820,582),Image.Resampling.LANCZOS)
+            place(im,tile,x-tile.width//2,y-tile.height//2)
+        label(im,x,y+360,i)
+    im.save(OUT/'top-detail-sheet.png')
 
 
 if __name__ == '__main__':
