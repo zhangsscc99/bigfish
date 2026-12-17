@@ -10,7 +10,8 @@
 - [第一轮](cover/round1-mobile.png)移除说明卡片，手绘两行倾斜标题，配金色副标题和鱼鳍轮廓的按钮。竖屏依次排标题、追逐场景、进化图和操作区，横屏把操作区与标题放在左侧，空出右侧光束给鲲。
 - 第二轮错开鲲与金鱼，拆开相邻字的笔画，增加飞溅、气泡、尾流和错相游动。保留一行摇杆与吞噬提示，避免写死摇杆位置。
 - 第三轮放大末阶、调整进化图间距、压暗提示背后的珊瑚，复查小屏、横竖平板及手机横屏，压缩 WebP。
-- 第四轮接入新八阶顺序（鲲 → 鹏 → 神龙）：重跑 `scripts/cover-chain.mjs` 更新 `public/cover/evolution.webp`，对侧视边距较宽的第 7 阶鹏做独立放大补偿（`1.60×`），为第 8 阶神龙（占画幅 `90%`）按 `1.08×` 取景并保留金色外发光，避免裁切同时突出终阶气势；同步更新 `index.html` 进化图 `alt` 文案与通关文案。
+- 第四轮接入新八阶顺序（鲲 → 鹏 → 神龙）：重跑 `scripts/cover-chain.mjs` 更新 `public/cover/evolution.webp`，对侧视边距较宽的第 7 阶鹏做独立放大补偿（`1.60×`），为第 8 阶神龙按 `1.08×` 取景并保留金色外发光，避免裁切同时突出终阶气势；同步更新 `index.html` 进化图 `alt` 文案与通关文案。
+- 第五轮换装「按图一重做的环日神龙」（`e64f3f3`）：基于新的 `assets/renders/stage-08-shenlong.png`（盘绕墨鳞 + 象牙白腹带 + 朱红长鬃）重跑 `scripts/cover-chain.mjs` 生成新版 `public/cover/evolution.webp` 并刷新三端实拍截图；封面主视觉与构图零冲突无需改动，象牙白腹带与朱红长鬃在深海暗底上辨识度更高。
 
 ## 实现与改图
 
@@ -32,13 +33,13 @@ node scripts/cover-chain.mjs
 
 对照 `e794507` 和本分支的生产构建。Mac 上用 Vite preview 走本地回环，Playwright Chromium 160.0.8195.19，每组 7 个新浏览器上下文取中位数，手机模拟触屏、DPR 2，桌面 DPR 1。未限速。FCP 是首次内容绘制，load 是导航起点到 loadEventEnd，均以毫秒计。该结果只描述本机浏览器，不推算线上弱网或真机耗时。
 
-| 视口 | 旧封面基线 → 新八阶响应体 (B) | 本轮变化 | FCP (ms) | load (ms) |
+| 视口 | 上轮基线 → 环日神龙版响应体 (B) | 本轮变化 | FCP (ms) | load (ms) |
 | --- | --- | --- | --- | --- |
-| 390×844 | 595,657 → 608,516 | +12.6 KiB（其中 `evolution.webp` 仅 `+1.6 KiB`：`38,526 → 40,198 B`） | 28 | 21.5 |
-| 360×740 | 595,657 → 608,516 | +12.6 KiB | 28 | 22.6 |
-| 1280×720 | 609,749 → 622,608 | +12.6 KiB | 32 | 22.4 |
+| 390×844 | 608,516 → 611,483 | `+2.9 KiB`（其中 `evolution.webp` 为 `+2.16 KiB`：`40,198 → 42,410 B`，其余为渲染器旋转策略 +0.74 KiB） | 28 | 20.6 |
+| 360×740 | 608,516 → 611,483 | `+2.9 KiB` | 28 | 20.3 |
+| 1280×720 | 622,608 → 625,575 | `+2.9 KiB` | 28 | 19.5 |
 
-体积为导航与首屏资源的 `decodedBodySize` 之和，含 HTML、样式、脚本、画面和原有首阶生态资源，按 HTTP 解压后的文件大小计，不含请求头。本轮对封面的唯一体积变化是 `public/cover/evolution.webp` 从 `38,526 B` 变为 `40,198 B`（`+1,672 B`），其余差值来自此前合入 `main` 的无损性能引擎脚本，首屏体积预算完整守住。截图不进入 dist。
+体积为导航与首屏资源的 `decodedBodySize` 之和，含 HTML、样式、脚本、画面和原有首阶生态资源，按 HTTP 解压后的文件大小计，不含请求头。本轮对封面的唯一图片体积变化是 `public/cover/evolution.webp` 从 `40,198 B` 变为 `42,410 B`（`+2,212 B`），首屏仍无任何高阶精灵表请求，体积预算完整守住。截图不进入 dist。
 
 ## 重建截图及验证
 
@@ -53,29 +54,29 @@ node e2e/verify-game.mjs && node e2e/verify-game.mjs
 
 ## 回归记录
 
-连续两次执行更新后的 `node e2e/verify-game.mjs`（覆盖新八阶、神龙 1.30× 实测比例/动画/不裁切/不挡 HUD 与摇杆、封面八阶演化图末位神龙及手机 CPU 4× 后期性能）。
+连续两次执行更新后的 `node e2e/verify-game.mjs`（覆盖环日神龙精灵 `1016px` 像素/日轮特征与 `top-08-shenlong.png` 一致性、`upright-bank` 旋转策略与 360° 手感、神龙 1.30× 实测比例/36 帧动画/不裁切/不挡 HUD 与摇杆、第 7 阶对神龙屏边预警、封面末位象牙白腹带与朱红长鬃及手机 CPU 4× 后期性能）。
 
 第 1 次
 
 ```text
 {
-  "totalAssertions": 325,
+  "totalAssertions": 375,
   "desktopSummary": {
     "label": "Desktop",
-    "assertions": 155,
+    "assertions": 180,
     "initialRequests": 17,
-    "initialKB": 608,
+    "initialKB": 610.9,
     "fps": 60.4
   },
   "mobileSummary": {
     "label": "Mobile",
-    "assertions": 170,
+    "assertions": 195,
     "initialRequests": 17,
-    "initialKB": 594.3,
-    "fps": 60.3,
+    "initialKB": 597.2,
+    "fps": 60.4,
     "latePerfSummary": {
-      "s7": { "fps": 60, "p50": 16.7, "p95": 16.7, "p99": 16.8, "long33Pct": 0, "rgbaMB": 34.7 },
-      "s8": { "fps": 60, "p50": 16.7, "p95": 16.7, "p99": 16.8, "long33Pct": 0, "rgbaMB": 22.27 }
+      "s7": { "fps": 60, "p50": 16.7, "p95": 16.7, "p99": 16.8, "long33Pct": 0, "rgbaMB": 35.42 },
+      "s8": { "fps": 60, "p50": 16.7, "p95": 16.8, "p99": 16.8, "long33Pct": 0, "rgbaMB": 22.69 }
     }
   }
 }
@@ -86,23 +87,23 @@ ALL E2E CHECKS PASSED!
 
 ```text
 {
-  "totalAssertions": 325,
+  "totalAssertions": 375,
   "desktopSummary": {
     "label": "Desktop",
-    "assertions": 155,
+    "assertions": 180,
     "initialRequests": 17,
-    "initialKB": 608,
-    "fps": 60.3
+    "initialKB": 610.9,
+    "fps": 60.4
   },
   "mobileSummary": {
     "label": "Mobile",
-    "assertions": 170,
+    "assertions": 195,
     "initialRequests": 17,
-    "initialKB": 594.3,
-    "fps": 61,
+    "initialKB": 597.2,
+    "fps": 61.2,
     "latePerfSummary": {
-      "s7": { "fps": 58.8, "p50": 16.7, "p95": 16.7, "p99": 33.3, "long33Pct": 0.71, "rgbaMB": 34.7 },
-      "s8": { "fps": 60, "p50": 16.7, "p95": 16.7, "p99": 16.8, "long33Pct": 0, "rgbaMB": 22.27 }
+      "s7": { "fps": 60, "p50": 16.7, "p95": 16.7, "p99": 16.8, "long33Pct": 0, "rgbaMB": 35.42 },
+      "s8": { "fps": 60, "p50": 16.7, "p95": 16.8, "p99": 16.8, "long33Pct": 0, "rgbaMB": 22.69 }
     }
   }
 }

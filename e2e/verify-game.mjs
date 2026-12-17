@@ -291,6 +291,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     let left = 6;
     const slotOpaqueCounts = [];
     let lastSlotCrimsonPixels = 0;
+    let lastSlotIvoryPixels = 0;
     for (let i = 0; i < widths.length; i++) {
       const x0 = left;
       const x1 = left + widths[i];
@@ -300,8 +301,18 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
           const idx = (y * c.width + x) * 4;
           if (data[idx + 3] >= 128) {
             opaque++;
-            if (i === 7 && data[idx] > 140 && data[idx] > data[idx + 1] + 40 && data[idx] > data[idx + 2] + 40) {
-              lastSlotCrimsonPixels++;
+            if (i === 7) {
+              if (data[idx] > 140 && data[idx] > data[idx + 1] + 40 && data[idx] > data[idx + 2] + 40) {
+                lastSlotCrimsonPixels++;
+              }
+              if (
+                data[idx] > 195 &&
+                data[idx + 1] > 190 &&
+                data[idx + 2] > 165 &&
+                Math.abs(data[idx] - data[idx + 1]) < 35
+              ) {
+                lastSlotIvoryPixels++;
+              }
             }
           }
         }
@@ -316,6 +327,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       alt: img.getAttribute('alt') || '',
       slotOpaqueCounts,
       lastSlotCrimsonPixels,
+      lastSlotIvoryPixels,
     };
   });
   check(
@@ -335,6 +347,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(
     coverChainCheck.lastSlotCrimsonPixels >= 40,
     `8th slot of cover evolution.webp must depict crimson-maned Shenlong, got ${coverChainCheck.lastSlotCrimsonPixels} crimson pixels`
+  );
+  check(
+    coverChainCheck.lastSlotIvoryPixels >= 500,
+    `8th slot of cover evolution.webp must depict rebuilt ivory-bellied Shenlong, got ${coverChainCheck.lastSlotIvoryPixels} ivory pixels`
   );
 
   // Start game via button
@@ -957,7 +973,12 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `Enlarged Stage 8 subject must stay clear of joystick (dist=${distCenterToJoy.toFixed(0)}px vs needed=${(s8HalfSpanPx + joyRect.width * 0.5 + 30).toFixed(0)}px)`
   );
 
-  // Live Stage 8 Shenlong verification: real measured ratio, animation playing, unclipped & clear of HUD/joystick
+  // Live Stage 8 Shenlong verification: real measured ratio, animation playing, new coiled-sun asset match,
+  // upright-bank rotation policy + 360° handling, unclipped & clear of HUD/joystick, and S7->S8 warning readability.
+  const srcShenlongDataUrl =
+    'data:image/png;base64,' +
+    fs.readFileSync(path.join(ROOT, 'assets/renders/top-08-shenlong.png')).toString('base64');
+
   await page.evaluate(() => {
     const dbg = window.__BIGFISH_DEBUG__;
     dbg.startGame(612);
@@ -992,7 +1013,59 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   );
   const frameA = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.animFrame);
   await page.waitForTimeout(220);
-  const shenlongLive = await page.evaluate(async () => {
+
+  // Verify Stage 8 360° steering feel + upright-bank rotation policy across 4 headings (R / D / L / U)
+  const s8SteerCheck = await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    const policy = dbg.getShenlongRotationPolicy();
+    const dirs = [
+      { name: 'R', x: 1, y: 0, ang: 0 },
+      { name: 'D', x: 0, y: 1, ang: Math.PI / 2 },
+      { name: 'L', x: -1, y: 0, ang: Math.PI },
+      { name: 'U', x: 0, y: -1, ang: -Math.PI / 2 },
+    ];
+    const results = [];
+    for (const d of dirs) {
+      dbg.clearCreatures();
+      const snap = dbg.stepSeconds(0.35, { x: d.x, y: d.y });
+      const velAng = Math.atan2(snap.player.vy, snap.player.vx);
+      const renderAng = dbg.getRenderAngle('shenlong', snap.player.heading, snap.time);
+      results.push({
+        name: d.name,
+        targetAng: d.ang,
+        heading: snap.player.heading,
+        velAng,
+        renderAngDeg: (renderAng * 180) / Math.PI,
+      });
+    }
+    // End facing Left (pi) so live canvas pixel check confirms coiled-sun emblem stays upright & unclipped
+    const leftSnap = dbg.stepSeconds(0.35, { x: -1, y: 0 });
+    const pengLeftRenderDeg = (dbg.getRenderAngle('peng', Math.PI, leftSnap.time) * 180) / Math.PI;
+    // Sample central sun disc directly from live game canvas
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const dpr = canvas.width / window.innerWidth;
+    const cx = Math.round(window.innerWidth * 0.5 * dpr);
+    const cy = Math.round(window.innerHeight * 0.5 * dpr);
+    const halfPatch = Math.max(4, Math.round(10 * dpr));
+    const patch = ctx.getImageData(cx - halfPatch, cy - halfPatch, halfPatch * 2, halfPatch * 2).data;
+    let crimsonPx = 0;
+    let totalPx = 0;
+    for (let i = 0; i < patch.length; i += 4) {
+      totalPx++;
+      if (patch[i] > 110 && patch[i] - patch[i + 1] > 65 && patch[i] - patch[i + 2] > 55) {
+        crimsonPx++;
+      }
+    }
+    return {
+      policy,
+      results,
+      pengLeftRenderDeg,
+      canvasCenterCrimsonRatio: crimsonPx / Math.max(1, totalPx),
+    };
+  });
+
+  const shenlongLive = await page.evaluate(async (srcDataUrl) => {
     const st = window.__BIGFISH_DEBUG__.getState();
     const manifest = await fetch('./sprites/manifest.json').then((r) => r.json());
     const sMeta = manifest.stages.shenlong;
@@ -1001,15 +1074,102 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const bodyLenPx = st.player.length * ppu;
     const pengLenPx = st.stagesConfig[6].length * ppu;
     const cellDrawPx = sMeta.worldSpan * ppu;
-    const halfCell = cellDrawPx * 0.5;
+    const prowArcRadiusPx = st.player.length * ppu * 0.57 + 7;
+    const halfCell = Math.max(cellDrawPx * 0.5, prowArcRadiusPx);
     const cx = window.innerWidth * 0.5;
     const cy = window.innerHeight * 0.5;
     const hud = document.getElementById('hud').getBoundingClientRect();
     const joy = document.getElementById('joystick-base').getBoundingClientRect();
+
+    // Load source top-08-shenlong.png, packed shenlong-still.webp, and sheet-0 frame 0 to verify pixel match
+    const loadImg = (url) =>
+      new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = url;
+      });
+    const measureFeatures = (img, sx, sy, sw, sh) => {
+      const c = document.createElement('canvas');
+      c.width = sw;
+      c.height = sh;
+      const g = c.getContext('2d');
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      const data = g.getImageData(0, 0, sw, sh).data;
+      let minX = sw,
+        minY = sh,
+        maxX = -1,
+        maxY = -1;
+      for (let y = 0; y < sh; y += 2) {
+        for (let x = 0; x < sw; x += 2) {
+          if (data[(y * sw + x) * 4 + 3] >= 128) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      // Sample center 8%x8% patch (the crimson sun disc of the coiled dragon)
+      const pw = Math.max(8, Math.floor(sw * 0.08));
+      const ph = Math.max(8, Math.floor(sh * 0.08));
+      const x0 = Math.floor((sw - pw) * 0.5);
+      const y0 = Math.floor((sh - ph) * 0.5);
+      let rSum = 0,
+        gSum = 0,
+        bSum = 0,
+        opaque = 0,
+        count = 0;
+      for (let y = y0; y < y0 + ph; y++) {
+        for (let x = x0; x < x0 + pw; x++) {
+          const idx = (y * sw + x) * 4;
+          count++;
+          if (data[idx + 3] >= 200) opaque++;
+          rSum += data[idx];
+          gSum += data[idx + 1];
+          bSum += data[idx + 2];
+        }
+      }
+      return {
+        w: sw,
+        h: sh,
+        aspect: (maxY - minY + 1) / Math.max(1, maxX - minX + 1),
+        centerOpaqueRatio: opaque / Math.max(1, count),
+        centerAvgR: rSum / Math.max(1, count),
+        centerAvgG: gSum / Math.max(1, count),
+        centerAvgB: bSum / Math.max(1, count),
+      };
+    };
+
+    const [srcImg, stillImg, sheet0Img] = await Promise.all([
+      loadImg(srcDataUrl),
+      loadImg(`./${sMeta.still}`),
+      loadImg(`./${sMeta.sheets[0]}`),
+    ]);
+    const srcFeat = measureFeatures(srcImg, 0, 0, srcImg.naturalWidth, srcImg.naturalHeight);
+    const stillFeat = measureFeatures(stillImg, 0, 0, stillImg.naturalWidth, stillImg.naturalHeight);
+    const sheet0Feat = measureFeatures(sheet0Img, 0, 0, sMeta.cellSize, sMeta.cellSize);
+
+    // Confirm nearby Stage 5-8 creatures are visible in Stage 8 camera framing
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.stepSeconds(1.8, { x: 0.4, y: 0 });
+    const ecoState = dbg.getState();
+    const halfWUnits = (window.innerWidth / ecoState.camera.ppu) * 0.5;
+    const halfHUnits = (window.innerHeight / ecoState.camera.ppu) * 0.5;
+    const nearbyVisible = ecoState.creatures.filter(
+      (c) =>
+        c.stage >= 5 &&
+        Math.abs(c.x - ecoState.camera.x) <= halfWUnits * 1.15 &&
+        Math.abs(c.y - ecoState.camera.y) <= halfHUnits * 1.15
+    ).length;
+
     return {
       stage: st.player.stage,
       slug: st.player.slug,
       name: st.player.name,
+      cellSize: sMeta.cellSize,
+      worldSpan: sMeta.worldSpan,
+      sheetCount: sMeta.sheets.length,
       animFrame: st.player.animFrame,
       animatedLoaded: st.loadedSprites.some((s) => s.slug === 'shenlong' && s.animated),
       measuredRatio: sMeta.measuredLengthUnits / pMeta.measuredLengthUnits,
@@ -1025,12 +1185,57 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       clearOfJoystick:
         Math.hypot(cx - (joy.x + joy.width * 0.5), cy - (joy.y + joy.height * 0.5)) >
         halfCell + joy.width * 0.5 + 30,
+      srcFeat,
+      stillFeat,
+      sheet0Feat,
+      nearbyVisible,
+    };
+  }, srcShenlongDataUrl);
+
+  // Verify Stage 7 Peng still receives readable offscreen edge warning against approaching Stage 8 Shenlong
+  const s7WarnCheck = await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.startGame(613);
+    dbg.clearCreatures();
+    dbg.setStartGrace(0);
+    dbg.setInvuln(120);
+    for (const [st, count] of [
+      [1, 4],
+      [2, 5],
+      [3, 6],
+      [4, 7],
+      [5, 8],
+      [6, 9],
+    ]) {
+      dbg.clearCreatures();
+      for (let i = 0; i < count; i++) {
+        dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+        dbg.stepSeconds(0.12, { x: 1, y: 0 });
+      }
+    }
+    dbg.clearCreatures();
+    dbg.setInvuln(0);
+    dbg.stepSeconds(2.0, { x: 0, y: 0 });
+    dbg.clearCreatures();
+    const st = dbg.getState();
+    const halfW = (window.innerWidth / st.camera.ppu) * 0.5;
+    dbg.spawnCreature({ stage: 8, offsetX: halfW + 12, offsetY: 0, vx: -16, vy: 0 });
+    const after = dbg.stepSeconds(0.1, { x: 0, y: 0 });
+    const rightShenlongWarn = after.warnings.find((w) => w.stage === 8 && w.edge === 'right');
+    return {
+      playerStage: after.player.stage,
+      warningCount: after.warnings.length,
+      warningEdge: rightShenlongWarn?.edge || after.warnings[0]?.edge || null,
+      warningStage: rightShenlongWarn?.stage || after.warnings[0]?.stage || null,
     };
   });
+
   const animDelta = (shenlongLive.animFrame - frameA + 36) % 36;
   checkEq(shenlongLive.stage, 8, 'Live Stage 8 check should be at stage 8');
   checkEq(shenlongLive.slug, 'shenlong', 'Live Stage 8 slug must be shenlong');
   checkEq(shenlongLive.name, '神龙', 'Live Stage 8 name must be 神龙');
+  checkEq(shenlongLive.cellSize, 1016, `Rebuilt Shenlong cellSize must be 1016px, got ${shenlongLive.cellSize}`);
+  checkEq(shenlongLive.sheetCount, 4, `Rebuilt Shenlong must pack into 4 sheets, got ${shenlongLive.sheetCount}`);
   check(shenlongLive.animatedLoaded, 'Shenlong 36-frame animated sprite atlas must be loaded');
   check(animDelta >= 1.5, `Shenlong animation must be actively advancing, delta=${animDelta.toFixed(2)} frames`);
   check(
@@ -1041,11 +1246,67 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     shenlongLive.screenRatio >= 1.29 && shenlongLive.screenRatio <= 1.31,
     `On-screen Shenlong/Peng pixel length ratio must be ~1.30x, got ${shenlongLive.screenRatio.toFixed(4)}`
   );
+  // New coiled-sun Shenlong asset consistency vs assets/renders/top-08-shenlong.png
+  check(
+    shenlongLive.stillFeat.aspect >= 0.88 &&
+      Math.abs(shenlongLive.stillFeat.aspect - shenlongLive.srcFeat.aspect) <= 0.03,
+    `Packed shenlong-still aspect (${shenlongLive.stillFeat.aspect.toFixed(3)}) must match coiled-sun source (${shenlongLive.srcFeat.aspect.toFixed(3)})`
+  );
+  for (const [tag, feat] of [
+    ['shenlong-still.webp', shenlongLive.stillFeat],
+    ['shenlong-sheet-0.webp[0]', shenlongLive.sheet0Feat],
+  ]) {
+    check(
+      feat.centerOpaqueRatio >= 0.98 &&
+        feat.centerAvgR >= 130 &&
+        feat.centerAvgR - feat.centerAvgG >= 90 &&
+        feat.centerAvgR - feat.centerAvgB >= 90,
+      `${tag} center must depict opaque crimson sun disc, got opaque=${feat.centerOpaqueRatio.toFixed(2)} RGB=(${feat.centerAvgR.toFixed(0)},${feat.centerAvgG.toFixed(0)},${feat.centerAvgB.toFixed(0)})`
+    );
+    check(
+      Math.abs(feat.centerAvgR - shenlongLive.srcFeat.centerAvgR) <= 12 &&
+        Math.abs(feat.centerAvgG - shenlongLive.srcFeat.centerAvgG) <= 12 &&
+        Math.abs(feat.centerAvgB - shenlongLive.srcFeat.centerAvgB) <= 12,
+      `${tag} center RGB must match top-08-shenlong.png within 12, got (${feat.centerAvgR.toFixed(0)},${feat.centerAvgG.toFixed(0)},${feat.centerAvgB.toFixed(0)}) vs (${shenlongLive.srcFeat.centerAvgR.toFixed(0)},${shenlongLive.srcFeat.centerAvgG.toFixed(0)},${shenlongLive.srcFeat.centerAvgB.toFixed(0)})`
+    );
+  }
+  // Stage 8 rotation policy (upright-bank) + preserved 360° movement + live canvas crimson sun check
+  checkEq(
+    s8SteerCheck.policy?.mode,
+    'upright-bank',
+    `Shenlong rotation policy must be upright-bank, got ${JSON.stringify(s8SteerCheck.policy)}`
+  );
+  for (const r of s8SteerCheck.results) {
+    const vErr = angleDiffDeg(r.targetAng, r.velAng);
+    const hErr = angleDiffDeg(r.targetAng, r.heading);
+    check(vErr <= 6, `Stage 8 direction ${r.name} velocity angle err must be <=6°, got ${vErr.toFixed(1)}°`);
+    check(hErr <= 6, `Stage 8 direction ${r.name} heading angle err must be <=6°, got ${hErr.toFixed(1)}°`);
+    check(
+      Math.abs(r.renderAngDeg) <= 12,
+      `Stage 8 coiled-sun render angle on ${r.name} must stay upright (|deg|<=12°), got ${r.renderAngDeg.toFixed(1)}°`
+    );
+  }
+  check(
+    Math.abs(Math.abs(s8SteerCheck.pengLeftRenderDeg) - 180) <= 1,
+    `Stages 1-7 (e.g. Peng) must retain full 360° dorsal rotation, got ${s8SteerCheck.pengLeftRenderDeg.toFixed(1)}° at heading=pi`
+  );
+  check(
+    s8SteerCheck.canvasCenterCrimsonRatio >= 0.85,
+    `Live canvas center at Stage 8 must render crimson sun disc cleanly, got ratio=${s8SteerCheck.canvasCenterCrimsonRatio.toFixed(2)}`
+  );
   check(shenlongLive.insideViewport, `Shenlong sprite must not clip outside ${label} viewport`);
   check(shenlongLive.clearOfHud, `Shenlong sprite must not overlap top HUD on ${label}`);
   check(shenlongLive.clearOfJoystick, `Shenlong sprite must not overlap joystick on ${label}`);
+  check(
+    shenlongLive.nearbyVisible >= 2,
+    `Nearby high-tier creatures must remain visible in Stage 8 framing on ${label}, got ${shenlongLive.nearbyVisible}`
+  );
+  check(
+    s7WarnCheck.playerStage === 7 && s7WarnCheck.warningCount >= 1 && s7WarnCheck.warningStage === 8 && s7WarnCheck.warningEdge === 'right',
+    `Stage 7 Peng must receive readable right-edge warning for approaching Stage 8 Shenlong, got ${JSON.stringify(s7WarnCheck)}`
+  );
   console.log(
-    `[PASS 12] Subject Scale & Shenlong (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7(鹏)=${s7PctW.toFixed(2)}%W, S8(神龙)=${shenlongLive.bodyLenPx.toFixed(1)}px (${shenlongLive.pctWidth.toFixed(2)}%W / ${s8PctShort.toFixed(2)}%short), Peng/Kun=${kunPengRatio.toFixed(3)}x, Shenlong/Peng=${pengShenlongRatio.toFixed(3)}x (measured ${shenlongLive.measuredRatio.toFixed(3)}x), anim=+${animDelta.toFixed(1)}f`
+    `[PASS 12] Subject Scale & Shenlong v2 (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7(鹏)=${s7PctW.toFixed(2)}%W, S8(神龙)=${shenlongLive.bodyLenPx.toFixed(1)}px (${shenlongLive.pctWidth.toFixed(2)}%W / ${s8PctShort.toFixed(2)}%short), Peng/Kun=${kunPengRatio.toFixed(3)}x, Shenlong/Peng=${pengShenlongRatio.toFixed(3)}x (measured ${shenlongLive.measuredRatio.toFixed(3)}x), cell=${shenlongLive.cellSize}px, sunMatch=OK, rot=upright-bank, anim=+${animDelta.toFixed(1)}f`
   );
 
   // 13. Mobile Late-Game Performance & Lossless Quality Verification (390x844 DPR2 @ CDP CPU 4x)
