@@ -32,6 +32,8 @@ export class GameSimulation {
     this.survivedSeconds = 0;
     this.startGraceTimer = 0;
     this.deathTimer = 0;
+    this.hurtFlashTimer = 0;
+    this.shakeTimer = 0;
 
     this.nextCreatureId = 1;
     this.creatures = [];
@@ -70,13 +72,19 @@ export class GameSimulation {
       y: 0,
       vx: 0,
       vy: 0,
+      knockVx: 0,
+      knockVy: 0,
+      knockLockTimer: 0,
       stage: 1,
       xp: 0,
+      lives: BALANCE.maxLives,
+      maxLives: BALANCE.maxLives,
       facing: 1, // 1 = right, -1 = left
       tilt: 0,
       animFrame: 0,
       bitePop: 0,
       invulnTimer: 0,
+      invulnKind: 'none', // 'none' | 'evolve' | 'hit'
       alive: true,
     };
   }
@@ -119,6 +127,8 @@ export class GameSimulation {
     this.survivedSeconds = 0;
     this.startGraceTimer = BALANCE.startGraceSeconds;
     this.deathTimer = 0;
+    this.hurtFlashTimer = 0;
+    this.shakeTimer = 0;
     this.player = this._createInitialPlayer();
     this.camera.x = 0;
     this.camera.y = 0;
@@ -391,6 +401,42 @@ export class GameSimulation {
     };
   }
 
+  _emitHitEffects(x, y, remainingLives) {
+    const scaleFactor = this.camera.viewShortUnits / 14;
+    this.shockwaves.push({
+      x,
+      y,
+      radius: 0.25,
+      maxRadius: this.camera.viewShortUnits * 0.28,
+      life: 0,
+      maxLife: 0.45,
+      color: '#ff6b6b',
+    });
+    for (let i = 0; i < 16; i++) {
+      const ang = this.rng() * Math.PI * 2;
+      const spd = this._randRange(1.4, 4.2) * scaleFactor;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        radius: this._randRange(2.2, 4.8),
+        life: 0,
+        maxLife: this._randRange(0.35, 0.62),
+        color: i % 2 === 0 ? '#ff6b6b' : '#ffcf80',
+      });
+    }
+    this.floatingTexts.push({
+      x,
+      y: y - this.camera.viewShortUnits * 0.04,
+      text: `-1 命 (余 ${remainingLives})`,
+      color: '#ff7a7a',
+      life: 0,
+      maxLife: 1.05,
+      scale: 1.1,
+    });
+  }
+
   _emitDeathEffects(x, y) {
     const scaleFactor = this.camera.viewShortUnits / 14;
     this.shockwaves.push({
@@ -429,6 +475,8 @@ export class GameSimulation {
 
     if (this.mode === 'dying') {
       this.deathTimer -= clampedDt;
+      if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - clampedDt);
+      if (this.hurtFlashTimer > 0) this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - clampedDt);
       this._stepEffects(clampedDt);
       this._stepCreatures(clampedDt * 0.35);
       if (this.deathTimer <= 0) {
@@ -472,6 +520,15 @@ export class GameSimulation {
     }
     if (this.player.invulnTimer > 0) {
       this.player.invulnTimer = Math.max(0, this.player.invulnTimer - clampedDt);
+      if (this.player.invulnTimer === 0) {
+        this.player.invulnKind = 'none';
+      }
+    }
+    if (this.hurtFlashTimer > 0) {
+      this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - clampedDt);
+    }
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - clampedDt);
     }
     if (this.player.bitePop > 0) {
       this.player.bitePop = Math.max(0, this.player.bitePop - clampedDt * 5.5);
@@ -497,29 +554,55 @@ export class GameSimulation {
 
   _stepPlayer(dt, inputVec) {
     const pCfg = getStageConfig(this.player.stage);
-    const targetVx = inputVec.active ? inputVec.x * pCfg.playerSpeed : 0;
-    const targetVy = inputVec.active ? inputVec.y * pCfg.playerSpeed : 0;
+    const mag = inputVec.active ? clamp(Math.hypot(inputVec.x, inputVec.y), 0, 1) : 0;
+    const isMoving = inputVec.active && mag > 1e-4;
 
-    const response = inputVec.active ? 13.5 : 8.5;
+    if (this.player.knockLockTimer > 0) {
+      this.player.knockLockTimer = Math.max(0, this.player.knockLockTimer - dt);
+    }
+
+    const steerScale = this.player.knockLockTimer > 0 ? 0.35 : 1.0;
+    const targetVx = isMoving ? inputVec.x * pCfg.playerSpeed * steerScale : 0;
+    const targetVy = isMoving ? inputVec.y * pCfg.playerSpeed * steerScale : 0;
+
+    // Crisp response & immediate braking on joystick release ("松手即停")
+    const response = isMoving ? 14.0 : 15.0;
     const blend = 1 - Math.exp(-response * dt);
     this.player.vx += (targetVx - this.player.vx) * blend;
     this.player.vy += (targetVy - this.player.vy) * blend;
 
-    this.player.x += this.player.vx * dt;
-    this.player.y += this.player.vy * dt;
+    if (!isMoving && Math.hypot(this.player.vx, this.player.vy) < pCfg.playerSpeed * 0.03) {
+      this.player.vx = 0;
+      this.player.vy = 0;
+    }
+
+    // Decay knockback impulse smoothly
+    const knockDecay = Math.exp(-BALANCE.hitKnockbackDecay * dt);
+    this.player.knockVx *= knockDecay;
+    this.player.knockVy *= knockDecay;
+    if (Math.hypot(this.player.knockVx, this.player.knockVy) < pCfg.playerSpeed * 0.02) {
+      this.player.knockVx = 0;
+      this.player.knockVy = 0;
+    }
+
+    const totalVx = this.player.vx + this.player.knockVx;
+    const totalVy = this.player.vy + this.player.knockVy;
+
+    this.player.x += totalVx * dt;
+    this.player.y += totalVy * dt;
 
     if (Math.abs(this.player.vx) > pCfg.playerSpeed * 0.04) {
       this.player.facing = this.player.vx < 0 ? -1 : 1;
     }
 
-    const speed = Math.hypot(this.player.vx, this.player.vy);
+    const speed = Math.hypot(totalVx, totalVy);
     const speedRatio = clamp(speed / pCfg.playerSpeed, 0, 1);
 
     // Subtle pitch toward vertical travel while preserving horizontal flip convention
     const desiredTilt = clamp((this.player.vy / (pCfg.playerSpeed || 1)) * 0.34, -0.34, 0.34);
     this.player.tilt += (desiredTilt - this.player.tilt) * Math.min(1, dt * 12);
 
-    // Advance 36-frame swim animation (20 fps base, slightly livelier at full swim speed)
+    // Advance 36-frame swim animation (15..24 fps scaling with speed)
     const fps = 15 + speedRatio * 9;
     this.player.animFrame = (this.player.animFrame + dt * fps) % 36;
 
@@ -532,8 +615,8 @@ export class GameSimulation {
         this.particles.push({
           x: this.player.x - this.player.facing * tailOffset + this._randRange(-0.15, 0.15) * pCfg.length,
           y: this.player.y + this._randRange(-0.15, 0.15) * pCfg.length,
-          vx: -this.player.vx * 0.14,
-          vy: -this.player.vy * 0.14,
+          vx: -totalVx * 0.14,
+          vy: -totalVy * 0.14,
           radius: this._randRange(1.4, 2.8),
           life: 0,
           maxLife: this._randRange(0.35, 0.6),
@@ -647,10 +730,10 @@ export class GameSimulation {
           if (this.mode === 'victory') break;
         }
       } else if (this.mode === 'playing' && this.player.invulnTimer <= 0) {
-        // Predator: higher stage -> instant death on real contact
+        // Predator: higher stage -> deduct 1 life (never eaten by player; only dies when 0 lives remain)
         const dangerThreshold = (pCfg.hitRadius + cCfg.hitRadius) * BALANCE.dangerRadiusMultiplier;
         if (dist <= dangerThreshold) {
-          this._handlePlayerDeath(c, cCfg);
+          this._handlePlayerHit(c, cCfg, pCfg);
           break;
         }
       }
@@ -686,7 +769,11 @@ export class GameSimulation {
 
       this.player.xp -= stCfg.xpToNext;
       this.player.stage += 1;
+      if (BALANCE.healOnEvolve) {
+        this.player.lives = this.player.maxLives;
+      }
       this.player.invulnTimer = Math.max(this.player.invulnTimer, BALANCE.evolveInvulnSeconds);
+      this.player.invulnKind = 'evolve';
 
       const newCfg = getStageConfig(this.player.stage);
       this._emitEvolutionEffects(newCfg);
@@ -702,10 +789,52 @@ export class GameSimulation {
     }
   }
 
+  _handlePlayerHit(predator, predCfg, pCfg) {
+    this.player.lives = Math.max(0, this.player.lives - 1);
+    this.hurtFlashTimer = BALANCE.hitFlashSeconds;
+    this.shakeTimer = BALANCE.hitShakeSeconds;
+
+    if (this.player.lives <= 0) {
+      this._handlePlayerDeath(predator, predCfg);
+      return;
+    }
+
+    // Non-lethal hit: grant invulnerability window + smooth knockback away from predator
+    this.player.invulnTimer = BALANCE.hitInvulnSeconds;
+    this.player.invulnKind = 'hit';
+    this.player.knockLockTimer = 0.14;
+
+    let pushX = this.player.x - predator.x;
+    let pushY = this.player.y - predator.y;
+    const pushLen = Math.hypot(pushX, pushY);
+    if (pushLen > 1e-4) {
+      pushX /= pushLen;
+      pushY /= pushLen;
+    } else {
+      // Exact overlap fallback: push away from player's facing direction
+      pushX = -this.player.facing || -1;
+      pushY = 0;
+    }
+
+    const knockSpeed = pCfg.playerSpeed * BALANCE.hitKnockbackSpeedRatio;
+    this.player.knockVx = pushX * knockSpeed;
+    this.player.knockVy = pushY * knockSpeed;
+    // Dampen forward velocity toward predator so separation is immediate
+    this.player.vx *= 0.2;
+    this.player.vy *= 0.2;
+
+    const midX = (this.player.x + predator.x) * 0.5;
+    const midY = (this.player.y + predator.y) * 0.5;
+    this._emitHitEffects(midX, midY, this.player.lives);
+    this.callbacks.onHit?.(this.player.lives, predator.stage, predCfg.name);
+  }
+
   _handlePlayerDeath(predator, predCfg) {
     this.player.alive = false;
+    this.player.lives = 0;
     this.mode = 'dying';
     this.deathTimer = 0.62;
+    this.shakeTimer = 0.36;
     this.stats.killedByStage = predator.stage;
     this.stats.killedByName = predCfg.name;
     this._emitDeathEffects(this.player.x, this.player.y);
@@ -854,6 +983,8 @@ export class GameSimulation {
       time: this.time,
       survivedSeconds: this.survivedSeconds,
       startGraceTimer: this.startGraceTimer,
+      hurtFlashTimer: this.hurtFlashTimer,
+      shakeTimer: this.shakeTimer,
       player: {
         x: this.player.x,
         y: this.player.y,
@@ -866,8 +997,11 @@ export class GameSimulation {
         hitRadius: pCfg.hitRadius,
         xp: this.player.xp,
         xpToNext: pCfg.xpToNext,
+        lives: this.player.lives,
+        maxLives: this.player.maxLives,
         facing: this.player.facing,
         invulnTimer: this.player.invulnTimer,
+        invulnKind: this.player.invulnKind,
         alive: this.player.alive,
       },
       camera: {

@@ -1,93 +1,67 @@
 /**
- * 8-directional input controller.
- * Primary control: Keyboard Arrow keys (ArrowUp/Down/Left/Right) + WASD alias.
- * Mobile fallback: On-screen virtual directional pad (8-way).
+ * Analog virtual-joystick input controller (touch + mouse pointer only).
+ * Keyboard directional keys (ArrowUp/Down/Left/Right & WASD) are intentionally
+ * NOT bound so movement is exclusively controlled by the on-screen virtual joystick.
  */
-
-const KEY_TO_DIR = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  KeyW: 'up',
-  KeyS: 'down',
-  KeyA: 'left',
-  KeyD: 'right',
-};
 
 export class InputController {
   constructor(onAnyAction) {
-    this.keys = new Set();
-    this.touchDir = { x: 0, y: 0 };
+    this.vec = { x: 0, y: 0, magnitude: 0, active: false };
     this.onAnyAction = onAnyAction;
 
-    this._onKeyDown = (e) => {
-      const dir = KEY_TO_DIR[e.code] || KEY_TO_DIR[e.key];
-      if (dir) {
-        e.preventDefault();
-        this.keys.add(dir);
-        this.onAnyAction?.('dir', dir);
-      } else if (e.code === 'Enter' || e.code === 'Space') {
-        this.onAnyAction?.('confirm', e.code);
-      }
-    };
-
-    this._onKeyUp = (e) => {
-      const dir = KEY_TO_DIR[e.code] || KEY_TO_DIR[e.key];
-      if (dir) {
-        e.preventDefault();
-        this.keys.delete(dir);
-      }
-    };
-
     this._onBlur = () => {
-      this.keys.clear();
-      this.touchDir.x = 0;
-      this.touchDir.y = 0;
+      this.clear();
     };
 
-    window.addEventListener('keydown', this._onKeyDown, { passive: false });
-    window.addEventListener('keyup', this._onKeyUp, { passive: false });
+    this._onVisibilityChange = () => {
+      if (document.hidden) {
+        this.clear();
+      }
+    };
+
     window.addEventListener('blur', this._onBlur);
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
   }
 
-  setTouchDirection(dx, dy) {
-    this.touchDir.x = dx;
-    this.touchDir.y = dy;
-    if (dx !== 0 || dy !== 0) {
-      this.onAnyAction?.('dir', 'touch');
+  /**
+   * Sets the normalized analog joystick vector where hypot(x, y) is in [0, 1].
+   */
+  setJoystickVector(x, y) {
+    const len = Math.hypot(x, y);
+    if (len > 1e-4) {
+      const clampedMag = Math.min(1, len);
+      const scale = clampedMag / len;
+      this.vec.x = x * scale;
+      this.vec.y = y * scale;
+      this.vec.magnitude = clampedMag;
+      this.vec.active = true;
+      this.onAnyAction?.('joystick');
+    } else {
+      this.vec.x = 0;
+      this.vec.y = 0;
+      this.vec.magnitude = 0;
+      this.vec.active = false;
     }
   }
 
   clear() {
-    this.keys.clear();
-    this.touchDir.x = 0;
-    this.touchDir.y = 0;
+    this.vec.x = 0;
+    this.vec.y = 0;
+    this.vec.magnitude = 0;
+    this.vec.active = false;
   }
 
   getVector() {
-    let x = 0;
-    let y = 0;
-    if (this.keys.has('left')) x -= 1;
-    if (this.keys.has('right')) x += 1;
-    if (this.keys.has('up')) y -= 1;
-    if (this.keys.has('down')) y += 1;
-
-    if (x === 0 && y === 0) {
-      x = this.touchDir.x;
-      y = this.touchDir.y;
-    }
-
-    const len = Math.hypot(x, y);
-    if (len > 1e-4) {
-      return { x: x / len, y: y / len, active: true };
-    }
-    return { x: 0, y: 0, active: false };
+    return {
+      x: this.vec.x,
+      y: this.vec.y,
+      magnitude: this.vec.magnitude,
+      active: this.vec.active,
+    };
   }
 
   destroy() {
-    window.removeEventListener('keydown', this._onKeyDown);
-    window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
   }
 }

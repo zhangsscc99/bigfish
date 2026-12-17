@@ -35,6 +35,14 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
 
+    // Subtle camera micro-shake on losing a life or dying
+    if (sim.shakeTimer > 0) {
+      const shakePower = Math.min(1, sim.shakeTimer / 0.28) * 9;
+      const sx = Math.sin(sim.time * 95) * shakePower;
+      const sy = Math.cos(sim.time * 113) * shakePower * 0.85;
+      ctx.translate(sx, sy);
+    }
+
     // 1. Infinite deep-sea background
     const stageProgress = (sim.player.stage - 1) / (MAX_STAGE - 1);
     this.bg.render(ctx, width, height, camX, camY, ppu, sim.time, stageProgress);
@@ -131,6 +139,7 @@ export class GameRenderer {
         isPlayer: true,
         isPredator: false,
         invuln: sim.player.invulnTimer > 0,
+        invulnKind: sim.player.invulnKind || 'none',
         time: sim.time,
       });
     }
@@ -158,10 +167,25 @@ export class GameRenderer {
       this._drawEdgeWarnings(ctx, sim.warnings, sim.time);
     }
 
-    // 8. Brief red flash vignette during dying transition
+    // 8. Crimson hurt flash vignette (losing 1 life) or dying transition
     if (sim.mode === 'dying') {
       const alpha = Math.min(0.45, (sim.deathTimer / 0.62) * 0.45);
       ctx.fillStyle = `rgba(215, 48, 48, ${alpha})`;
+      ctx.fillRect(0, 0, width, height);
+    } else if (sim.hurtFlashTimer > 0) {
+      const norm = Math.min(1, sim.hurtFlashTimer / 0.42);
+      const rg = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.5,
+        Math.min(width, height) * 0.22,
+        width * 0.5,
+        height * 0.5,
+        Math.hypot(width, height) * 0.55
+      );
+      rg.addColorStop(0, 'rgba(255, 72, 72, 0)');
+      rg.addColorStop(0.65, `rgba(235, 56, 56, ${(norm * 0.24).toFixed(3)})`);
+      rg.addColorStop(1, `rgba(210, 36, 36, ${(norm * 0.52).toFixed(3)})`);
+      ctx.fillStyle = rg;
       ctx.fillRect(0, 0, width, height);
     }
 
@@ -175,7 +199,7 @@ export class GameRenderer {
 
   _drawCreature(
     ctx,
-    { slug, stage, sx, sy, facing, tilt, animFrame, ppu, scalePop, isPlayer, isPredator, invuln, time }
+    { slug, stage, sx, sy, facing, tilt, animFrame, ppu, scalePop, isPlayer, isPredator, invuln, invulnKind = 'none', time }
   ) {
     const cfg = getStageConfig(stage);
     const frameInfo = this.spriteLoader.getFrameDrawInfo(slug, animFrame);
@@ -188,7 +212,11 @@ export class GameRenderer {
       const haloR = Math.max(16, cfg.hitRadius * ppu * 1.48);
       const pulse = 0.5 + 0.5 * Math.sin(time * 3.5);
       const rg = ctx.createRadialGradient(0, 0, haloR * 0.15, 0, 0, haloR);
-      if (invuln) {
+      if (invuln && invulnKind === 'hit') {
+        rg.addColorStop(0, `rgba(255, 118, 108, ${0.30 + pulse * 0.18})`);
+        rg.addColorStop(0.7, 'rgba(255, 207, 128, 0.14)');
+        rg.addColorStop(1, 'rgba(255, 118, 108, 0)');
+      } else if (invuln) {
         rg.addColorStop(0, `rgba(255, 207, 128, ${0.28 + pulse * 0.18})`);
         rg.addColorStop(0.7, 'rgba(135, 223, 214, 0.12)');
         rg.addColorStop(1, 'rgba(135, 223, 214, 0)');
@@ -203,10 +231,16 @@ export class GameRenderer {
       ctx.fill();
 
       // Delicate ring around player so you always track yourself instantly
-      ctx.strokeStyle = invuln
-        ? `rgba(255, 207, 128, ${0.55 + pulse * 0.35})`
-        : 'rgba(135, 223, 214, 0.28)';
-      ctx.lineWidth = invuln ? 2.2 : 1.25;
+      if (invuln && invulnKind === 'hit') {
+        ctx.strokeStyle = `rgba(255, 134, 118, ${0.58 + pulse * 0.36})`;
+        ctx.lineWidth = 2.4;
+      } else if (invuln) {
+        ctx.strokeStyle = `rgba(255, 207, 128, ${0.55 + pulse * 0.35})`;
+        ctx.lineWidth = 2.2;
+      } else {
+        ctx.strokeStyle = 'rgba(135, 223, 214, 0.28)';
+        ctx.lineWidth = 1.25;
+      }
       ctx.beginPath();
       ctx.arc(0, 0, Math.max(12, cfg.hitRadius * ppu * 1.22), 0, Math.PI * 2);
       ctx.stroke();
@@ -225,7 +259,9 @@ export class GameRenderer {
 
     // Apply unified orientation: source art faces +X (right); left flip uses scaleX(-1)
     if (invuln) {
-      ctx.globalAlpha = 0.72 + 0.28 * Math.sin(time * 18);
+      ctx.globalAlpha = invulnKind === 'hit'
+        ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 28))
+        : 0.72 + 0.28 * Math.sin(time * 18);
     }
 
     ctx.scale(facing * scalePop, scalePop);

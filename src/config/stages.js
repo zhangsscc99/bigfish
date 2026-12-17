@@ -165,7 +165,22 @@ export const SPAWN_TABLES = {
   ],
 };
 
+export const JOYSTICK_CONFIG = {
+  baseRadiusPx: 66, // 132px diameter visible base
+  knobRadiusPx: 24, // 48px diameter thumbstick
+  maxTravelPx: 44, // visual knob travel cap
+  deadzonePx: 8, // 8px inner deadzone to prevent micro-drift
+  fullSpeedPx: 40, // 40px drag reaches 100% speed (proportional gradient from 8px..40px)
+};
+
 export const BALANCE = {
+  maxLives: 3, // Every run starts with 3 lives; touching a higher-stage creature costs 1 life
+  healOnEvolve: false, // Maintain current lives across evolutions for clear arcade tension
+  hitInvulnSeconds: 1.8, // 1.8s (~108 frames @ 60fps) post-hit invulnerability to prevent multi-hit bursts
+  hitKnockbackSpeedRatio: 1.8, // Initial pushback speed relative to playerSpeed (yields ~1.1-1.6x combined hit radii separation)
+  hitKnockbackDecay: 6.5, // Exponential knockback velocity decay rate (1/s)
+  hitFlashSeconds: 0.42, // Red vignette flash duration on losing a life
+  hitShakeSeconds: 0.28, // Camera impact micro-shake duration on losing a life
   eatRadiusMultiplier: 1.08, // Generous bite radius for edible prey (<= player stage)
   dangerRadiusMultiplier: 0.78, // Forgiving core radius against predators (> player stage)
   startGraceSeconds: 3.5, // Opening safe window so players never die immediately

@@ -1,5 +1,5 @@
 import { SpriteLoader } from '../assets/spriteLoader.js';
-import { STAGES } from '../config/stages.js';
+import { BALANCE, JOYSTICK_CONFIG, STAGES } from '../config/stages.js';
 import { SoundFX } from './audio.js';
 import { InputController } from './input.js';
 import { GameRenderer } from './renderer.js';
@@ -20,7 +20,16 @@ export class GameEngine {
     this.sim = new GameSimulation({
       onEat: (preyStage) => this.audio.playEat(preyStage),
       onEvolve: (newStage) => this.audio.playEvolve(newStage === 8),
-      onDeath: () => this.audio.playDeath(),
+      onHit: (remainingLives) => {
+        this.audio.playHurt(remainingLives);
+        this.hud.sync(this.sim.getSnapshot());
+        this.hud.triggerLifeLostFeedback();
+      },
+      onDeath: () => {
+        this.audio.playDeath();
+        this.hud.resetJoystick();
+        this.input.clear();
+      },
       onStageChange: (stageNum) => {
         this.spriteLoader.loadForPlayerStage(stageNum, { prefetchNext: false });
       },
@@ -28,6 +37,10 @@ export class GameEngine {
         this.spriteLoader.loadForPlayerStage(stageNum, { prefetchNext: true });
       },
       onModeChange: (mode) => {
+        if (mode !== 'playing' && mode !== 'freeroam') {
+          this.hud.resetJoystick();
+          this.input.clear();
+        }
         this.hud.sync(this.sim.getSnapshot());
         if (mode === 'playing') {
           this.audio.unlock();
@@ -35,13 +48,8 @@ export class GameEngine {
       },
     });
 
-    this.input = new InputController((kind) => {
+    this.input = new InputController(() => {
       this.audio.unlock();
-      if (this.sim.mode === 'title' && (kind === 'confirm' || kind === 'dir')) {
-        this.startNewGame();
-      } else if (this.sim.mode === 'gameover' && kind === 'confirm') {
-        this.startNewGame();
-      }
     });
 
     this.hud.bindActions({
@@ -49,7 +57,7 @@ export class GameEngine {
       onRestart: () => this.startNewGame(),
       onContinue: () => this.sim.continueFreeRoam(),
       onToggleMute: () => this.audio.toggleMute(),
-      onTouchDirection: (dx, dy) => this.input.setTouchDirection(dx, dy),
+      onJoystickVector: (x, y) => this.input.setJoystickVector(x, y),
     });
 
     // FPS tracking (rolling window)
@@ -98,6 +106,8 @@ export class GameEngine {
 
   startNewGame(seed = null) {
     this.audio.unlock();
+    this.input.clear();
+    this.hud.resetJoystick();
     this.sim.startNewGame(seed);
     this.hud.sync(this.sim.getSnapshot());
   }
@@ -119,6 +129,9 @@ export class GameEngine {
         loadedSprites: this.spriteLoader.getLoadedSlugs(),
       }),
       getConfig: () => STAGES,
+      getBalance: () => BALANCE,
+      getJoystickConfig: () => JOYSTICK_CONFIG,
+      getInputVector: () => this.input.getVector(),
       startGame: (seed = 42) => {
         this.startNewGame(seed);
       },
