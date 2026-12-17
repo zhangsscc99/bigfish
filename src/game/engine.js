@@ -5,9 +5,12 @@ import { InputController } from './input.js';
 import { GameRenderer } from './renderer.js';
 import { GameSimulation } from './simulation.js';
 
+const PERF_RING_SIZE = 180;
+
 /**
  * Top-level game engine coordinating simulation, Canvas 2D rendering,
- * input, lazy sprite loading, audio, HUD sync, and diagnostics.
+ * input, display-matched lazy sprite loading, audio, dirty-checked HUD sync,
+ * and lightweight debug performance diagnostics.
  */
 export class GameEngine {
   constructor(canvas, hud) {
@@ -22,7 +25,7 @@ export class GameEngine {
       onEvolve: (newStage) => this.audio.playEvolve(newStage === 8),
       onHit: (remainingLives) => {
         this.audio.playHurt(remainingLives);
-        this.hud.sync(this.sim.getSnapshot());
+        this.hud.sync(this.sim.getHudState());
         this.hud.triggerLifeLostFeedback();
       },
       onDeath: () => {
@@ -32,6 +35,7 @@ export class GameEngine {
       },
       onStageChange: (stageNum) => {
         this.spriteLoader.loadForPlayerStage(stageNum, { prefetchNext: false });
+        this.spriteLoader.pruneUnusedStages(stageNum, this.sim.creatures);
       },
       onPrefetchNext: (stageNum) => {
         this.spriteLoader.loadForPlayerStage(stageNum, { prefetchNext: true });
@@ -41,7 +45,7 @@ export class GameEngine {
           this.hud.resetJoystick();
           this.input.clear();
         }
-        this.hud.sync(this.sim.getSnapshot());
+        this.hud.sync(this.sim.getHudState());
         if (mode === 'playing') {
           this.audio.unlock();
         }
@@ -60,35 +64,53 @@ export class GameEngine {
       onJoystickVector: (x, y) => this.input.setJoystickVector(x, y),
     });
 
-    // FPS tracking (rolling window)
+    // Zero-allocation rolling frame-time ring buffer (for FPS + debug telemetry)
     this._rafId = null;
     this._lastTs = 0;
-    this._frameTimes = [];
+    this._frameMsRing = new Float64Array(PERF_RING_SIZE);
+    this._frameRingIdx = 0;
+    this._frameRingCount = 0;
+    this._frameMsSum = 0;
     this._fps = 60;
     this._hudSyncAccum = 0;
+    this._pruneAccum = 0;
+
+    // Optional debug-only lightweight FPS badge (disabled by default; enabled via ?fps=1 or debug API)
+    this._perfBadgeEl = null;
+    this._perfBadgeAccum = 0;
 
     this._onResize = () => this._handleResize();
     window.addEventListener('resize', this._onResize);
     this._handleResize();
     this._exposeDebugApi();
+
+    if (new URLSearchParams(window.location.search).get('fps') === '1') {
+      this.setPerfOverlay(true);
+    }
   }
 
   async init() {
     // Load only Stage 1's active ecosystem (Tadpole, Frog, Goldfish) on startup!
     await this.spriteLoader.loadForPlayerStage(1, { prefetchNext: false });
-    this.hud.sync(this.sim.getSnapshot());
+    this.hud.sync(this.sim.getHudState());
     this._lastTs = performance.now();
     const tick = (ts) => {
       this._rafId = requestAnimationFrame(tick);
-      const rawDt = Math.max(0, (ts - this._lastTs) / 1000);
+      const rawDtMs = Math.max(0, ts - this._lastTs);
       this._lastTs = ts;
+      const rawDt = rawDtMs / 1000;
 
-      if (rawDt > 0 && rawDt < 0.25) {
-        this._frameTimes.push(rawDt);
-        if (this._frameTimes.length > 60) this._frameTimes.shift();
-        const avgDt =
-          this._frameTimes.reduce((acc, v) => acc + v, 0) / this._frameTimes.length;
-        this._fps = avgDt > 0 ? Math.round(1 / avgDt) : 60;
+      if (rawDtMs > 0 && rawDtMs < 250) {
+        if (this._frameRingCount === PERF_RING_SIZE) {
+          this._frameMsSum -= this._frameMsRing[this._frameRingIdx];
+        } else {
+          this._frameRingCount++;
+        }
+        this._frameMsRing[this._frameRingIdx] = rawDtMs;
+        this._frameMsSum += rawDtMs;
+        this._frameRingIdx = (this._frameRingIdx + 1) % PERF_RING_SIZE;
+        const avgMs = this._frameMsSum / this._frameRingCount;
+        this._fps = avgMs > 0 ? Math.round(1000 / avgMs) : 60;
       }
 
       const inputVec = this.input.getVector();
@@ -98,7 +120,23 @@ export class GameEngine {
       this._hudSyncAccum += rawDt;
       if (this._hudSyncAccum >= 0.08) {
         this._hudSyncAccum = 0;
-        this.hud.sync(this.sim.getSnapshot());
+        this.hud.sync(this.sim.getHudState());
+      }
+
+      // Periodically prune GPU textures of lower stages once all old lower-stage fish have despawned
+      this._pruneAccum += rawDt;
+      if (this._pruneAccum >= 2.0) {
+        this._pruneAccum = 0;
+        this.spriteLoader.pruneUnusedStages(this.sim.player.stage, this.sim.creatures);
+      }
+
+      if (this._perfBadgeEl) {
+        this._perfBadgeAccum += rawDt;
+        if (this._perfBadgeAccum >= 0.25) {
+          this._perfBadgeAccum = 0;
+          const st = this.getPerfStats();
+          this._perfBadgeEl.textContent = `${st.fps} fps · p95 ${st.p95Ms}ms · ${st.spriteRgbaMB}MB`;
+        }
       }
     };
     this._rafId = requestAnimationFrame(tick);
@@ -109,13 +147,83 @@ export class GameEngine {
     this.input.clear();
     this.hud.resetJoystick();
     this.sim.startNewGame(seed);
-    this.hud.sync(this.sim.getSnapshot());
+    this.spriteLoader.pruneUnusedStages(1, this.sim.creatures);
+    this.hud.sync(this.sim.getHudState());
+  }
+
+  setPerfOverlay(enabled) {
+    if (enabled && !this._perfBadgeEl) {
+      const el = document.createElement('div');
+      el.id = 'debug-fps-badge';
+      el.style.cssText =
+        'position:fixed;left:10px;bottom:10px;z-index:40;padding:3px 8px;border-radius:8px;' +
+        'background:rgba(4,17,32,0.72);border:1px solid rgba(135,223,214,0.28);' +
+        'color:#87dfd6;font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;' +
+        'pointer-events:none;font-variant-numeric:tabular-nums;';
+      document.body.appendChild(el);
+      this._perfBadgeEl = el;
+    } else if (!enabled && this._perfBadgeEl) {
+      this._perfBadgeEl.remove();
+      this._perfBadgeEl = null;
+    }
+  }
+
+  resetPerfStats() {
+    this._frameRingIdx = 0;
+    this._frameRingCount = 0;
+    this._frameMsSum = 0;
+  }
+
+  getPerfStats() {
+    const n = this._frameRingCount;
+    const mem = this.spriteLoader.getMemoryStats();
+    if (n === 0) {
+      return {
+        samples: 0,
+        fps: this._fps,
+        avgMs: 0,
+        p50Ms: 0,
+        p95Ms: 0,
+        p99Ms: 0,
+        maxMs: 0,
+        longFrames33: 0,
+        longFrames33Pct: 0,
+        spriteRgbaMB: mem.totalRgbaMB,
+        canvasSize: `${this.canvas.width}x${this.canvas.height}`,
+        dpr: this.renderer.dpr,
+      };
+    }
+    const vals = new Array(n);
+    let long33 = 0;
+    for (let i = 0; i < n; i++) {
+      const v = this._frameMsRing[i];
+      vals[i] = v;
+      if (v > 33.33) long33++;
+    }
+    vals.sort((a, b) => a - b);
+    const pct = (p) => vals[Math.min(n - 1, Math.floor((p / 100) * n))];
+    const avgMs = this._frameMsSum / n;
+    return {
+      samples: n,
+      fps: Number((1000 / avgMs).toFixed(1)),
+      avgMs: Number(avgMs.toFixed(2)),
+      p50Ms: Number(pct(50).toFixed(2)),
+      p95Ms: Number(pct(95).toFixed(2)),
+      p99Ms: Number(pct(99).toFixed(2)),
+      maxMs: Number(vals[n - 1].toFixed(2)),
+      longFrames33: long33,
+      longFrames33Pct: Number(((long33 / n) * 100).toFixed(2)),
+      spriteRgbaMB: mem.totalRgbaMB,
+      canvasSize: `${this.canvas.width}x${this.canvas.height}`,
+      dpr: this.renderer.dpr,
+    };
   }
 
   _handleResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.resize(w, h);
+    this.spriteLoader.setViewportMetrics(w, h, this.renderer.dpr);
     this.sim.setViewport(w, h);
   }
 
@@ -132,6 +240,10 @@ export class GameEngine {
       getBalance: () => BALANCE,
       getJoystickConfig: () => JOYSTICK_CONFIG,
       getInputVector: () => this.input.getVector(),
+      getPerfStats: () => this.getPerfStats(),
+      resetPerfStats: () => this.resetPerfStats(),
+      getSpriteMemoryStats: () => this.spriteLoader.getMemoryStats(),
+      setPerfOverlay: (enabled) => this.setPerfOverlay(Boolean(enabled)),
       startGame: (seed = 42) => {
         this.startNewGame(seed);
       },
@@ -158,7 +270,7 @@ export class GameEngine {
           this.sim.step(dt, vec);
         }
         this.renderer.render(this.sim);
-        this.hud.sync(this.sim.getSnapshot());
+        this.hud.sync(this.sim.getHudState());
         return this.sim.getSnapshot();
       },
     };
@@ -167,6 +279,7 @@ export class GameEngine {
   destroy() {
     if (this._rafId) cancelAnimationFrame(this._rafId);
     window.removeEventListener('resize', this._onResize);
+    this.setPerfOverlay(false);
     this.input.destroy();
   }
 }
