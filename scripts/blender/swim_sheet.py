@@ -6,7 +6,9 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 OUT = Path(__file__).resolve().parents[2] / 'assets/renders/anim'
-TITLES = {'jiaolong': '07   蛟龙', 'shark': '05   鲨鱼', 'whale': '06   鲸鱼', 'kun': '08   鲲'}
+STAGES = 'tadpole frog goldfish grouper shark whale jiaolong kun peng'.split()
+TITLES = {s: f'{i:02}   {name}' for i, (s, name) in enumerate(
+    zip(STAGES, '蝌蚪 青蛙 金鱼 石斑鱼 鲨鱼 鲸鱼 蛟龙 鲲 鹏'.split()), 1)}
 OCEAN, JADE, GOLD = '#08213C', '#87DFD6', '#FFCF80'
 
 
@@ -17,7 +19,7 @@ def frame(path):
         mask = src.getchannel('A')
         x, y, r, b = mask.getbbox()
         margin = min(x, y, 1024-r, 1024-b)
-        if margin < 4 or mask.getextrema() != (0, 255) or max(src.convert('L').getextrema()) < 180:
+        if margin < 20 or mask.getextrema() != (0, 255) or max(src.convert('L').getextrema()) < 180:
             raise ValueError(f'Bad exposure or clipped sprite in {path}')
         tile = Image.new('RGB', src.size, OCEAN)
         tile.paste(src, mask=mask)
@@ -48,7 +50,7 @@ def proof(slug, count, fps, check):
     pen = ImageDraw.Draw(sheet)
     def font(size, face='Avenir Next', index=2):
         return ImageFont.truetype(f'/System/Library/Fonts/{face}.ttc', size, index=index)
-    pen.text((77, 72), TITLES[slug]+'    ·    俯视游动', fill='#FFF5D9',
+    pen.text((77, 72), TITLES[slug]+('    ·    俯视飞行' if slug == 'peng' else '    ·    俯视游动'), fill='#FFF5D9',
              font=font(58, 'Supplemental/Songti', 0), anchor='lm')
     pen.text((sheet.width-77, 72), f'{count} FRAMES     /     {fps} FPS     /     {count/fps:.2f} S'
              '     /     1024 × 1024', fill=JADE, font=font(33), anchor='rm')
@@ -67,5 +69,63 @@ def proof(slug, count, fps, check):
                 loop=0, duration=1000//fps, optimize=False, disposal=1)
 
 
+def combined_preview():
+    """Play all nine loops together at phone-friendly scale, without changing their anchors."""
+    cell = 304
+    base = Image.new('RGB', (cell*3+48, cell*3+3*44+126), OCEAN)
+    pen = ImageDraw.Draw(base)
+    heading = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 43)
+    label = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 28)
+    digits = ImageFont.truetype('/System/Library/Fonts/Avenir Next.ttc', 21, index=2)
+    pen.text((44, 55), '扶摇出海    ·    九阶俯视', fill='#FFF5D9', font=heading, anchor='lm')
+    pen.text((base.width-44, 55), '36 FRAMES    /    20 FPS    /    1.80 S', fill=JADE,
+             font=digits, anchor='rm')
+    pen.line((44, 98, base.width-44, 98), fill=GOLD, width=2)
+    places = []
+    for i, slug in enumerate(STAGES):
+        x, y = 24+i%3*cell, 107+i//3*(cell+44)
+        places.append((x, y))
+        pen.text((x+cell//2, y+cell+9), TITLES[slug], fill=GOLD, font=label, anchor='mm')
+    frames = []
+    for index in range(1, 37):
+        canvas = base.copy()
+        for slug, xy in zip(STAGES, places):
+            with Image.open(OUT / f'{slug}-swim-{index:02}.png') as src:
+                tile = src.resize((cell, cell), Image.Resampling.LANCZOS)
+                canvas.paste(tile, xy, tile)
+        frames.append(canvas)
+    palette = frames[0].quantize(256)
+    gif = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in frames]
+    gif[0].save(OUT / 'anim-preview.gif', save_all=True, append_images=gif[1:],
+                loop=0, duration=50, optimize=False, disposal=1)
+
+
+def overview():
+    # One representative phase per stage. All thumbnails retain their square framing.
+    keys = (6, 15, 9, 12, 19, 9, 5, 13, 20)
+    cell = 384
+    plate = Image.new('RGB', (9*cell+96, 572), OCEAN)
+    pen = ImageDraw.Draw(plate)
+    heading = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 52)
+    title = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 39)
+    digits = ImageFont.truetype('/System/Library/Fonts/Avenir Next.ttc', 29, index=2)
+    pen.text((68, 64), '扶摇出海    ·    九阶游动与飞行', fill='#FFF5D9', font=heading, anchor='lm')
+    pen.text((plate.width-68, 64), '36 FRAMES     /     20 FPS     /     1.80 S     /     1024 × 1024',
+             fill=JADE, font=digits, anchor='rm')
+    pen.line((68, 112, plate.width-68, 112), fill=GOLD, width=2)
+    for i, (slug, key) in enumerate(zip(STAGES, keys)):
+        x = 48+i*cell
+        tile = frame(OUT / f'{slug}-swim-{key:02}.png')[0]
+        plate.paste(tile.resize((cell, cell), Image.Resampling.LANCZOS), (x, 115))
+        pen.text((x+cell//2, 523), TITLES[slug], fill='#FFF5D9', font=title, anchor='mm')
+        if i:
+            pen.line((x, 165, x, 474), fill='#21425C', width=2)
+    plate.save(OUT / 'anim-contact-sheet.png')
+
+
 if __name__ == '__main__':
-    proof(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
+    if sys.argv[1:] == ['--overview']:
+        overview()
+        combined_preview()
+    else:
+        proof(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])

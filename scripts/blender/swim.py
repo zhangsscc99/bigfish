@@ -17,7 +17,7 @@ from top import configure_camera
 
 OUT = model.OUT / 'anim'
 COUNT, FPS = 36, 20
-SWIMMERS = ('jiaolong', 'shark', 'whale', 'kun')
+SWIMMERS = tuple(model.IDS)
 
 
 def create(slug, phase=0):
@@ -59,21 +59,118 @@ def rest_meshes():
         yield obj.data, coords.reshape(-1, 3).T
 
 
+def smooth(x):
+    u = np.clip(x, 0, 1)
+    return u*u*(3-2*u)
+
+
+def frog_kick(part, x, y, z, phase):
+    # Recover with the feet tucked, turn them out, then snap them together.
+    # Move the thigh as one volume. Blend only the shin between knee and ankle.
+    beat = phase - .43*np.sin(phase)
+    tuck = .5 - .5*np.cos(beat)
+    sweep = np.sin(beat)
+    side = np.sign(y)
+    if part in ('Toe', 'Web', 'Shin', 'Haunch', 'Freckle', 'Foreleg'):
+        hind = (x < 4) if part in ('Toe', 'Web') else part in ('Shin', 'Haunch', 'Freckle')
+        ankle = smooth((5.32-x)/3.19) if part == 'Shin' else float(part in ('Toe', 'Web'))
+        knee = 1-ankle
+        hip = smooth((np.abs(y)-1.38)/.46) if part == 'Freckle' else 1
+        spread = .61*tuck-.62*sweep
+        flex = .44*tuck-.19*sweep
+        reach = smooth((np.abs(y)-1.5)/1.56)
+        toe = smooth((1.95-x)/1.42)
+        dx = np.where(hind, 1.92*tuck*ankle+.48*tuck*knee+.24*toe*tuck,
+                      reach*(.36*sweep-.74*tuck))
+        dy = np.where(hind, (spread-.42)*ankle+flex*knee+toe*(.32*tuck-.21*sweep),
+                      reach*(.32*sweep-.19*tuck))
+        x = x + dx*hip
+        y = y + side*dy*hip
+        z = z + np.where(hind, -.52*tuck*ankle, .34*sweep*reach)
+    return x-.13*tuck, y, z+.11*np.cos(beat)
+
+
+def flight(part, x, y, z, phase):
+    # Rotate the raised wing around the shoulder. The wrist folds later
+    # than the elbow and the trailing vanes flex last.
+    if part in ('Primary', 'Secondary', 'Greater covert', 'Shoulder', 'Mantle feather'):
+        reach = np.maximum(0, np.abs(y)-.76)
+        u = reach/6.46
+        lag = .98*u + .17*(6.4-x)
+        beat = phase-lag
+        load = smooth(reach/1.6)
+        angle = load*(.245-.275*np.cos(beat))
+        height = z-.55
+        span = reach*np.cos(angle)-height*np.sin(angle)
+        z = .55+reach*np.sin(angle)+height*np.cos(angle)
+        y = y + np.sign(y)*(span-reach)
+        x = x + u*(1.03*np.sin(beat)-.35*(1-np.cos(beat)))
+        z = z + .21*load*(6-x)*np.sin(beat-.55)
+    elif part in ('Train', 'Sun eye', 'Sparkle'):
+        t = smooth((4.5-x)/5)
+        y = y*(1+.16*t*np.sin(phase-1.25))+.18*t*np.cos(phase)
+        z = z + .69*t*np.sin(phase-1.1)
+    elif part == 'Crest':
+        z = z + .17*smooth((8.65-x)/1.3)*np.sin(phase-.55)
+    return x, y, z-.23*np.cos(phase)
+
+
+def swim_spine(slug, phase):
+    # Integrate the local tangent from the shoulders back to the tail.
+    # A travelling bend shortens the horizontal projection without stretching the spine.
+    beats, strength, delay = {'tadpole': (2, .81, .94), 'goldfish': (1, .49, .72),
+                              'grouper': (1, .61, .7), 'shark': (1, .56, .64)}[slug]
+    s = np.linspace(-3, 11, 701)
+    u = np.clip((7-s)/8, 0, 1)
+    angle = (.045+strength*u**1.45)*np.sin(beats*phase+delay*s)
+    dx = np.cumsum(np.cos(angle)-1)*.02
+    dy = np.cumsum(np.sin(angle))*.02
+    return s, angle, dx-dx[500], dy-dy[500]+.064*np.sin(phase)
+
+
+def bend_fish(part, x, y, z, phase, spine):
+    s, angle, dx, dy = spine
+    if part in ('Paddle', 'Scalloped fin', 'Hydrofoil'):
+        spread = np.maximum(0, np.abs(y)-(1 if part == 'Hydrofoil' else 1.52))
+        beat = phase-.55*spread
+        stroke = spread*(.12 if part == 'Hydrofoil' else .37)
+        x = x + stroke*np.sin(beat)
+        y = y + np.sign(y)*stroke*np.sin(beat-.45)
+        z = z + stroke*np.cos(beat)
+    elif part == 'Fan':
+        # Flex the two halves separately, with a delay at the outer tips.
+        tip = smooth((3.5-x)/3.65)
+        beat = phase+.61*x-.36*np.abs(y)
+        y = y*(1+.15*tip*np.cos(beat))
+        z = z + tip*.42*np.sin(beat)
+        x = x + tip*(.79+.17*np.cos(beat))
+    elif part == "Caudal":
+        x = x + .076*smooth((1.65-x)/1.65)
+    a = np.interp(x, s, angle)
+    return x+np.interp(x, s, dx)-y*np.sin(a), y*np.cos(a)+np.interp(x, s, dy), z
+
+
 def pose_fish(meshes, slug, phase):
+    spine = swim_spine(slug, phase) if slug in ('tadpole', 'goldfish', 'grouper', 'shark') else None
     for mesh, (x, y, z) in meshes:
-        distance = np.clip((8 - x) / 8, 0, 1)
-        wave = phase + .56 * x
-        wing = np.maximum(0, np.abs(y) - 1.55) * np.clip((x - 1.2) / 1.6, 0, 1)
-        stroke = wing * np.sin(phase + .6 * x - .26 * np.abs(y))
-        # Lateral beats for the shark, pitching flukes for the whale and
-        # a travelling upstroke across the great fins of Kun.
-        sway, lift, flap = {'shark': (1.24, .13, .09), 'whale': (.54, 1.05, .21),
-                            'kun': (.78, .68, .36)}[slug]
-        dy = (.068 + sway * distance**2) * np.sin(wave)
-        dz = lift * distance**2 * np.cos(wave) + flap * stroke
-        dx = -.13 * distance**2 * np.cos(phase) * y + flap * .56 * stroke
-        yy = y + dy + .105 * np.sign(y) * stroke
-        points = np.column_stack((x + dx, yy, z + dz)).astype(np.float32)
+        part = mesh.name.split('.')[0]
+        if spine:
+            coords = bend_fish(part, x, y, z, phase, spine)
+        elif slug == 'frog':
+            coords = frog_kick(part, x, y, z, phase)
+        elif slug == 'peng':
+            coords = flight(part, x, y, z, phase)
+        else:
+            distance = np.clip((8 - x) / 8, 0, 1)
+            wave = phase + .56 * x
+            wing = np.maximum(0, np.abs(y) - 1.55) * np.clip((x - 1.2) / 1.6, 0, 1)
+            stroke = wing * np.sin(phase + .6 * x - .26 * np.abs(y))
+            sway, lift, flap = {'whale': (.54, 1.05, .21), 'kun': (.78, .68, .36)}[slug]
+            dy = (.068 + sway * distance**2) * np.sin(wave)
+            dz = lift * distance**2 * np.cos(wave) + flap * stroke
+            dx = -.13 * distance**2 * np.cos(phase) * y + flap * .56 * stroke
+            coords = x + dx, y + dy + .105 * np.sign(y) * stroke, z + dz
+        points = np.column_stack(coords).astype(np.float32)
         mesh.vertices.foreach_set('co', points.ravel())
         mesh.update()
 
@@ -113,3 +210,6 @@ if __name__ == '__main__':
         if slug not in SWIMMERS:
             raise ValueError(slug)
         sequence(slug)
+    if set(selected) == set(SWIMMERS):
+        subprocess.run([os.getenv('FISH_PYTHON', '/usr/bin/python3'),
+                        str(Path(__file__).with_name('swim_sheet.py')), '--overview'], check=True)

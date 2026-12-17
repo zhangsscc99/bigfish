@@ -4,15 +4,19 @@
 
 [俯视九宫格放大细览](../assets/renders/top-detail-sheet.png) · [侧视同尺度总览](../assets/renders/contact-sheet.png) · [侧视细览](../assets/renders/detail-sheet.png) · [鲲的斜侧图](../assets/renders/hero-3q.png) · [Blender 场景](../assets/blender/bigfish-assets.blend)
 
-[蛟龙游动预览](../assets/renders/anim/jiaolong-swim-preview.gif) · [四套动画与播放说明](ANIM.md)
+[九阶同步动图](../assets/renders/anim/anim-preview.gif) · [动画规格、逐阶预览与重建](ANIM.md)
 
-## 本轮改动
+## 鲨鱼的俯视轮廓
 
-以 [926ec8e](https://github.com/zhangsscc99/bigfish/tree/rollback-topview-v2) 为基准，改动 05、07、09 的网格与配色。其余六阶的静态单图保留原件。新增四组俯视游动序列，鲸鱼和鲲仅在导出动画时变形。
+以 [802bf46](https://github.com/zhangsscc99/bigfish/tree/rollback-topview-v3) 为基准，静态造型只改第 05 阶。另八阶俯视与侧视单图、鲲的斜侧图保留原件。点击查看 [鲨鱼俯视](../assets/renders/top-05-shark.png)、[侧面](../assets/renders/stage-05-shark.png) 和 [游动循环](../assets/renders/anim/shark-swim-preview.gif)。
 
-- **鲨鱼**的肩部半宽从 1.24 增至 1.62，胸鳍尖向后延伸，尾叉加深。压低的眉弓切过橙色虹膜，白牙沿吻部外缘露出，四道深鳃线横过冷蓝色鱼背。缩小时，宽头和后掠胸鳍先勾出冲刺姿态，明暗反差再将视线引向嘴部。
-- **蛟龙**按尾扇展开的姿态确定静帧。动画中脊线的波峰向尾部传递，肢爪随局部弯曲转向，头角与长须采用不同的摆动幅度。第一帧与静帧共用姿态、正交视角和构图。
-- **鹏**分三轮调整。先拉开左右镜像翼尖和扇尾，用暗红羽根衬亮金色羽尖。再减少重叠的肩羽，抬高五支冠羽，加深喙尖。最后补上金色羽轴，把青碧金边的眼斑贴合头冠和中央尾羽，侧视也能看清它们与羽面的连接。
+| 俯拍参考 | 画面里看到了什么 | 模型怎么处理 |
+| --- | --- | --- |
+| [Surfer 海面俯拍](https://www.surfer.com/news/great-white-shark-surfer-newport-beach) | 吻向前收尖，头后两片胸鳍的前缘向后弯，背部中央有一块较深的背鳍投影。 | 重画尖吻和胸鳍曲线，背鳍略向一侧倾，让三角形鳍面在正交俯视下保持可见。 |
+| [Los Angeles Times 加州航拍](https://www.latimes.com/california/story/2026-05-13/socal-sees-great-white-shark-surge-scientists-say-thats-good-thing) | 灰蓝背部在胸鳍附近最宽，腹侧露出细亮边，尾柄明显变窄。 | 躯干最大半宽从 1.62 收到 0.99，白腹沿两侧露出窄边。小眼位于吻的两侧，五道鳃裂从眼后排到胸鳍根部。 |
+| [DMAX 浅水俯拍](https://www.dmax.com.tr/blog/buyuk-beyaz-kopekbaliklari-hakkinda-bilinmeyenler) | 后半身弯曲，尾柄与竖尾在俯视图上呈细长弧线，头前看不到牙圈。 | 去掉粗眉和外露牙圈。牙齿留在腹侧嘴线内。竖尾上叶略长，适当倾斜，保留缩略图里可见的小月牙。 |
+
+照片只用于观察轮廓。所有鳍面、牙齿和色带由 Blender 网格与顶点色生成。背鳍与尾鳍的倾角是为了让手机上也能看见轮廓而做的造型取舍。
 
 ## 看图与量尺
 
@@ -30,7 +34,7 @@
 | 02 青蛙 [俯视](../assets/renders/top-02-frog.png) · [侧视](../assets/renders/stage-02-frog.png) | 1.41 × | 前肢藏在头下，后趾重叠 | 左右髋部对齐，四肢向外折，分开十二枚黄趾，背部加深绿斑。 | 30 / 26,030 |
 | 03 金鱼 [俯视](../assets/renders/top-03-goldfish.png) · [侧视](../assets/renders/stage-03-goldfish.png) | 2.00 × | 八瓣扇尾叠成窄条 | 尾瓣向两边由内到外错开，金色胸鳍外展，朱红背上点缀奶白鳞斑。 | 42 / 26,748 |
 | 04 石斑鱼 [俯视](../assets/renders/top-04-grouper.png) · [侧视](../assets/renders/stage-04-grouper.png) | 2.83 × | 背部偏暗，尾鳍和胸鳍只见窄边 | 加宽圆尾和贝壳状胸鳍，珊瑚色背面保留紫褐斑与短棘。 | 47 / 36,692 |
-| 05 鲨鱼 [俯视](../assets/renders/top-05-shark.png) · [侧视](../assets/renders/stage-05-shark.png) | 4.00 × | 牙齿和眉弓藏在侧面 | 宽吻、长胸鳍、四道鳃裂，俯视可见双排白牙。 | 54 / 61,700 |
+| 05 鲨鱼 [俯视](../assets/renders/top-05-shark.png) · [侧视](../assets/renders/stage-05-shark.png) | 4.00 × | 头和尾鳍过宽，牙圈抢眼 | 收尖吻部，拉开三角背鳍与后掠胸鳍，做窄尾柄和竖向月牙尾。 | 49 / 83,146 |
 | 06 鲸鱼 [俯视](../assets/renders/top-06-whale.png) · [侧视](../assets/renders/stage-06-whale.png) | 5.66 × | 胸鳍贴身，眼睛被宽额遮挡 | 拉开圆弧胸鳍与鲸尾，抬高眼位，用冰蓝斑点勾勒钴蓝背部。 | 70 / 34,156 |
 | 07 蛟龙 [俯视](../assets/renders/top-07-jiaolong.png) · [侧视](../assets/renders/stage-07-jiaolong.png) | 8.00 × | 固定姿态无法连续游动 | S 形脊柱带动鳞片、鬃毛、四爪和五瓣尾扇。 | 93 / 95,246 |
 | 08 鲲 [俯视](../assets/renders/top-08-kun.png) · [侧视](../assets/renders/stage-08-kun.png) | 11.31 × | 双叶尾重合，翼鳍压在一起 | 展开金边双叶尾与分层翼鳍，青色流线和金色星纹沿背部曲面排列。 | 146 / 82,256 |
@@ -44,7 +48,7 @@
 
 ### 从零重建场景、静帧和全部动画
 
-[建模脚本](../scripts/blender/build.py)会覆盖同名场景和渲染图，手工修改前请另存副本。脚本生成九阶模型、侧视图及斜侧图，调用 [侧视排版脚本](../scripts/blender/sheets.py)，保存侧视场景，再自动完成俯视渲染和排版。[动画脚本](../scripts/blender/swim.py)独立建模并输出 144 张透明帧、4 张 GIF 和 4 张联系表。只需静帧时省略第二条命令。
+[建模脚本](../scripts/blender/build.py)会覆盖同名场景和渲染图，手工修改前请另存副本。脚本生成九阶模型、侧视图及斜侧图，调用 [侧视排版脚本](../scripts/blender/sheets.py)，保存侧视场景，再自动完成俯视渲染和排版。[动画脚本](../scripts/blender/swim.py)独立建模并输出 324 张透明帧、九套 GIF 和帧联系表、单行总览与九宫格动图。只需静帧时省略第二条命令。
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/blender/build.py

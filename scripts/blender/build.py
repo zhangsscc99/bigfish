@@ -323,58 +323,69 @@ def grouper():
                         (9.88,-.32+off,rad,0),(10.056,-.32+off,.015,0)],color,fat=3.9 if name=='Gape' else 1.48)
 
 def shark():
-    steel='255587'; blue='101E44'
-    fin=[(0,'356D99'),(.4,'193668'),(.7,'0C2049'),(.89,'126392'),(1,'78EEFF')]
-    for sign in SIDES:
-        k=1 if sign>0 else .83
-        plume('Sickle',[(2.46,0,0,.22,.2),(1.65,.25,.31*sign,.5,.48),
-                        (1.23,1.15,1.37*sign*k,.31,.33),(.03,2.63,3.04*sign*k,.005,.005)],
-              fin,sign,rim='8DE3FF')
-    leaf('Keel',[(6.63,.68,.54),(6.12,1.51,.87),(5.61,2.34,.49),(4.32,3.18,.004)],fin,fat=.57)
-    leaf('Finlet',[(3.65,.4,.17),(3.26,.73,.25),(2.75,1.13,.005)],fin)
-    leaf('Finlet',[(4.19,-.53,.15),(3.84,-.87,.25),(3.33,-1.23,.01)],fin)
-    surf=body([(1.2,0,.21,.18),(2.1,0,.37,.4),(3.72,-.06,.81,.77),(5.88,0,1.44,1.38),
-               (7.46,.04,1.56,1.62),(8.74,.04,1.27,1.48),(9.59,.07,.71,.97),
-               (9.95,.14,.31,.45),(10,.15,.03,.03)],
-              [(-1,WHITE),(-.22,'DDFFFF'),(.02,'BCF5FF'),(.08,'41BADA'),(.19,steel),
-               (.55,'122555'),(.87,'20487E'),(1,'3884B9')])
+    # White shark. The first dorsal and the vertical flukes bank slightly
+    # into the turn so their chords stay legible from directly overhead.
+    fin=[(0,'577B96'),(.44,'305576'),(.79,'203A59'),(.95,'132C47'),(1,'A0DAE8')]
+    surf=body([(1.14,.06,.07,.034),(1.57,.056,.239,.21),(2.12,0,.21,.235),
+               (3.47,0,.48,.47),(5.18,0,.89,.842),(6.52,.012,1.09,.99),
+               (7.39,.014,1.025,.956),(8.38,.056,.785,.817),(9.12,.1,.48,.595),
+               (9.79,.155,.168,.229),(10,.178,.016,.017)],
+              [(-1,'E2F1F9'),(-.26,'F1FDFF'),(-.06,'FCFFFF'),(.29,'D4F5FF'),
+               (.4,'86AEC5'),(.58,'527697'),(.77,'274660'),(1,'456D89')])
+    def blade(name,rows,waist=0):
+        # Horizontal sections (height, port offset, leading edge, trailing edge, thickness).
+        v=[]; colors=[]
+        for i in range(10*(len(rows)-1)+1):
+            z,y,front,back,w=sample(rows,i/10)
+            span=waist if i<waist*10 else len(rows)-1-waist
+            c=ramp(fin,abs(i/10-waist)/span)
+            for j in range(48):
+                a=2*pi*j/48*(1 if rows[-1][0]>rows[0][0] else -1)
+                v.append(((front+back+(front-back)*cos(a))/2,y+w*sin(a),z))
+                colors.append(mix(c,rgb('9ED6E7'),.68*abs(cos(a))**12))
+        mesh(name,'鳍面放样',v,colors,48,'Silk')
+    blade('First dorsal',[(.69,0,6.48,4.42,.078),(.96,.045,6.36,4.72,.166),
+                          (1.35,.235,6.09,4.99,.155),(1.91,.558,5.58,4.92,.087),
+                          (2.31,.86,5.01,4.67,.047),(2.53,1.17,4.39,4.38,.003)])
+    blade('Caudal',[(-1.72,-.87,.397,.384,.003),(-1.08,-.54,1.058,.731,.085),
+                    (-.42,-.205,1.45,.88,.132),(0,0,1.82,.86,.161),
+                    (.46,.24,1.49,.874,.13),(1.23,.58,.932,.586,.083),
+                    (1.85,.838,.367,.192,.053),(2.13,.935,.014,.004,.003)],waist=3)
+    leaf('Second dorsal',[(3.11,.31,.14),(2.92,.49,.174),(2.54,.748,.004)],fin)
+    leaf('Anal fin',[(2.92,-.25,.12),(2.75,-.415,.165),(2.37,-.63,.004)],fin)
     for s in SIDES:
-        plume('Hydrofoil',[(6.98,1.04,-.32,.33,.27),(6.13,1.88,-.95,.63,.48),
-                           (5.23,2.58,-1.49,.45,.37),(3.18,3.42,-2.42,.006,.006)],fin,s,rim='86D6FF')
-        plume('Pelvic',[(5.05,.72,-.53,.18,.19),(4.54,1.04,-1.07,.25,.228),
-                        (3.46,1.35,-1.47,.005,.005)],fin,s,rim='78CAFF')
-        for j in range(4):
-            x=6.74+j*.32
-            gill=[(x-.31,.48+j*.05),(x-.37,.85),(x-.31,1.18),(x-.23,1.37)]
-            coords=[(u,y,surf.dorsal(u,y)) for u,y in gill]
-            coords.extend((u,surf(u,z),z) for u,z in
-                          [(x-.18,.56),(x-.11,.31),(x-.02,-.02),(x+.04,-.54+j*.067)])
-            plume('Gill',[(u,y,z,r,r) for (u,y,z),r in zip(coords,[.005,.061,.073,.071,.068,.064,.049,.004])],DARK,s)
-        for j in range(3):
-            x=3.2+.67*j
-            d=surf(x,0)
-            inlay(surf,'Tiger stripe',[(x-.22,.18*d),(x,.63*d),(x+.34,.93*d)],blue,s,.1)
-    eye(8.52,1.31,.72,.488,'FF610B',DARK,50)
-    for s in SIDES:
-        plume('Brow',[(7.47,1.41,1.07,.005,.009),(7.95,1.21,1.28,.136,.153),
-                      (8.42,1.025,1.27,.194,.18),(8.89,1.32,.97,.127,.149),
-                      (9.17,1.46,.72,.009,.008)],[(0,steel),(.6,blue),(1,DARK)],s,rim='538CC2')
-        # Follow the snout in plan, with a raised dark gum and a pale lower lip.
-        jaw=[(7.92,1.57,.025,.02,.01),(8.49,1.544,-.245,.232,.224),
-             (9.04,1.376,-.256,.26,.269),(9.55,1.02,-.123,.221,.19),
-             (9.89,.498,.048,.083,.071),(9.93,.19,.062,.016,.016)]
-        plume('Grin',jaw,'2F102C',s)
-        plume('Jaw',[(x,y,z-h*.94,w*.93,h*.41) for x,y,z,w,h in jaw],'D7FAFF',s)
-        for j in range(6):
-            t=.87+j*.506
-            x,y,z,w,h=sample(jaw,t)
-            a,b=sample(jaw,t-.01),sample(jaw,t+.01)
-            angle=atan2(a[1]-b[1],b[0]-a[0])
-            def tooth(q,lift,r):
-                return (x+q*w*sin(angle),z+h*lift,r,s*(y+q*w*cos(angle)))
-            leaf('Fang',[tooth(.44,1.02,.114),tooth(.87,.72,.103),
-                         tooth(1.17,.18,.064),tooth(1.5,-.54,.001)],WHITE,fat=.77)
-        inlay(surf,'Naris',[(9.39,.73),(9.56,.64),(9.65,.54)],DARK,s,.062)
+        plume('Hydrofoil',[(7.02,.57,-.31,.524,.205),(6.71,1.04,-.387,.698,.206),
+                           (6.33,1.68,-.482,.467,.144),(5.91,2.207,-.56,.25,.093),
+                           (5.29,2.72,-.57,.008,.005)],fin,s,rim='BDE6F5')
+        plume('Pelvic',[(4.19,.36,-.39,.199,.116),(3.84,.63,-.495,.241,.103),
+                        (3.29,.889,-.587,.004,.005)],fin,s,rim='93BFD9')
+        for j in range(5):
+            x=7.2+j*.19
+            rows=[]
+            for k in range(17):
+                t=k/16
+                u=x-.143*sin(pi*t)+.087*t
+                z=(.87-.047*j)*cos(2.22*t)
+                r=.003+.041*sin(pi*t)**.69
+                rows.append((u,surf(u,z)-.006,z,r,r*.64))
+            plume('Gill',rows,'0C1A30',s)
+        inlay(surf,'Naris',[(9.29,.442),(9.415,.352),(9.49,.266)],DARK,s,.033)
+        # Recessed mouth follows the white underside of the snout.
+        mouth,chin=[],[]
+        for j in range(13):
+            t=j/12
+            x=8.04+1.29*t
+            z=-.265-.165*sin(pi*t)+.101*t
+            r=.104*sin(pi*t)**.64+.004
+            mouth.append((x,surf(x,z)+.004,z,r*.66,r*.87))
+            chin.append((x,surf(x,z-r)+.004,z-r,r*.74,r*.69))
+        plume('Grin',mouth,'2D1829',s)
+        plume('Jaw',chin,'F4FDFF',s)
+        for j in range(7):
+            x,y,z,r,h=mouth[j+3]
+            leaf('Tooth',[(x,z+h*.92,.055,s*(y+r*.63)),(x-.016,z+.021,.04,s*(y+r*.69)),
+                          (x-.054,z-h*.53,.002,s*(y+r*.56))],WHITE,fat=.59)
+    eye(8.754,surf(8.754,.388)-.034,.388,.201,'E49F45',DARK,37)
 
 def whale():
     cobalt='254B9F'; violet='3850B5'
