@@ -108,8 +108,7 @@ export class GameRenderer {
         stage: c.stage,
         sx,
         sy,
-        facing: c.facing,
-        tilt: c.tilt,
+        heading: c.renderHeading ?? c.heading ?? 0,
         animFrame: c.animFrame,
         ppu,
         scalePop: 1,
@@ -131,8 +130,7 @@ export class GameRenderer {
         stage: sim.player.stage,
         sx: px,
         sy: py,
-        facing: sim.player.facing,
-        tilt: sim.player.tilt,
+        heading: sim.player.heading ?? 0,
         animFrame: sim.player.animFrame,
         ppu,
         scalePop,
@@ -199,7 +197,7 @@ export class GameRenderer {
 
   _drawCreature(
     ctx,
-    { slug, stage, sx, sy, facing, tilt, animFrame, ppu, scalePop, isPlayer, isPredator, invuln, invulnKind = 'none', time }
+    { slug, stage, sx, sy, heading = 0, animFrame, ppu, scalePop, isPlayer, isPredator, invuln, invulnKind = 'none', time }
   ) {
     const cfg = getStageConfig(stage);
     const frameInfo = this.spriteLoader.getFrameDrawInfo(slug, animFrame);
@@ -257,15 +255,15 @@ export class GameRenderer {
       ctx.fill();
     }
 
-    // Apply unified orientation: source art faces +X (right); left flip uses scaleX(-1)
+    // Pure 360° top-down dorsal rotation: source art faces +X (0 rad), rotates smoothly to any heading
     if (invuln) {
       ctx.globalAlpha = invulnKind === 'hit'
         ? 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time * 28))
         : 0.72 + 0.28 * Math.sin(time * 18);
     }
 
-    ctx.scale(facing * scalePop, scalePop);
-    ctx.rotate(facing === 1 ? tilt : -tilt);
+    ctx.rotate(heading);
+    ctx.scale(scalePop, scalePop);
 
     if (frameInfo) {
       // Exact unified world scale: worldSpan = cellSize / 50.0, NEVER multiplied by stage length!
