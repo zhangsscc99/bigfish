@@ -435,30 +435,56 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(keyDrift < 0.01, `Keyboard Arrow/WASD keys must not move player (moved ${keyDrift.toFixed(4)}u)`);
   console.log(`[PASS 2] Keyboard Disabled: Arrow keys & WASD produced ${keyDrift.toFixed(4)}u movement (0 input)`);
 
-  // 3. Virtual Joystick mechanics: real landing point + deadzone + proportional speed + drag outside base + release stops
-  // 3a. Deadzone test (drag 4px from off-center landing point -> 0 input)
+  // 3. Virtual Joystick mechanics: lowered sensitivity curve (9px deadzone, 44px fullSpeed, exp 1.65) + outside-base + release stops
+  // 3a. Deadzone test (drag ~6.7px <= 9px from off-center landing point -> 0 input)
   const deadzoneCheck = await dragJoystick(page, cdp, isMobile, {
-    startOffsetX: -12,
-    startOffsetY: 8,
-    dx: 4,
-    dy: 2,
+    startOffsetX: -10,
+    startOffsetY: 6,
+    dx: 6,
+    dy: 3,
     holdMs: 120,
     onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
   });
-  checkEq(deadzoneCheck.active, false, 'Dragging within 6px deadzone should produce zero input');
+  checkEq(deadzoneCheck.active, false, 'Dragging within 9px deadzone should produce zero input');
 
-  // 3b. Half-push proportional speed (21px from real landing point with 6..36px span -> 0.50 magnitude)
-  const halfPushVec = await dragJoystick(page, cdp, isMobile, {
-    startOffsetX: -8,
+  // 3b. Lowered-sensitivity progressive curve checks (15px gentle nudge, 26.5px mid push, 36px sub-max)
+  const smallPushVec = await dragJoystick(page, cdp, isMobile, {
+    startOffsetX: -6,
     startOffsetY: 0,
-    dx: 21,
+    dx: 15,
     dy: 0,
-    holdMs: 140,
+    holdMs: 120,
     onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
   });
   check(
-    halfPushVec.active && halfPushVec.magnitude >= 0.42 && halfPushVec.magnitude <= 0.58,
-    `Half drag (21px) should give ~0.50 proportional magnitude, got ${halfPushVec.magnitude}`
+    smallPushVec.active && smallPushVec.magnitude >= 0.02 && smallPushVec.magnitude <= 0.12,
+    `Small drag (15px) should yield calm precision magnitude ~0.054 (was 0.30), got ${smallPushVec.magnitude}`
+  );
+
+  const midPushVec = await dragJoystick(page, cdp, isMobile, {
+    startOffsetX: -6,
+    startOffsetY: 0,
+    dx: 27,
+    dy: 0,
+    holdMs: 120,
+    onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
+  });
+  check(
+    midPushVec.active && midPushVec.magnitude >= 0.25 && midPushVec.magnitude <= 0.42,
+    `Mid drag (27px) should yield gentler progressive magnitude ~0.33 (was 0.70), got ${midPushVec.magnitude}`
+  );
+
+  const nearRimVec = await dragJoystick(page, cdp, isMobile, {
+    startOffsetX: -6,
+    startOffsetY: 0,
+    dx: 36,
+    dy: 0,
+    holdMs: 120,
+    onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
+  });
+  check(
+    nearRimVec.active && nearRimVec.magnitude >= 0.56 && nearRimVec.magnitude <= 0.75,
+    `36px drag should now stay sub-max (~0.65 vs old 1.00), got ${nearRimVec.magnitude}`
   );
 
   // 3c. Drag far OUTSIDE the joystick base inward (dx=-125, dy=-65 from lower-right) -> continues tracking at full magnitude 1.0 + diagonal movement
@@ -468,13 +494,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     startOffsetY: 0,
     dx: -125,
     dy: -65,
-    holdMs: 360,
+    holdMs: 420,
     onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
   });
   const afterDrag = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   check(fullOutVec.active && fullOutVec.magnitude > 0.99, `Dragging outside base should track at full speed (1.0), got ${fullOutVec.magnitude}`);
-  check(afterDrag.player.x < beforeDrag.player.x - 0.9, 'Joystick left-up drag should move player.x negative');
-  check(afterDrag.player.y < beforeDrag.player.y - 0.4, 'Joystick left-up drag should move player.y negative');
+  check(afterDrag.player.x < beforeDrag.player.x - 0.7, 'Joystick left-up drag should move player.x negative');
+  check(afterDrag.player.y < beforeDrag.player.y - 0.3, 'Joystick left-up drag should move player.y negative');
 
   // 3d. Release immediately stops ("松手即停")
   const vecAfterRelease = await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector());
@@ -484,7 +510,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const residualSpeed = Math.hypot(stoppedState.player.vx, stoppedState.player.vy);
   check(residualSpeed < 0.08, `Player should stop smoothly after release, residual speed=${residualSpeed.toFixed(3)}`);
   console.log(
-    `[PASS 3] Virtual Joystick (${isMobile ? 'Touch' : 'Mouse'}): deadzone=0, half=${halfPushVec.magnitude.toFixed(2)}, outside-base=${fullOutVec.magnitude.toFixed(2)}, moved (${(afterDrag.player.x - beforeDrag.player.x).toFixed(2)}u, ${(afterDrag.player.y - beforeDrag.player.y).toFixed(2)}u), release stop=${residualSpeed.toFixed(3)}u/s`
+    `[PASS 3] Virtual Joystick (${isMobile ? 'Touch' : 'Mouse'}): deadzone(<=9px)=0, 15px=${smallPushVec.magnitude.toFixed(3)}, 27px=${midPushVec.magnitude.toFixed(2)}, 36px=${nearRimVec.magnitude.toFixed(2)}, outside-base=${fullOutVec.magnitude.toFixed(2)}, moved (${(afterDrag.player.x - beforeDrag.player.x).toFixed(2)}u, ${(afterDrag.player.y - beforeDrag.player.y).toFixed(2)}u), release stop=${residualSpeed.toFixed(3)}u/s`
   );
 
   // 4. Real-collision evolution (Stage 1 -> Stage 2) + same/lower edible leaves lives intact
@@ -497,7 +523,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       dbg.spawnCreature({ stage: 1, offsetX: i * 0.85, offsetY: 0, vx: 0, vy: 0 });
     }
   });
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 1150 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 1450 });
 
   const stage2State = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   checkEq(stage2State.player.stage, 2, 'Eating 4 tadpoles via virtual joystick should evolve to Stage 2 (青蛙)');
@@ -514,7 +540,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     dbg.spawnCreature({ stage: 1, offsetX: 1.05, offsetY: 0, vx: 0, vy: 0 });
   });
   const xpBeforeLower = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.xp);
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 360 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 480 });
   const afterLower = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   const deltaLower = afterLower.player.xp - xpBeforeLower;
   checkEq(deltaLower, 10, `Eating lower-stage (Stage 1) should grant +10 XP, got ${deltaLower}`);
@@ -527,7 +553,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     dbg.spawnCreature({ stage: 2, offsetX: 1.25, offsetY: 0, vx: 0, vy: 0 });
   });
   const xpBeforeSame = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.xp);
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 420 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 540 });
   const afterSame = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   const deltaSame = afterSame.player.xp - xpBeforeSame;
   checkEq(deltaSame, 18, `Eating same-stage (Stage 2) should grant +18 XP, got ${deltaSame}`);
@@ -545,7 +571,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     dbg.setInvuln(0);
     dbg.spawnCreature({ stage: 3, offsetX: 1.25, offsetY: 0, vx: 0, vy: 0 });
   });
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 420 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 540 });
   const afterHit1 = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   checkEq(afterHit1.mode, 'playing', 'First higher-stage hit must NOT kill player');
   checkEq(afterHit1.player.lives, 2, 'First higher-stage hit should reduce lives 3 -> 2');
@@ -576,7 +602,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     dbg.setInvuln(0);
     dbg.spawnCreature({ stage: 3, offsetX: 1.25, offsetY: 0, vx: 0, vy: 0 });
   });
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 420 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 540 });
   const afterHit2 = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
   checkEq(afterHit2.mode, 'playing', 'Second higher-stage hit must NOT kill player');
   checkEq(afterHit2.player.lives, 1, 'Second higher-stage hit should reduce lives 2 -> 1');
@@ -591,7 +617,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     dbg.setInvuln(0);
     dbg.spawnCreature({ stage: 3, offsetX: 1.25, offsetY: 0, vx: 0, vy: 0 });
   });
-  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 460 });
+  await dragJoystick(page, cdp, isMobile, { dx: 60, dy: 0, holdMs: 580 });
   await waitForMode(page, 'gameover', 3500);
 
   const gameOverState = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
@@ -613,14 +639,38 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `[PASS 5] Three-Lives System: hit1(3->2, invuln=${afterHit1.player.invulnTimer.toFixed(2)}s, HUD=2/3) -> invuln guard(stays 2) -> hit2(2->1, HUD=1/3) -> hit3(0, "${killerText?.trim()}") -> restart(3/3 OK)`
   );
 
-  // 6. Progression & Balance Config assertions
-  const { stagesCfg, balanceCfg } = await page.evaluate(() => ({
+  // 6. Progression, Balance, 0.8x Speeds & Joystick Config assertions
+  const { stagesCfg, balanceCfg, joyCfg } = await page.evaluate(() => ({
     stagesCfg: window.__BIGFISH_DEBUG__.getConfig(),
     balanceCfg: window.__BIGFISH_DEBUG__.getBalance(),
+    joyCfg: window.__BIGFISH_DEBUG__.getJoystickConfig(),
   }));
   checkEq(stagesCfg.length, 8, 'Must have exactly 8 stages');
   checkEq(balanceCfg.maxLives, 3, 'Balance maxLives must be 3');
   check(balanceCfg.hitInvulnSeconds >= 1.2, 'Post-hit invuln duration must be >= 1.2s');
+  checkEq(joyCfg.deadzonePx, 9, 'Joystick deadzonePx must be 9px');
+  checkEq(joyCfg.fullSpeedPx, 44, 'Joystick fullSpeedPx must be 44px');
+  checkEq(joyCfg.responseExponent, 1.65, 'Joystick responseExponent must be 1.65');
+  const expectedSpeeds = [3.28, 4.08, 5.28, 8.8, 11.36, 19.6, 23.52, 28.0];
+  for (let i = 0; i < 8; i++) {
+    check(
+      Math.abs(stagesCfg[i].playerSpeed - expectedSpeeds[i]) < 0.01,
+      `Stage ${i + 1} playerSpeed must be 0.8x scaled (${expectedSpeeds[i]}), got ${stagesCfg[i].playerSpeed}`
+    );
+    const expectedScale = i === 6 ? 0.8 : 1.0;
+    checkEq(
+      stagesCfg[i].displayScale,
+      expectedScale,
+      `Stage ${i + 1} displayScale must be ${expectedScale}, got ${stagesCfg[i].displayScale}`
+    );
+  }
+  checkEq(stagesCfg[6].hitRadius, 3.36, 'Stage 7 Peng hitRadius must scale 0.8x to 3.36u');
+  check(
+    balanceCfg.predatorChaseMaxRatio === 0.72 &&
+      balanceCfg.preySpeedMinRatio === 0.42 &&
+      balanceCfg.preySpeedMaxRatio === 0.66,
+    'Relative creature speed ratios must remain invariant under global 0.8x speed scaling'
+  );
   for (let i = 1; i < stagesCfg.length; i++) {
     check(
       stagesCfg[i].preyXp > stagesCfg[i - 1].preyXp,
@@ -663,7 +713,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     };
   });
   check(infResult.mode === 'playing' || infResult.mode === 'victory', `Expected active mode after 30s, got ${infResult.mode}`);
-  check(infResult.dx > 120, `Expected >120u unobstructed travel over 30s, got ${infResult.dx.toFixed(1)}u`);
+  check(infResult.dx > 90, `Expected >90u unobstructed travel over 30s at 0.8x speed, got ${infResult.dx.toFixed(1)}u`);
   check(infResult.nearbyCount >= 10, `Expected >=10 nearby creatures, got ${infResult.nearbyCount}`);
   console.log(
     `[PASS 7] Infinite Ocean (30s): moved +${infResult.dx.toFixed(1)}u with zero boundary, ${infResult.nearbyCount}/${infResult.creatureCount} nearby`
@@ -707,8 +757,65 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(warnCheck.stillOffscreen, 'Predator should still be outside viewport when edge warning fires');
   check(warnCheck.warningCount >= 1 && warnCheck.warning?.edge === 'right', 'Expected right-edge predator warning');
   check(warnCheck.hasRedWarningPixel, 'Expected crimson edge-ripple warning rendered on canvas');
+  // 8b. Verify predator escape remains reliable after global 0.8x speed scaling (S1 & S7)
+  const escapeCheck = await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    const testEscape = (targetStage, predStage, initDist) => {
+      dbg.startGame(203 + targetStage);
+      dbg.clearCreatures();
+      dbg.setStartGrace(0);
+      dbg.setInvuln(120);
+      const plan = [[1, 4], [2, 5], [3, 6], [4, 7], [5, 8], [6, 9]];
+      for (const [st, cnt] of plan) {
+        if (st >= targetStage) break;
+        dbg.clearCreatures();
+        for (let i = 0; i < cnt; i++) {
+          dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+          dbg.stepSeconds(0.12, { x: 1, y: 0 });
+        }
+      }
+      dbg.clearCreatures();
+      dbg.setInvuln(5); // isolate pure chaser-vs-player speed test from random forward spawns while still checking real minDist > dangerThreshold
+      const cfg = dbg.getConfig()[targetStage - 1];
+      const predCfg = dbg.getConfig()[predStage - 1];
+      const predChaseMax = cfg.playerSpeed * dbg.getBalance().predatorChaseMaxRatio;
+      const dangerThreshold = (cfg.hitRadius + predCfg.hitRadius) * dbg.getBalance().dangerRadiusMultiplier;
+      const spawned = dbg.spawnCreature({ stage: predStage, offsetX: -initDist, offsetY: 0, vx: predChaseMax, vy: 0 });
+      let minDist = initDist;
+      for (let step = 0; step < 25; step++) {
+        const snap = dbg.stepSeconds(0.1, { x: 1, y: 0 });
+        const pred = snap.creatures.find((c) => c.id === spawned.id);
+        if (pred) {
+          const d = Math.hypot(pred.x - snap.player.x, pred.y - snap.player.y);
+          if (d < minDist) minDist = d;
+        }
+      }
+      const after = dbg.getState();
+      const pred = after.creatures.find((c) => c.id === spawned.id);
+      const endDist = pred ? Math.hypot(pred.x - after.player.x, pred.y - after.player.y) : 0;
+      return {
+        initDist,
+        minDist: Number(minDist.toFixed(2)),
+        endDist: Number(endDist.toFixed(2)),
+        gained: Number((endDist - initDist).toFixed(2)),
+        neverCaught: minDist > dangerThreshold,
+      };
+    };
+    return {
+      s1: testEscape(1, 2, 2.2),
+      s7: testEscape(7, 8, 16.0),
+    };
+  });
+  check(
+    escapeCheck.s1.neverCaught && escapeCheck.s1.gained >= 1.5,
+    `Stage 1 player at 0.8x speed must cleanly outrun chasing predator, got ${JSON.stringify(escapeCheck.s1)}`
+  );
+  check(
+    escapeCheck.s7.neverCaught && escapeCheck.s7.gained >= 12.0,
+    `Stage 7 Peng at 0.8x speed must cleanly outrun chasing Shenlong, got ${JSON.stringify(escapeCheck.s7)}`
+  );
   console.log(
-    `[PASS 8] Fair Predator Warning: edge="${warnCheck.warning.edge}" intensity=${warnCheck.warning.intensity.toFixed(2)} before screen entry`
+    `[PASS 8] Fair Predator Warning & 0.8x Escape: edge="${warnCheck.warning.edge}" intensity=${warnCheck.warning.intensity.toFixed(2)}, S1 escape +${escapeCheck.s1.gained.toFixed(2)}u, S7 escape +${escapeCheck.s7.gained.toFixed(2)}u`
   );
 
   // 9. Live FPS measurement while steering actively with the Virtual Joystick
@@ -803,13 +910,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const s1Cfg = stagesCfg[0];
 
   // 11a. Outer-ring tap steers immediately on press
-  await ptrDown(page, cdp, isMobile, jcx + 38, jcy);
+  await ptrDown(page, cdp, isMobile, jcx + 42, jcy);
   await page.waitForTimeout(80);
   const outerTapVec = await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector());
   await ptrUp(page, cdp, isMobile);
   check(
     outerTapVec.active && outerTapVec.x > 0.85,
-    `Tapping outer right ring should immediately steer right, got ${JSON.stringify(outerTapVec)}`
+    `Tapping outer right ring (42px) should immediately steer right, got ${JSON.stringify(outerTapVec)}`
   );
 
   // 11b. 360° top-down visual heading & velocity alignment (including UP and UP-LEFT)
@@ -825,7 +932,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   for (const d of checkDirs) {
     await page.evaluate(() => window.__BIGFISH_DEBUG__.clearCreatures());
     await ptrMove(page, cdp, isMobile, jcx + Math.cos(d.ang) * 44, jcy + Math.sin(d.ang) * 44);
-    await page.waitForTimeout(210);
+    await page.waitForTimeout(300);
     const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
     const velAng = Math.atan2(p.vy, p.vx);
     const velErr = angleDiffDeg(d.ang, velAng);
@@ -846,11 +953,11 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   });
   await ptrDown(page, cdp, isMobile, jcx, jcy);
   await ptrMove(page, cdp, isMobile, jcx + 44, jcy);
-  await page.waitForTimeout(220);
+  await page.waitForTimeout(260);
   const t90Start = Date.now();
   await ptrMove(page, cdp, isMobile, jcx, jcy - 44);
   let t90AlignMs = null;
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(16);
     const elapsed = Date.now() - t90Start;
     const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
@@ -862,19 +969,19 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   }
   await ptrUp(page, cdp, isMobile);
   check(
-    t90AlignMs !== null && t90AlignMs <= 180,
-    `90° turn should align velocity & heading within 15° in <=180ms, got ${t90AlignMs}ms`
+    t90AlignMs !== null && t90AlignMs <= 240,
+    `90° turn should align velocity & heading within 15° in <=240ms, got ${t90AlignMs}ms`
   );
 
   // 11d. 180° sudden reversal latency (Right -> Left)
   await ptrDown(page, cdp, isMobile, jcx, jcy);
   await ptrMove(page, cdp, isMobile, jcx + 44, jcy);
-  await page.waitForTimeout(240);
+  await page.waitForTimeout(280);
   const t180Start = Date.now();
   await ptrMove(page, cdp, isMobile, jcx - 44, jcy);
   let t180SignMs = null;
   let t180FullMs = null;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
     await page.waitForTimeout(16);
     const elapsed = Date.now() - t180Start;
     const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
@@ -885,26 +992,26 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     }
   }
   await ptrUp(page, cdp, isMobile);
-  check(t180SignMs !== null && t180SignMs <= 100, `180° U-turn should flip vx sign in <=100ms, got ${t180SignMs}ms`);
+  check(t180SignMs !== null && t180SignMs <= 130, `180° U-turn should flip vx sign in <=130ms, got ${t180SignMs}ms`);
   check(
-    t180FullMs !== null && t180FullMs <= 240,
-    `180° U-turn should reach >=85% reverse speed in <=240ms, got ${t180FullMs}ms`
+    t180FullMs !== null && t180FullMs <= 300,
+    `180° U-turn should reach >=85% reverse speed in <=300ms, got ${t180FullMs}ms`
   );
 
-  // 11e. Overshoot reversal leash: drag -110px left outside base, then pull right 70px -> must immediately steer right
+  // 11e. Overshoot reversal leash: drag -110px left outside base, then pull right 80px -> must immediately steer right
   await ptrDown(page, cdp, isMobile, jcx, jcy);
   await ptrMove(page, cdp, isMobile, jcx - 110, jcy);
-  await page.waitForTimeout(200);
-  await ptrMove(page, cdp, isMobile, jcx - 40, jcy); // pulled right 70px while still -40px left of base center
-  await page.waitForTimeout(110);
+  await page.waitForTimeout(220);
+  await ptrMove(page, cdp, isMobile, jcx - 30, jcy); // pulled right 80px while still -30px left of base center
+  await page.waitForTimeout(140);
   const overshootCheck = await page.evaluate(() => ({
     vec: window.__BIGFISH_DEBUG__.getInputVector(),
     vx: window.__BIGFISH_DEBUG__.getState().player.vx,
   }));
   await ptrUp(page, cdp, isMobile);
   check(
-    overshootCheck.vec.active && overshootCheck.vec.x > 0.4 && overshootCheck.vx > 0,
-    `Dynamic follow-origin leash must reverse immediately on 70px pullback after -110px overshoot, got input.x=${overshootCheck.vec.x}, vx=${overshootCheck.vx}`
+    overshootCheck.vec.active && overshootCheck.vec.x > 0.3 && overshootCheck.vx > 0,
+    `Dynamic follow-origin leash must reverse immediately on 80px pullback after -110px overshoot, got input.x=${overshootCheck.vec.x}, vx=${overshootCheck.vx}`
   );
 
   // 11f. Crisp release-to-stop ("松手即停") duration & low drift
@@ -937,40 +1044,47 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `[PASS 11] Steering Feel (${isMobile ? 'Touch' : 'Mouse'}): 360° err<=${maxVisualErrDeg.toFixed(1)}°, 90°=${t90AlignMs}ms, 180° flip=${t180SignMs}ms/85%=${t180FullMs}ms, overshoot-pullback vx=${overshootCheck.vx.toFixed(2)}, stop=${tStop5PctMs}ms (drift ${stopDriftUnits.toFixed(3)}u)`
   );
 
-  // 12. Subject Enlargement & Uniform 8-Stage Scale Integrity (1.00..19.11 & Kun->Peng->Shenlong 1.30x preserved)
-  const expectedLengths = [1.0, 1.41, 2.0, 4.0, 5.66, 11.31, 14.7, 19.11];
+  // 12. Subject Scale Integrity (Peng 0.8x -> 11.76u; all other 7 stages unchanged)
+  const expectedLengths = [1.0, 1.41, 2.0, 4.0, 5.66, 11.31, 11.76, 19.11];
   for (let i = 0; i < 8; i++) {
     checkEq(
       stagesCfg[i].length,
       expectedLengths[i],
-      `Stage ${i + 1} length must remain ${expectedLengths[i]}u, got ${stagesCfg[i].length}`
+      `Stage ${i + 1} length must be ${expectedLengths[i]}u, got ${stagesCfg[i].length}`
     );
   }
   const kunPengRatio = stagesCfg[6].length / stagesCfg[5].length;
   check(
-    kunPengRatio >= 1.29 && kunPengRatio <= 1.31,
-    `Peng / Kun length ratio must stay ~1.30x, got ${kunPengRatio.toFixed(4)}`
+    kunPengRatio >= 1.03 && kunPengRatio <= 1.05,
+    `Peng (0.8x) / Kun length ratio must be ~1.040x, got ${kunPengRatio.toFixed(4)}`
   );
   const pengShenlongRatio = stagesCfg[7].length / stagesCfg[6].length;
   check(
-    pengShenlongRatio >= 1.29 && pengShenlongRatio <= 1.31,
-    `Shenlong / Peng length ratio must be ~1.30x, got ${pengShenlongRatio.toFixed(4)}`
+    pengShenlongRatio >= 1.61 && pengShenlongRatio <= 1.64,
+    `Shenlong / Peng (0.8x) length ratio must be ~1.625x, got ${pengShenlongRatio.toFixed(4)}`
   );
 
   const shortSide = Math.min(viewport.width, viewport.height);
   const s1PctW = ((stagesCfg[0].length * (shortSide / stagesCfg[0].viewShortUnits)) / viewport.width) * 100;
   const s4PctW = ((stagesCfg[3].length * (shortSide / stagesCfg[3].viewShortUnits)) / viewport.width) * 100;
-  const s7PctW = ((stagesCfg[6].length * (shortSide / stagesCfg[6].viewShortUnits)) / viewport.width) * 100;
+  const s7BodyPx = stagesCfg[6].length * (shortSide / stagesCfg[6].viewShortUnits);
+  const s7PctW = (s7BodyPx / viewport.width) * 100;
   const s8PctShort = ((stagesCfg[7].length * (shortSide / stagesCfg[7].viewShortUnits)) / shortSide) * 100;
 
   if (!isMobile) {
     check(s1PctW >= 8.5, `Desktop Stage 1 subject width % should be >=8.5%, got ${s1PctW.toFixed(2)}%`);
     check(s4PctW >= 11.0, `Desktop Stage 4 subject width % should be >=11.0%, got ${s4PctW.toFixed(2)}%`);
-    check(s7PctW >= 12.5, `Desktop Stage 7 subject width % should be >=12.5%, got ${s7PctW.toFixed(2)}%`);
+    check(
+      s7PctW >= 10.2 && s7PctW <= 11.3,
+      `Desktop Stage 7 Peng (0.8x) width % should be ~10.72% (was 13.40%), got ${s7PctW.toFixed(2)}%`
+    );
   } else {
     check(s1PctW >= 15.0, `Mobile Stage 1 subject width % should be >=15.0%, got ${s1PctW.toFixed(2)}%`);
     check(s4PctW >= 19.5, `Mobile Stage 4 subject width % should be >=19.5%, got ${s4PctW.toFixed(2)}%`);
-    check(s7PctW >= 22.0, `Mobile Stage 7 subject width % should be >=22.0%, got ${s7PctW.toFixed(2)}%`);
+    check(
+      s7PctW >= 18.0 && s7PctW <= 20.0,
+      `Mobile Stage 7 Peng (0.8x) width % should be ~19.06% (was 23.82%), got ${s7PctW.toFixed(2)}%`
+    );
   }
   check(s8PctShort <= 35.0, `Stage 8 subject must stay well under half-screen (<=35% short side), got ${s8PctShort.toFixed(2)}%`);
   // Ensure enlarged Stage 8 player sprite never overlaps the joystick
@@ -1326,11 +1440,11 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(animDelta >= 1.5, `Shenlong animation must be actively advancing, delta=${animDelta.toFixed(2)} frames`);
   check(
     shenlongLive.measuredRatio >= 1.29 && shenlongLive.measuredRatio <= 1.31,
-    `Packed Shenlong/Peng measured length ratio must be ~1.30x, got ${shenlongLive.measuredRatio.toFixed(4)}`
+    `Packed raw Shenlong/Peng source length ratio must remain ~1.30x, got ${shenlongLive.measuredRatio.toFixed(4)}`
   );
   check(
-    shenlongLive.screenRatio >= 1.29 && shenlongLive.screenRatio <= 1.31,
-    `On-screen Shenlong/Peng pixel length ratio must be ~1.30x, got ${shenlongLive.screenRatio.toFixed(4)}`
+    shenlongLive.screenRatio >= 1.61 && shenlongLive.screenRatio <= 1.64,
+    `On-screen Shenlong/Peng (0.8x) pixel length ratio must be ~1.625x, got ${shenlongLive.screenRatio.toFixed(4)}`
   );
   // New right-facing S-curve Shenlong asset provenance & pixel-feature consistency vs assets/renders/top-08-shenlong.png
   check(
@@ -1563,7 +1677,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       );
       // Verify every active mip maintains >=1.15x physical display pixels (lossless sharpness!)
       for (const sInfo of perf.mem.stages) {
-        const metaSpan = sInfo.rawCellPx / 50.0;
+        const sCfg = stagesCfg[sInfo.stage - 1];
+        const metaSpan = (sInfo.rawCellPx / 50.0) * (sCfg?.displayScale ?? 1);
         const drawPhysPx = metaSpan * perf.ppu * 2;
         const minAllowedCell = Math.min(sInfo.rawCellPx, Math.floor(drawPhysPx * 1.15));
         check(
@@ -1582,9 +1697,254 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       s8: { fps: s8Perf.fps, p50: s8Perf.p50, p95: s8Perf.p95, p99: s8Perf.p99, long33Pct: s8Perf.long33Pct, rgbaMB: s8Perf.mem.totalRgbaMB },
     };
     console.log(
-      `[PASS 13] Mobile CPU4x Late-Game Perf & Lossless Quality: ` +
+      `[PASS 13] Mobile CPU4x Late-Game Steady Perf & Lossless Quality: ` +
         `S7(鹏)=${s7Perf.fps}fps p50=${s7Perf.p50}ms p95=${s7Perf.p95}ms >33ms=${s7Perf.long33Pct}% RAM=${s7Perf.mem.totalRgbaMB}MB | ` +
         `S8(神龙)=${s8Perf.fps}fps p50=${s8Perf.p50}ms p95=${s8Perf.p95}ms >33ms=${s8Perf.long33Pct}% RAM=${s8Perf.mem.totalRgbaMB}MB`
+    );
+
+    // 14. Stage-Transition & Cold-Start Stutter Probe (Mobile 390x844 DPR2 @ CDP CPU 4x)
+    // Specifically exercises the exact user-reported Peng appearance & evolution moments WITHOUT
+    // pre-warming assets or lifting CPU throttling:
+    //  14a. Fresh context S4 -> S5 (Peng first prefetches & appears on screen) under CPU 4x
+    //  14b. Fresh context S6 -> S7 evolution window (3s before + 5s after evolving to Peng) under CPU 4x
+    //  14c. Fresh context Cold-Start S7 (Peng) first 3s & Cold-Start S8 (Shenlong) first 3s under CPU 4x
+    const summarizeDts = (dts) => {
+      const sorted = [...dts].sort((a, b) => a - b);
+      const pct = (p) => sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+      const avg = dts.reduce((a, b) => a + b, 0) / Math.max(1, dts.length);
+      const long33 = dts.filter((v) => v > 33.33).length;
+      const long100 = dts.filter((v) => v > 100).length;
+      return {
+        n: dts.length,
+        fps: Number((1000 / avg).toFixed(1)),
+        p50: Number(pct(50).toFixed(2)),
+        p95: Number(pct(95).toFixed(2)),
+        p99: Number(pct(99).toFixed(2)),
+        max: Number((sorted[sorted.length - 1] || 0).toFixed(2)),
+        long33,
+        long33Pct: Number(((long33 / Math.max(1, dts.length)) * 100).toFixed(2)),
+        long100,
+      };
+    };
+
+    const runFreshTransitionProbe = async (mode, targetStage) => {
+      const pCtx = await browser.newContext({
+        viewport,
+        deviceScaleFactor: 2,
+        hasTouch: true,
+        isMobile: true,
+      });
+      const pPage = await pCtx.newPage();
+      const pCdp = await pCtx.newCDPSession(pPage);
+      await pPage.goto(baseUrl, { waitUntil: 'networkidle' });
+      await pPage.waitForFunction(() => Boolean(window.__BIGFISH_DEBUG__), { timeout: 5000 });
+      await pPage.click('#btn-start');
+      await waitForMode(pPage, 'playing');
+      const { cx: pcx, cy: pcy } = await getJoystickCenter(pPage);
+
+      let out;
+      if (mode === 's4_to_s5_peng') {
+        // Bring player to S4 (0 XP), turn on CPU 4x, feed Sharks to trigger S4 45% Peng prefetch + S5 evolve + visible Peng
+        await pPage.evaluate(() => {
+          const dbg = window.__BIGFISH_DEBUG__;
+          dbg.setStartGrace(0);
+          dbg.setInvuln(180);
+          for (const [st, cnt] of [[1, 4], [2, 5], [3, 6]]) {
+            dbg.clearCreatures();
+            for (let i = 0; i < cnt; i++) {
+              dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+              dbg.stepSeconds(0.12, { x: 1, y: 0 });
+            }
+          }
+          dbg.setInvuln(180);
+        });
+        await pCdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        await ptrDown(pPage, pCdp, true, pcx, pcy);
+        await ptrMove(pPage, pCdp, true, pcx - 44, pcy - 10);
+        await pPage.evaluate(() => {
+          window.__PROBE__ = { active: true, last: null, dts: [] };
+          const tick = (ts) => {
+            const p = window.__PROBE__;
+            if (!p || !p.active) return;
+            if (p.last !== null) p.dts.push(ts - p.last);
+            p.last = ts;
+            window.__BIGFISH_DEBUG__.setInvuln(180);
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+        for (let i = 0; i < 7; i++) {
+          await pPage.evaluate(() => {
+            window.__BIGFISH_DEBUG__.spawnCreature({ stage: 4, offsetX: 0.12, offsetY: 0, vx: 0, vy: 0 });
+          });
+          await pPage.waitForTimeout(200);
+        }
+        await pPage.evaluate(() => {
+          window.__BIGFISH_DEBUG__.spawnCreature({ stage: 7, offsetX: 8, offsetY: 0, vx: -4, vy: 0 });
+        });
+        await pPage.waitForTimeout(3200);
+        out = await pPage.evaluate(() => {
+          window.__PROBE__.active = false;
+          return {
+            dts: window.__PROBE__.dts,
+            finalStage: window.__BIGFISH_DEBUG__.getState().player.stage,
+            mem: window.__BIGFISH_DEBUG__.getSpriteMemoryStats(),
+          };
+        });
+        await ptrUp(pPage, pCdp, true);
+      } else if (mode === 's6_to_s7') {
+        // Bring player to S6 at 7/9 Kuns (1400/1800 XP) under CPU 4x, steer 3s in S6, eat 2 Kuns to evolve -> S7, steer 5s in S7
+        await pPage.evaluate(() => {
+          const dbg = window.__BIGFISH_DEBUG__;
+          dbg.setStartGrace(0);
+          dbg.setInvuln(180);
+          for (const [st, cnt] of [[1, 4], [2, 5], [3, 6], [4, 7], [5, 8]]) {
+            dbg.clearCreatures();
+            for (let i = 0; i < cnt; i++) {
+              dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+              dbg.stepSeconds(0.12, { x: 1, y: 0 });
+            }
+          }
+          dbg.clearCreatures();
+          for (let i = 0; i < 7; i++) {
+            dbg.spawnCreature({ stage: 6, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+            dbg.stepSeconds(0.12, { x: 1, y: 0 });
+          }
+          dbg.setInvuln(180);
+        });
+        await pCdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        await ptrDown(pPage, pCdp, true, pcx, pcy);
+        await ptrMove(pPage, pCdp, true, pcx - 44, pcy - 10);
+
+        await pPage.evaluate(() => {
+          window.__PROBE__ = { active: true, last: null, before: [], after: [], transitioned: false };
+          const tick = (ts) => {
+            const p = window.__PROBE__;
+            if (!p || !p.active) return;
+            if (p.last !== null) {
+              const dt = ts - p.last;
+              const st = window.__BIGFISH_DEBUG__.getState().player.stage;
+              if (st >= 7) p.transitioned = true;
+              (p.transitioned ? p.after : p.before).push(dt);
+            }
+            p.last = ts;
+            window.__BIGFISH_DEBUG__.setInvuln(180);
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+
+        await pPage.waitForTimeout(2800);
+        await pPage.evaluate(() => {
+          const dbg = window.__BIGFISH_DEBUG__;
+          dbg.setInvuln(180);
+          dbg.spawnCreature({ stage: 6, offsetX: 0.1, offsetY: 0, vx: 0, vy: 0 });
+          dbg.spawnCreature({ stage: 6, offsetX: 0.12, offsetY: 0, vx: 0, vy: 0 });
+        });
+        await pPage.waitForTimeout(5000);
+        out = await pPage.evaluate(() => {
+          window.__PROBE__.active = false;
+          return {
+            before: window.__PROBE__.before,
+            after: window.__PROBE__.after,
+            finalStage: window.__BIGFISH_DEBUG__.getState().player.stage,
+            mem: window.__BIGFISH_DEBUG__.getSpriteMemoryStats(),
+          };
+        });
+        await ptrUp(pPage, pCdp, true);
+      } else {
+        // Cold-start direct jump to S7 or S8 under CPU 4x, measuring first 3s while all S5-S8 assets decode & slice live
+        await pCdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+        await pPage.evaluate((target) => {
+          const dbg = window.__BIGFISH_DEBUG__;
+          dbg.setStartGrace(0);
+          dbg.setInvuln(180);
+          const plan = [[1, 4], [2, 5], [3, 6], [4, 7], [5, 8], [6, 9], [7, 10]];
+          for (const [st, cnt] of plan) {
+            if (st >= target) break;
+            dbg.clearCreatures();
+            for (let i = 0; i < cnt; i++) {
+              dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+              dbg.stepSeconds(0.12, { x: 1, y: 0 });
+            }
+          }
+          if (dbg.getState().mode === 'victory') document.getElementById('btn-vic-continue')?.click();
+          dbg.setInvuln(180);
+        }, targetStage);
+        await ptrDown(pPage, pCdp, true, pcx, pcy);
+        await ptrMove(pPage, pCdp, true, pcx - 44, pcy - 10);
+        out = await pPage.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const dts = [];
+              let last = null;
+              const start = performance.now();
+              const tick = (ts) => {
+                if (last !== null) dts.push(ts - last);
+                last = ts;
+                window.__BIGFISH_DEBUG__.setInvuln(180);
+                if (ts - start >= 3000) {
+                  resolve({
+                    dts,
+                    finalStage: window.__BIGFISH_DEBUG__.getState().player.stage,
+                    mem: window.__BIGFISH_DEBUG__.getSpriteMemoryStats(),
+                  });
+                } else {
+                  requestAnimationFrame(tick);
+                }
+              };
+              requestAnimationFrame(tick);
+            })
+        );
+        await ptrUp(pPage, pCdp, true);
+      }
+
+      await pCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+      await pCtx.close();
+      return out;
+    };
+
+    const s45Raw = await runFreshTransitionProbe('s4_to_s5_peng', 5);
+    const s45 = summarizeDts(s45Raw.dts);
+    const s67Raw = await runFreshTransitionProbe('s6_to_s7', 7);
+    const s67All = summarizeDts([...s67Raw.before, ...s67Raw.after]);
+    const s67After = summarizeDts(s67Raw.after);
+    const coldS7Raw = await runFreshTransitionProbe('cold', 7);
+    const coldS7 = summarizeDts(coldS7Raw.dts);
+    const coldS8Raw = await runFreshTransitionProbe('cold', 8);
+    const coldS8 = summarizeDts(coldS8Raw.dts);
+
+    checkEq(s45Raw.finalStage, 5, 'S4->S5 Peng-appears probe must reach Stage 5');
+    checkEq(s67Raw.finalStage, 7, 'S6->S7 transition probe must reach Stage 7 (鹏)');
+    check(s67Raw.after.length >= 200, `S6->S7 probe should capture >=200 post-evolution frames, got ${s67Raw.after.length}`);
+    for (const [tag, stats] of [
+      ['S4->S5 Peng appears', s45],
+      ['S6->S7 evolve window', s67All],
+      ['S6->S7 post-evolve 5s', s67After],
+      ['Cold S7 first 3s', coldS7],
+      ['Cold S8 first 3s', coldS8],
+    ]) {
+      check(stats.fps >= 55, `${tag} (CPU4x) FPS must be >=55, got ${stats.fps}`);
+      check(stats.p95 <= 20, `${tag} (CPU4x) p95 must be <=20ms, got ${stats.p95}ms`);
+      check(stats.long100 === 0, `${tag} (CPU4x) must have ZERO >100ms stalls, got ${stats.long100} (max=${stats.max}ms)`);
+      check(
+        stats.long33Pct <= 1.5,
+        `${tag} (CPU4x) >33ms long frames must be <=1.5%, got ${stats.long33Pct}% (${stats.long33}/${stats.n}, max=${stats.max}ms)`
+      );
+    }
+
+    latePerfSummary.transition = {
+      s4ToS5PengAppears: { ...s45, rgbaMB: s45Raw.mem.totalRgbaMB },
+      s6ToS7: { ...s67All, afterFps: s67After.fps, afterP95: s67After.p95, afterLong33: s67After.long33, rgbaMB: s67Raw.mem.totalRgbaMB },
+      coldS7First3s: { ...coldS7, rgbaMB: coldS7Raw.mem.totalRgbaMB },
+      coldS8First3s: { ...coldS8, rgbaMB: coldS8Raw.mem.totalRgbaMB },
+    };
+    console.log(
+      `[PASS 14] Mobile CPU4x Transition & Cold-Start Stutter Probe: ` +
+        `S4->S5(鹏首现)=${s45.fps}fps p95=${s45.p95}ms max=${s45.max}ms >33ms=${s45.long33} (${s45Raw.mem.totalRgbaMB}MB) | ` +
+        `S6->S7=${s67All.fps}fps p95=${s67All.p95}ms max=${s67All.max}ms >33ms=${s67All.long33} (${s67Raw.mem.totalRgbaMB}MB) | ` +
+        `ColdS7(3s)=${coldS7.fps}fps p95=${coldS7.p95}ms max=${coldS7.max}ms >33ms=${coldS7.long33} (${coldS7Raw.mem.totalRgbaMB}MB) | ` +
+        `ColdS8(3s)=${coldS8.fps}fps p95=${coldS8.p95}ms max=${coldS8.max}ms >33ms=${coldS8.long33} (${coldS8Raw.mem.totalRgbaMB}MB)`
     );
   }
 

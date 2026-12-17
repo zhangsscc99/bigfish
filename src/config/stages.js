@@ -18,9 +18,10 @@ export const STAGES = [
     name: '蝌蚪',
     length: 1.0,
     hitRadius: 0.34,
+    displayScale: 1.0,
     preyXp: 10,
     xpToNext: 40, // 4 same-tier prey
-    playerSpeed: 4.1,
+    playerSpeed: 3.28, // 4.1 * 0.8
     viewShortUnits: 6.29, // 11.0 / 1.75
     accentColor: '#7be3d2',
   },
@@ -30,9 +31,10 @@ export const STAGES = [
     name: '青蛙',
     length: 1.41,
     hitRadius: 0.48,
+    displayScale: 1.0,
     preyXp: 18,
     xpToNext: 90, // 5 same-tier prey
-    playerSpeed: 5.1,
+    playerSpeed: 4.08, // 5.1 * 0.8
     viewShortUnits: 8.29, // 14.5 / 1.75
     accentColor: '#8fe07f',
   },
@@ -42,9 +44,10 @@ export const STAGES = [
     name: '金鱼',
     length: 2.0,
     hitRadius: 0.68,
+    displayScale: 1.0,
     preyXp: 32,
     xpToNext: 192, // 6 same-tier prey
-    playerSpeed: 6.6,
+    playerSpeed: 5.28, // 6.6 * 0.8
     viewShortUnits: 11.14, // 19.5 / 1.75
     accentColor: '#ff9d5c',
   },
@@ -54,9 +57,10 @@ export const STAGES = [
     name: '鲨鱼',
     length: 4.0,
     hitRadius: 1.24,
+    displayScale: 1.0,
     preyXp: 60,
     xpToNext: 420, // 7 same-tier prey
-    playerSpeed: 11.0,
+    playerSpeed: 8.8, // 11.0 * 0.8
     viewShortUnits: 19.43, // 34.0 / 1.75
     accentColor: '#82b6e6',
   },
@@ -66,9 +70,10 @@ export const STAGES = [
     name: '鲸鱼',
     length: 5.66,
     hitRadius: 1.75,
+    displayScale: 1.0,
     preyXp: 110,
     xpToNext: 880, // 8 same-tier prey
-    playerSpeed: 14.2,
+    playerSpeed: 11.36, // 14.2 * 0.8
     viewShortUnits: 26.29, // 46.0 / 1.75
     accentColor: '#77c2ff',
   },
@@ -78,9 +83,10 @@ export const STAGES = [
     name: '鲲',
     length: 11.31,
     hitRadius: 3.35,
+    displayScale: 1.0,
     preyXp: 200,
     xpToNext: 1800, // 9 same-tier prey
-    playerSpeed: 24.5,
+    playerSpeed: 19.6, // 24.5 * 0.8
     viewShortUnits: 48.57, // 85.0 / 1.75
     accentColor: '#87dfd6',
   },
@@ -88,12 +94,13 @@ export const STAGES = [
     stage: 7,
     slug: 'peng',
     name: '鹏',
-    length: 14.7,
-    hitRadius: 4.2,
+    length: 11.76, // 14.70 * 0.8 (display scaled to 0.8x per user feedback)
+    hitRadius: 3.36, // 4.20 * 0.8 (keeps exact 0.286 hitRadius/length ratio)
+    displayScale: 0.8,
     preyXp: 360,
     xpToNext: 3600, // 10 same-tier prey
-    playerSpeed: 29.4,
-    viewShortUnits: 61.71, // 108.0 / 1.75
+    playerSpeed: 23.52, // 29.4 * 0.8
+    viewShortUnits: 61.71, // 108.0 / 1.75 (preserved so Peng renders truly 0.8x smaller on screen)
     accentColor: '#ffcf80',
   },
   {
@@ -102,9 +109,10 @@ export const STAGES = [
     name: '神龙',
     length: 19.11,
     hitRadius: 5.25,
+    displayScale: 1.0,
     preyXp: 600,
     xpToNext: null, // Final victory stage
-    playerSpeed: 35.0,
+    playerSpeed: 28.0, // 35.0 * 0.8
     viewShortUnits: 77.71, // 136.0 / 1.75
     accentColor: '#ff9a52',
   },
@@ -175,9 +183,10 @@ export const JOYSTICK_CONFIG = {
   baseRadiusPx: 66, // 132px diameter visible base
   knobRadiusPx: 24, // 48px diameter thumbstick
   maxTravelPx: 44, // visual knob travel cap
-  deadzonePx: 6, // 6px inner deadzone (~13.6% travel) to prevent micro-drift while keeping weaves crisp
-  fullSpeedPx: 36, // 36px drag reaches 100% speed (proportional gradient from 6px..36px)
-  leashRadiusPx: 48, // dynamic follow-origin cap: prevents overshoot reversal lock when dragging outside the base
+  deadzonePx: 9, // 9px inner deadzone (~20.5% travel) prevents micro-jitter & calms small thumb shifts
+  fullSpeedPx: 44, // full 44px rim travel reaches 100% speed (extended from 36px for finer control)
+  responseExponent: 1.65, // progressive power curve: gentle precision at small-to-mid deflections, full speed at rim
+  leashRadiusPx: 52, // dynamic follow-origin cap: prevents overshoot reversal lock when dragging outside the base
   centerAnchorThresholdPx: 20, // touch within 20px of dial center anchors at touchdown; outer-ring tap steers immediately
 };
 
@@ -186,7 +195,7 @@ export const BALANCE = {
   healOnEvolve: false, // Maintain current lives across evolutions for clear arcade tension
   hitInvulnSeconds: 1.8, // 1.8s (~108 frames @ 60fps) post-hit invulnerability to prevent multi-hit bursts
   hitKnockbackSpeedRatio: 1.55, // Initial pushback speed relative to playerSpeed (yields ~1.1-1.5x combined hit radii separation)
-  hitKnockbackDecay: 6.5, // Exponential knockback velocity decay rate (1/s)
+  hitKnockbackDecay: 5.2, // Scaled 0.8x with playerSpeed to preserve identical world-space separation distance
   hitFlashSeconds: 0.42, // Red vignette flash duration on losing a life
   hitShakeSeconds: 0.28, // Camera impact micro-shake duration on losing a life
   eatRadiusMultiplier: 1.08, // Generous bite radius for edible prey (<= player stage)
@@ -203,13 +212,14 @@ export const BALANCE = {
   predatorEntrySpeedRatio: 0.48,
   predatorEntryDuration: 1.0,
   predatorChaseMaxRatio: 0.72,
+  predatorChaseTurnRate: 0.6, // Scaled 0.8x with creature speeds to preserve turning radius
   warningMarginRatio: 0.78, // Earlier warning distance outside viewport in viewShortUnits for closer 1.75x framing
-  // Steering & braking feel parameters
-  steerBaseResponse: 22.0, // Crisp straight/cruise velocity follow (1/s)
-  steerTurnBoost: 16.0, // Extra response * (1 - dot) on sharp turns & 180° U-turns (up to 54/s)
-  steerStartResponse: 24.0, // Crisp acceleration from rest (1/s)
-  brakeResponse: 28.0, // Immediate braking on release ("松手即停", ~110ms to 5% speed)
-  headingTurnResponse: 32.0, // Fast, fluid 360° visual nose tracking (1/s)
+  // Steering & braking feel parameters (calmer, less twitchy sensitivity while keeping zero ice-skating & instant stop)
+  steerBaseResponse: 14.5, // Smooth, controlled straight/cruise velocity follow (1/s)
+  steerTurnBoost: 11.5, // Extra response * (1 - dot) on sharp turns & 180° U-turns (up to 37.5/s)
+  steerStartResponse: 15.0, // Controlled acceleration from rest without abrupt lunge (1/s)
+  brakeResponse: 24.0, // Crisp braking on release ("松手即停", ~125ms to 5% speed)
+  headingTurnResponse: 20.0, // Smooth, fluid 360° visual nose tracking (1/s)
 };
 
 export function getStageConfig(stageNum) {

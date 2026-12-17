@@ -574,7 +574,7 @@ export class GameSimulation {
 
   _stepBackdrop(dt) {
     this.player.animFrame = (this.player.animFrame + dt * 18) % 36;
-    this.camera.x += dt * 0.65;
+    this.camera.x += dt * 0.52;
     this.player.x = this.camera.x;
     this.player.y = this.camera.y + Math.sin(this.time * 1.1) * 0.25;
     this._stepCreatures(dt);
@@ -746,7 +746,8 @@ export class GameSimulation {
             let diff = toPlayer - c.heading;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
-            c.heading += clamp(diff, -0.75 * dt, 0.75 * dt);
+            const turnStep = (BALANCE.predatorChaseTurnRate ?? 0.6) * dt;
+            c.heading += clamp(diff, -turnStep, turnStep);
             steerAngle = c.heading;
             desiredSpeed = Math.min(
               c.baseSpeed * 1.12,

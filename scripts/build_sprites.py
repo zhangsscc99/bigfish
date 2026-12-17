@@ -30,6 +30,15 @@ VIRTUAL_CENTER = VIRTUAL_SIZE // 2  # 512
 FRAME_COUNT = 36
 MAX_SHEET_DIM = 3840  # Keep well below mobile 4096 GPU texture limits
 
+# Pre-baked Lanczos single-sheet 6x6 mip tiers for large stages (zero runtime CPU downsampling,
+# zero >4096 GPU textures, and ~6-15x lower network & decoded RGBA memory on mobile).
+PREBAKED_MIP_CELLS: dict[str, list[int]] = {
+    "whale": [144, 240],
+    "kun": [256, 384, 464],
+    "peng": [256, 320, 592],
+    "shenlong": [256, 320, 400, 592],
+}
+
 sys.path.insert(0, str(ROOT / "scripts/blender"))
 from stages import STAGES as ART_STAGES
 
@@ -134,14 +143,48 @@ def build_stage(stage_num: int, slug: str, name: str, expected_len: float) -> di
 
     still_bytes = (OUT_DIR / f"{slug}-still.webp").stat().st_size
     world_span = cell_size / PACKED_PPU
+
+    # Build pre-baked Lanczos single-sheet 6x6 mip tiers (sorted ascending by cellSize)
+    mips_meta = []
+    mip_bytes_total = 0
+    for mip_cell in sorted(PREBAKED_MIP_CELLS.get(slug, [])):
+        if mip_cell >= cell_size:
+            continue
+        mip_cols, mip_rows = 6, 6
+        assert mip_cols * mip_rows == FRAME_COUNT
+        mip_sheet = Image.new("RGBA", (mip_cols * mip_cell, mip_rows * mip_cell), (0, 0, 0, 0))
+        for f_idx, frame_im in enumerate(frames):
+            f_crop = frame_im.crop(crop_box).resize((mip_cell, mip_cell), Image.Resampling.LANCZOS)
+            c = f_idx % mip_cols
+            r = f_idx // mip_cols
+            mip_sheet.paste(f_crop, (c * mip_cell, r * mip_cell))
+        mip_fname = f"{slug}-mip-{mip_cell}.webp"
+        mip_path = OUT_DIR / mip_fname
+        mip_sheet.save(mip_path, "WEBP", quality=86, method=5)
+        mip_bytes_total += mip_path.stat().st_size
+        mips_meta.append(
+            {
+                "cellSize": mip_cell,
+                "cols": mip_cols,
+                "rows": mip_rows,
+                "framesPerSheet": FRAME_COUNT,
+                "sheets": [f"sprites/{mip_fname}"],
+            }
+        )
+
+    mip_summary = (
+        f" mips={[m['cellSize'] for m in mips_meta]} ({mip_bytes_total/1024:.1f}KB)"
+        if mips_meta
+        else ""
+    )
     print(
         f"[{stage_num:02d} {slug:8s}] cell={cell_size:3d}px ({world_span:5.2f}u) "
         f"measured={measured_units:5.2f}u (expected {expected_len:5.2f}u, err={rel_err*100:.2f}%) "
         f"sheets={sheet_count}x({cols}x{rows}={cols*cell_size}x{rows*cell_size}) "
-        f"still={still_bytes/1024:.1f}KB sheets={sheet_bytes/1024:.1f}KB"
+        f"still={still_bytes/1024:.1f}KB sheets={sheet_bytes/1024:.1f}KB{mip_summary}"
     )
 
-    return {
+    stage_meta = {
         "stage": stage_num,
         "slug": slug,
         "name": name,
@@ -156,6 +199,9 @@ def build_stage(stage_num: int, slug: str, name: str, expected_len: float) -> di
         "frameCount": FRAME_COUNT,
         "fps": 20,
     }
+    if mips_meta:
+        stage_meta["mips"] = mips_meta
+    return stage_meta
 
 
 def main() -> int:

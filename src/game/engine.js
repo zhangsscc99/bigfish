@@ -100,7 +100,7 @@ export class GameEngine {
       this._lastTs = ts;
       const rawDt = rawDtMs / 1000;
 
-      if (rawDtMs > 0 && rawDtMs < 250) {
+      if (rawDtMs > 0 && rawDtMs < 2000) {
         if (this._frameRingCount === PERF_RING_SIZE) {
           this._frameMsSum -= this._frameMsRing[this._frameRingIdx];
         } else {

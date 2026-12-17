@@ -75,6 +75,12 @@ export class GameRenderer {
     this._hurtCachedW = 0;
     this._hurtCachedH = 0;
 
+    // Lazily cached evolution toast pill canvas (avoids per-frame Chinese font shaping during evolution)
+    this._toastCanvas = document.createElement('canvas');
+    this._toastKey = '';
+    this._toastW = 0;
+    this._toastH = 0;
+
     // Reusable buffers to avoid per-frame allocations
     this._drawList = [];
     this._frameOut = {
@@ -212,7 +218,7 @@ export class GameRenderer {
       const sx = halfW + (c.x - camX) * ppu;
       const sy = halfH + (c.y - camY) * ppu;
       const cCfg = getStageConfig(c.stage);
-      const cullMargin = cCfg.length * ppu * 1.1 + 48;
+      const cullMargin = cCfg.length * ppu * 0.9 + 48;
       if (
         sx < -cullMargin ||
         sx > width + cullMargin ||
@@ -380,8 +386,8 @@ export class GameRenderer {
     }
 
     if (frameInfo) {
-      // Exact unified world scale: worldSpan = cellSize / 50.0, NEVER multiplied by stage length!
-      const drawSize = frameInfo.worldSpan * ppu;
+      // Unified world scale (worldSpan = cellSize / 50.0) times stage displayScale (1.0 except Peng 0.8x)
+      const drawSize = frameInfo.worldSpan * (cfg.displayScale ?? 1) * ppu;
       const half = drawSize * 0.5;
       ctx.drawImage(
         frameInfo.image,
@@ -455,6 +461,47 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _ensureToastCache(toast, width) {
+    const pillW = Math.min(width - 40, 320);
+    const pillH = 56;
+    const pad = 4;
+    const key = `${pillW}|${this.dpr}|${toast.color}|${toast.text}|${toast.subtext}`;
+    if (this._toastKey === key) return;
+
+    const cssW = pillW + pad * 2;
+    const cssH = pillH + pad * 2;
+    this._toastCanvas.width = Math.max(1, Math.ceil(cssW * this.dpr));
+    this._toastCanvas.height = Math.max(1, Math.ceil(cssH * this.dpr));
+    this._toastW = cssW;
+    this._toastH = cssH;
+
+    const tctx = this._toastCanvas.getContext('2d');
+    tctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    tctx.clearRect(0, 0, cssW, cssH);
+    tctx.textAlign = 'center';
+    tctx.textBaseline = 'middle';
+
+    tctx.fillStyle = 'rgba(6, 22, 40, 0.82)';
+    tctx.strokeStyle = toast.color;
+    tctx.lineWidth = 1.4;
+    tctx.beginPath();
+    tctx.roundRect(pad, pad, pillW, pillH, 14);
+    tctx.fill();
+    tctx.stroke();
+
+    const cx = cssW * 0.5;
+    const cy = cssH * 0.5;
+    tctx.fillStyle = toast.color;
+    tctx.font = '700 18px "Songti SC", "PingFang SC", serif';
+    tctx.fillText(toast.text, cx, cy - 9);
+
+    tctx.fillStyle = 'rgba(255, 245, 217, 0.85)';
+    tctx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+    tctx.fillText(toast.subtext, cx, cy + 12);
+
+    this._toastKey = key;
+  }
+
   _drawToast(ctx, toast, width, height) {
     const t = toast.timer / toast.maxTimer;
     let alpha = 1;
@@ -462,34 +509,16 @@ export class GameRenderer {
     else if (t > 0.78) alpha = (1 - t) / 0.22;
 
     const y = Math.min(132, height * 0.19) - (1 - Math.min(1, t * 5)) * 12;
+    this._ensureToastCache(toast, width);
 
-    ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // Pill backdrop
-    const pillW = Math.min(width - 40, 320);
-    const pillH = 56;
-    const x0 = (width - pillW) * 0.5;
-    const y0 = y - pillH * 0.5;
-
-    ctx.fillStyle = 'rgba(6, 22, 40, 0.82)';
-    ctx.strokeStyle = toast.color;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(x0, y0, pillW, pillH, 14);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = toast.color;
-    ctx.font = '700 18px "Songti SC", "PingFang SC", serif';
-    ctx.fillText(toast.text, width * 0.5, y - 9);
-
-    ctx.fillStyle = 'rgba(255, 245, 217, 0.85)';
-    ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
-    ctx.fillText(toast.subtext, width * 0.5, y + 12);
-
-    ctx.restore();
+    ctx.drawImage(
+      this._toastCanvas,
+      (width - this._toastW) * 0.5,
+      y - this._toastH * 0.5,
+      this._toastW,
+      this._toastH
+    );
+    ctx.globalAlpha = 1;
   }
 }

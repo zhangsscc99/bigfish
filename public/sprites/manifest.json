@@ -88,7 +88,27 @@
       "rows": 6,
       "framesPerSheet": 36,
       "frameCount": 36,
-      "fps": 20
+      "fps": 20,
+      "mips": [
+        {
+          "cellSize": 144,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/whale-mip-144.webp"
+          ]
+        },
+        {
+          "cellSize": 240,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/whale-mip-240.webp"
+          ]
+        }
+      ]
     },
     "kun": {
       "stage": 6,
@@ -105,7 +125,36 @@
       "rows": 6,
       "framesPerSheet": 36,
       "frameCount": 36,
-      "fps": 20
+      "fps": 20,
+      "mips": [
+        {
+          "cellSize": 256,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/kun-mip-256.webp"
+          ]
+        },
+        {
+          "cellSize": 384,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/kun-mip-384.webp"
+          ]
+        },
+        {
+          "cellSize": 464,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/kun-mip-464.webp"
+          ]
+        }
+      ]
     },
     "peng": {
       "stage": 7,
@@ -125,7 +174,36 @@
       "rows": 3,
       "framesPerSheet": 9,
       "frameCount": 36,
-      "fps": 20
+      "fps": 20,
+      "mips": [
+        {
+          "cellSize": 256,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/peng-mip-256.webp"
+          ]
+        },
+        {
+          "cellSize": 320,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/peng-mip-320.webp"
+          ]
+        },
+        {
+          "cellSize": 592,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/peng-mip-592.webp"
+          ]
+        }
+      ]
     },
     "shenlong": {
       "stage": 8,
@@ -145,7 +223,45 @@
       "rows": 3,
       "framesPerSheet": 9,
       "frameCount": 36,
-      "fps": 20
+      "fps": 20,
+      "mips": [
+        {
+          "cellSize": 256,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/shenlong-mip-256.webp"
+          ]
+        },
+        {
+          "cellSize": 320,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/shenlong-mip-320.webp"
+          ]
+        },
+        {
+          "cellSize": 400,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/shenlong-mip-400.webp"
+          ]
+        },
+        {
+          "cellSize": 592,
+          "cols": 6,
+          "rows": 6,
+          "framesPerSheet": 36,
+          "sheets": [
+            "sprites/shenlong-mip-592.webp"
+          ]
+        }
+      ]
     }
   }
 }
