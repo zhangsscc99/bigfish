@@ -85,6 +85,7 @@ export class HudController {
       maxTravelPx,
       deadzonePx,
       fullSpeedPx,
+      responseExponent = 1,
       leashRadiusPx,
       centerAnchorThresholdPx,
     } = JOYSTICK_CONFIG;
@@ -140,9 +141,10 @@ export class HudController {
       const uy = dy / dist;
       const angle = Math.atan2(dy, dx);
 
-      // Proportional analog speed: 0 at deadzonePx (6px) -> 1.0 at fullSpeedPx (36px)
+      // Progressive analog speed curve: gentle precision near deadzone -> full 1.0 at fullSpeedPx (44px)
       const effectiveSpan = Math.max(1, fullSpeedPx - deadzonePx);
-      const magnitude = Math.min(1, Math.max(0, (dist - deadzonePx) / effectiveSpan));
+      const rawNorm = Math.min(1, Math.max(0, (dist - deadzonePx) / effectiveSpan));
+      const magnitude = responseExponent > 1 ? Math.pow(rawNorm, responseExponent) : rawNorm;
 
       const visualDist = Math.min(maxTravelPx, dist);
       applyVisuals(ux * visualDist, uy * visualDist, angle, magnitude);

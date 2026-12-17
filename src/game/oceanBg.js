@@ -73,30 +73,20 @@ export class OceanBackground {
     this._causticSprite = createCausticSprite();
 
     this._baseCanvas = document.createElement('canvas');
+    this._baseDeepCanvas = document.createElement('canvas');
     this._cachedW = 0;
     this._cachedH = 0;
     this._cachedDpr = 0;
-    this._cachedDeepShift = null;
   }
 
-  _ensureStaticCaches(width, height, dpr, deepShift) {
-    if (
-      width === this._cachedW &&
-      height === this._cachedH &&
-      dpr === this._cachedDpr &&
-      deepShift === this._cachedDeepShift
-    ) {
-      return;
-    }
-
-    // Bake deep-sea base radial gradient + peripheral dark-edge vignette once at full physical DPR
+  _bakeBaseGradient(canvas, width, height, dpr, deepShift) {
     const pw = Math.max(1, Math.floor(width * dpr));
     const ph = Math.max(1, Math.floor(height * dpr));
-    if (this._baseCanvas.width !== pw || this._baseCanvas.height !== ph) {
-      this._baseCanvas.width = pw;
-      this._baseCanvas.height = ph;
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
     }
-    const bctx = this._baseCanvas.getContext('2d', { alpha: false });
+    const bctx = canvas.getContext('2d', { alpha: false });
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const grad = bctx.createRadialGradient(
@@ -125,19 +115,28 @@ export class OceanBackground {
     vig.addColorStop(1, 'rgba(2, 9, 18, 0.42)');
     bctx.fillStyle = vig;
     bctx.fillRect(0, 0, width, height);
+  }
+
+  _ensureStaticCaches(width, height, dpr) {
+    if (width === this._cachedW && height === this._cachedH && dpr === this._cachedDpr) {
+      return;
+    }
+
+    // Bake both normal & deep-stage base gradients once on resize so S5->S6 evolution pays 0ms rebuild
+    this._bakeBaseGradient(this._baseCanvas, width, height, dpr, false);
+    this._bakeBaseGradient(this._baseDeepCanvas, width, height, dpr, true);
 
     this._cachedW = width;
     this._cachedH = height;
     this._cachedDpr = dpr;
-    this._cachedDeepShift = deepShift;
   }
 
   render(ctx, width, height, camX, camY, ppu, time, stageProgress, dpr = 1) {
     const deepShift = stageProgress > 0.65;
-    this._ensureStaticCaches(width, height, dpr, deepShift);
+    this._ensureStaticCaches(width, height, dpr);
 
     // 1. Cached deep-sea base gradient + peripheral vignette (single fast opaque blit)
-    ctx.drawImage(this._baseCanvas, 0, 0, width, height);
+    ctx.drawImage(deepShift ? this._baseDeepCanvas : this._baseCanvas, 0, 0, width, height);
 
     // 2. Soft drifting ocean caustic ribbons (pre-baked radial bloom sprite, viewport-culled)
     const causticTile = 440;
