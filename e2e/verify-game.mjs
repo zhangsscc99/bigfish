@@ -91,6 +91,47 @@ async function getJoystickCenter(page) {
   };
 }
 
+async function ptrDown(page, cdp, useTouch, x, y) {
+  if (useTouch) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: Math.round(x), y: Math.round(y), id: 1 }],
+    });
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: 'left' });
+  }
+}
+
+async function ptrMove(page, cdp, useTouch, x, y) {
+  if (useTouch) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: Math.round(x), y: Math.round(y), id: 1 }],
+    });
+  } else {
+    await page.mouse.move(x, y);
+  }
+}
+
+async function ptrUp(page, cdp, useTouch) {
+  if (useTouch) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+  } else {
+    await page.mouse.up({ button: 'left' });
+  }
+}
+
+function angleDiffDeg(aRad, bRad) {
+  let d = ((aRad - bRad) * 180) / Math.PI;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return Math.abs(d);
+}
+
 /**
  * Unified virtual joystick driver:
  * - Desktop: authentic mouse down -> move -> hold -> up
@@ -283,20 +324,20 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     holdMs: 120,
     onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
   });
-  checkEq(deadzoneCheck.active, false, 'Dragging within 8px deadzone should produce zero input');
+  checkEq(deadzoneCheck.active, false, 'Dragging within 6px deadzone should produce zero input');
 
-  // 3b. Half-push proportional speed (~24px from real landing point -> ~0.5 magnitude)
+  // 3b. Half-push proportional speed (21px from real landing point with 6..36px span -> 0.50 magnitude)
   const halfPushVec = await dragJoystick(page, cdp, isMobile, {
     startOffsetX: -8,
     startOffsetY: 0,
-    dx: 24,
+    dx: 21,
     dy: 0,
     holdMs: 140,
     onHeld: () => page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector()),
   });
   check(
     halfPushVec.active && halfPushVec.magnitude >= 0.42 && halfPushVec.magnitude <= 0.58,
-    `Half drag (24px) should give ~0.50 proportional magnitude, got ${halfPushVec.magnitude}`
+    `Half drag (21px) should give ~0.50 proportional magnitude, got ${halfPushVec.magnitude}`
   );
 
   // 3c. Drag far OUTSIDE the joystick base (dx=125, dy=65) -> continues tracking at full magnitude 1.0 + diagonal movement
@@ -614,6 +655,197 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     checkEq(vicCheck.finalState.player.lives, 2, 'Evolution should maintain lives (2 -> 2) without healing');
     console.log('[PASS 10] Full 1->8 Evolution Victory: reached 第 8 阶 · 鹏, lives maintained (2/3), victory overlay visible');
   }
+
+  // 11. Steering Feel & Responsiveness: 360° heading accuracy, 90° turn, 180° reversal, overshoot leash, outer-ring tap, release stop
+  await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.startGame(505);
+    dbg.clearCreatures();
+    dbg.setStartGrace(0);
+    dbg.setInvuln(60);
+  });
+  const { cx: jcx, cy: jcy } = await getJoystickCenter(page);
+  const s1Cfg = stagesCfg[0];
+
+  // 11a. Outer-ring tap steers immediately on press
+  await ptrDown(page, cdp, isMobile, jcx + 38, jcy);
+  await page.waitForTimeout(80);
+  const outerTapVec = await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector());
+  await ptrUp(page, cdp, isMobile);
+  check(
+    outerTapVec.active && outerTapVec.x > 0.85,
+    `Tapping outer right ring should immediately steer right, got ${JSON.stringify(outerTapVec)}`
+  );
+
+  // 11b. 360° top-down visual heading & velocity alignment (including UP and UP-LEFT)
+  await ptrDown(page, cdp, isMobile, jcx, jcy);
+  const checkDirs = [
+    { name: 'R', ang: 0 },
+    { name: 'D', ang: Math.PI / 2 },
+    { name: 'UL', ang: (-3 * Math.PI) / 4 },
+    { name: 'U', ang: -Math.PI / 2 },
+  ];
+  let maxVisualErrDeg = 0;
+  let maxVelErrDeg = 0;
+  for (const d of checkDirs) {
+    await page.evaluate(() => window.__BIGFISH_DEBUG__.clearCreatures());
+    await ptrMove(page, cdp, isMobile, jcx + Math.cos(d.ang) * 44, jcy + Math.sin(d.ang) * 44);
+    await page.waitForTimeout(210);
+    const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
+    const velAng = Math.atan2(p.vy, p.vx);
+    const velErr = angleDiffDeg(d.ang, velAng);
+    const visErr = angleDiffDeg(velAng, p.heading);
+    maxVelErrDeg = Math.max(maxVelErrDeg, velErr);
+    maxVisualErrDeg = Math.max(maxVisualErrDeg, visErr);
+    check(velErr <= 6, `Direction ${d.name} velocity angle error should be <=6°, got ${velErr.toFixed(1)}°`);
+    check(visErr <= 6, `Direction ${d.name} visual heading vs velocity error should be <=6°, got ${visErr.toFixed(1)}°`);
+  }
+  await ptrUp(page, cdp, isMobile);
+
+  // 11c. 90° sharp turn alignment latency (Right -> Up)
+  await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.startGame(506);
+    dbg.clearCreatures();
+    dbg.setInvuln(60);
+  });
+  await ptrDown(page, cdp, isMobile, jcx, jcy);
+  await ptrMove(page, cdp, isMobile, jcx + 44, jcy);
+  await page.waitForTimeout(220);
+  const t90Start = Date.now();
+  await ptrMove(page, cdp, isMobile, jcx, jcy - 44);
+  let t90AlignMs = null;
+  for (let i = 0; i < 18; i++) {
+    await page.waitForTimeout(16);
+    const elapsed = Date.now() - t90Start;
+    const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
+    const velAng = Math.atan2(p.vy, p.vx);
+    if (angleDiffDeg(velAng, -Math.PI / 2) <= 15 && angleDiffDeg(p.heading, -Math.PI / 2) <= 15) {
+      t90AlignMs = elapsed;
+      break;
+    }
+  }
+  await ptrUp(page, cdp, isMobile);
+  check(
+    t90AlignMs !== null && t90AlignMs <= 180,
+    `90° turn should align velocity & heading within 15° in <=180ms, got ${t90AlignMs}ms`
+  );
+
+  // 11d. 180° sudden reversal latency (Right -> Left)
+  await ptrDown(page, cdp, isMobile, jcx, jcy);
+  await ptrMove(page, cdp, isMobile, jcx + 44, jcy);
+  await page.waitForTimeout(240);
+  const t180Start = Date.now();
+  await ptrMove(page, cdp, isMobile, jcx - 44, jcy);
+  let t180SignMs = null;
+  let t180FullMs = null;
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(16);
+    const elapsed = Date.now() - t180Start;
+    const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
+    if (t180SignMs === null && p.vx < 0) t180SignMs = elapsed;
+    if (t180FullMs === null && p.vx <= -s1Cfg.playerSpeed * 0.85) {
+      t180FullMs = elapsed;
+      break;
+    }
+  }
+  await ptrUp(page, cdp, isMobile);
+  check(t180SignMs !== null && t180SignMs <= 100, `180° U-turn should flip vx sign in <=100ms, got ${t180SignMs}ms`);
+  check(
+    t180FullMs !== null && t180FullMs <= 240,
+    `180° U-turn should reach >=85% reverse speed in <=240ms, got ${t180FullMs}ms`
+  );
+
+  // 11e. Overshoot reversal leash: drag +110px right, then pull left 70px -> must immediately steer left
+  await ptrDown(page, cdp, isMobile, jcx, jcy);
+  await ptrMove(page, cdp, isMobile, jcx + 110, jcy);
+  await page.waitForTimeout(200);
+  await ptrMove(page, cdp, isMobile, jcx + 40, jcy); // pulled left 70px while still +40px right of base center
+  await page.waitForTimeout(110);
+  const overshootCheck = await page.evaluate(() => ({
+    vec: window.__BIGFISH_DEBUG__.getInputVector(),
+    vx: window.__BIGFISH_DEBUG__.getState().player.vx,
+  }));
+  await ptrUp(page, cdp, isMobile);
+  check(
+    overshootCheck.vec.active && overshootCheck.vec.x < -0.4 && overshootCheck.vx < 0,
+    `Dynamic follow-origin leash must reverse immediately on 70px pullback after +110px overshoot, got input.x=${overshootCheck.vec.x}, vx=${overshootCheck.vx}`
+  );
+
+  // 11f. Crisp release-to-stop ("松手即停") duration & low drift
+  await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.startGame(507);
+    dbg.clearCreatures();
+    dbg.setInvuln(60);
+  });
+  await ptrDown(page, cdp, isMobile, jcx, jcy);
+  await ptrMove(page, cdp, isMobile, jcx + 44, jcy);
+  await page.waitForTimeout(240);
+  const preStop = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
+  const tStopStart = Date.now();
+  await ptrUp(page, cdp, isMobile);
+  let tStop5PctMs = null;
+  let stopDriftUnits = 0;
+  for (let i = 0; i < 18; i++) {
+    await page.waitForTimeout(16);
+    const elapsed = Date.now() - tStopStart;
+    const p = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player);
+    stopDriftUnits = Math.hypot(p.x - preStop.x, p.y - preStop.y);
+    if (tStop5PctMs === null && Math.hypot(p.vx, p.vy) <= s1Cfg.playerSpeed * 0.05) {
+      tStop5PctMs = elapsed;
+    }
+  }
+  check(tStop5PctMs !== null && tStop5PctMs <= 220, `Release should brake to <=5% speed in <=220ms, got ${tStop5PctMs}ms`);
+  check(stopDriftUnits <= 0.35, `Release coasting drift should be <=0.35u, got ${stopDriftUnits.toFixed(3)}u`);
+  console.log(
+    `[PASS 11] Steering Feel (${isMobile ? 'Touch' : 'Mouse'}): 360° err<=${maxVisualErrDeg.toFixed(1)}°, 90°=${t90AlignMs}ms, 180° flip=${t180SignMs}ms/85%=${t180FullMs}ms, overshoot-pullback vx=${overshootCheck.vx.toFixed(2)}, stop=${tStop5PctMs}ms (drift ${stopDriftUnits.toFixed(3)}u)`
+  );
+
+  // 12. Subject Enlargement & Uniform 8-Stage Scale Integrity (1.00..14.70 & Kun->Peng 1.30x preserved)
+  const expectedLengths = [1.0, 1.41, 2.0, 4.0, 5.66, 8.0, 11.31, 14.7];
+  for (let i = 0; i < 8; i++) {
+    checkEq(
+      stagesCfg[i].length,
+      expectedLengths[i],
+      `Stage ${i + 1} length must remain ${expectedLengths[i]}u, got ${stagesCfg[i].length}`
+    );
+  }
+  const kunPengRatio = stagesCfg[7].length / stagesCfg[6].length;
+  check(
+    kunPengRatio >= 1.29 && kunPengRatio <= 1.31,
+    `Peng / Kun length ratio must stay ~1.30x, got ${kunPengRatio.toFixed(4)}`
+  );
+
+  const shortSide = Math.min(viewport.width, viewport.height);
+  const s1PctW = ((stagesCfg[0].length * (shortSide / stagesCfg[0].viewShortUnits)) / viewport.width) * 100;
+  const s4PctW = ((stagesCfg[3].length * (shortSide / stagesCfg[3].viewShortUnits)) / viewport.width) * 100;
+  const s7PctW = ((stagesCfg[6].length * (shortSide / stagesCfg[6].viewShortUnits)) / viewport.width) * 100;
+  const s8PctShort = ((stagesCfg[7].length * (shortSide / stagesCfg[7].viewShortUnits)) / shortSide) * 100;
+
+  if (!isMobile) {
+    check(s1PctW >= 8.5, `Desktop Stage 1 subject width % should be >=8.5%, got ${s1PctW.toFixed(2)}%`);
+    check(s4PctW >= 11.0, `Desktop Stage 4 subject width % should be >=11.0%, got ${s4PctW.toFixed(2)}%`);
+    check(s7PctW >= 12.5, `Desktop Stage 7 subject width % should be >=12.5%, got ${s7PctW.toFixed(2)}%`);
+  } else {
+    check(s1PctW >= 15.0, `Mobile Stage 1 subject width % should be >=15.0%, got ${s1PctW.toFixed(2)}%`);
+    check(s4PctW >= 19.5, `Mobile Stage 4 subject width % should be >=19.5%, got ${s4PctW.toFixed(2)}%`);
+    check(s7PctW >= 22.0, `Mobile Stage 7 subject width % should be >=22.0%, got ${s7PctW.toFixed(2)}%`);
+  }
+  check(s8PctShort <= 35.0, `Stage 8 subject must stay well under half-screen (<=35% short side), got ${s8PctShort.toFixed(2)}%`);
+  // Ensure enlarged Stage 8 player sprite never overlaps the joystick
+  const s8HalfSpanPx = (stagesCfg[7].length * 1.34 * (shortSide / stagesCfg[7].viewShortUnits)) * 0.5;
+  const distCenterToJoy = Math.hypot(
+    viewport.width * 0.5 - (joyRect.x + joyRect.width * 0.5),
+    viewport.height * 0.5 - (joyRect.y + joyRect.height * 0.5)
+  );
+  check(
+    distCenterToJoy > s8HalfSpanPx + joyRect.width * 0.5 + 30,
+    `Enlarged Stage 8 subject must stay clear of joystick (dist=${distCenterToJoy.toFixed(0)}px vs needed=${(s8HalfSpanPx + joyRect.width * 0.5 + 30).toFixed(0)}px)`
+  );
+  console.log(
+    `[PASS 12] Subject Scale (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7=${s7PctW.toFixed(2)}%W, S8=${s8PctShort.toFixed(2)}%short, Peng/Kun=${kunPengRatio.toFixed(3)}x`
+  );
 
   checkEq(consoleErrors.length, 0, `Unexpected console errors: ${consoleErrors.join('; ')}`);
   checkEq(pageErrors.length, 0, `Unexpected page errors: ${pageErrors.join('; ')}`);

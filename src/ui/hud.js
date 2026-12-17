@@ -68,7 +68,13 @@ export class HudController {
   }
 
   _setupVirtualJoystick() {
-    const { maxTravelPx, deadzonePx, fullSpeedPx } = JOYSTICK_CONFIG;
+    const {
+      maxTravelPx,
+      deadzonePx,
+      fullSpeedPx,
+      leashRadiusPx,
+      centerAnchorThresholdPx,
+    } = JOYSTICK_CONFIG;
     const dialCenter = 66;
 
     const applyVisuals = (knobX, knobY, angleRad, magnitude) => {
@@ -91,15 +97,27 @@ export class HudController {
     };
 
     const updateFromClient = (clientX, clientY) => {
-      // Track strictly relative to the real pointerdown landing point;
-      // works continuously even when pointer drags outside the joystick base.
-      const dx = clientX - this._originX;
-      const dy = clientY - this._originY;
-      const dist = Math.hypot(dx, dy);
+      let dx = clientX - this._originX;
+      let dy = clientY - this._originY;
+      let dist = Math.hypot(dx, dy);
+
+      // Dynamic follow-origin leash: when dragging beyond leashRadiusPx outside the dial,
+      // pull the virtual origin along behind the pointer so reversing direction ALWAYS
+      // responds immediately within ~leashRadiusPx instead of dragging back 120px+.
+      if (dist > leashRadiusPx) {
+        const pull = dist - leashRadiusPx;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        this._originX += ux * pull;
+        this._originY += uy * pull;
+        dx = ux * leashRadiusPx;
+        dy = uy * leashRadiusPx;
+        dist = leashRadiusPx;
+      }
 
       if (dist <= deadzonePx) {
         // Subtle tactile follow inside deadzone while keeping movement strictly zero
-        const microScale = 0.35;
+        const microScale = 0.4;
         applyVisuals(dx * microScale, dy * microScale, 0, 0);
         this._onJoystickVector?.(0, 0);
         return;
@@ -109,7 +127,7 @@ export class HudController {
       const uy = dy / dist;
       const angle = Math.atan2(dy, dx);
 
-      // Proportional analog speed: 0 at deadzonePx (8px) -> 1.0 at fullSpeedPx (40px)
+      // Proportional analog speed: 0 at deadzonePx (6px) -> 1.0 at fullSpeedPx (36px)
       const effectiveSpan = Math.max(1, fullSpeedPx - deadzonePx);
       const magnitude = Math.min(1, Math.max(0, (dist - deadzonePx) / effectiveSpan));
 
@@ -125,8 +143,6 @@ export class HudController {
 
       e.preventDefault();
       this._activePointerId = e.pointerId;
-      this._originX = e.clientX;
-      this._originY = e.clientY;
       this.elJoystick.classList.add('is-active');
       this.elJoystick.dataset.active = 'true';
 
@@ -136,8 +152,23 @@ export class HudController {
         // Synthetic events without active browser capture still work via window listeners
       }
 
-      applyVisuals(0, 0, 0, 0);
-      this._onJoystickVector?.(0, 0);
+      // Near center (<= centerAnchorThresholdPx): anchor at real touchdown so resting thumb never jumps.
+      // Outer directional ring (> centerAnchorThresholdPx): anchor at dial center and steer immediately on press!
+      const rect = this.elJoystickBase.getBoundingClientRect();
+      const baseCx = rect.left + rect.width * 0.5;
+      const baseCy = rect.top + rect.height * 0.5;
+      const centerDist = Math.hypot(e.clientX - baseCx, e.clientY - baseCy);
+
+      if (centerDist <= centerAnchorThresholdPx) {
+        this._originX = e.clientX;
+        this._originY = e.clientY;
+        applyVisuals(0, 0, 0, 0);
+        this._onJoystickVector?.(0, 0);
+      } else {
+        this._originX = baseCx;
+        this._originY = baseCy;
+        updateFromClient(e.clientX, e.clientY);
+      }
     };
 
     const onPointerMove = (e) => {

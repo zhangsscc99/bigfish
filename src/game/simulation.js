@@ -21,6 +21,13 @@ function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+function normalizeAngle(rad) {
+  let a = rad;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
 export class GameSimulation {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -79,7 +86,8 @@ export class GameSimulation {
       xp: 0,
       lives: BALANCE.maxLives,
       maxLives: BALANCE.maxLives,
-      facing: 1, // 1 = right, -1 = left
+      heading: 0, // Full 360° top-down facing angle in radians (0 = +X right)
+      facing: 1, // Legacy horizontal sign derived from heading
       tilt: 0,
       animFrame: 0,
       bitePop: 0,
@@ -150,7 +158,7 @@ export class GameSimulation {
     };
 
     // Initial welcoming ecosystem: edible prey nearby, predators kept safely outside view
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 10; i++) {
       this._spawnCreature({ initialScatter: true, allowPredators: false });
     }
     for (let i = 0; i < 2; i++) {
@@ -214,7 +222,7 @@ export class GameSimulation {
     if (initialScatter) {
       // Place gently around the initial viewport, never overlapping the player spawn center
       const angle = this.rng() * Math.PI * 2;
-      const minR = Math.max(pCfg.hitRadius + cCfg.hitRadius + 1.8, viewShort * 0.24);
+      const minR = Math.max(pCfg.hitRadius + cCfg.hitRadius + pCfg.length * 1.15, viewShort * 0.28);
       const maxR = Math.hypot(halfW, halfH) * 0.92;
       const dist = this._randRange(minR, Math.max(minR + 0.5, maxR));
       x = this.camera.x + Math.cos(angle) * dist;
@@ -238,8 +246,8 @@ export class GameSimulation {
       }
 
       // Predators spawn further out so the edge warning ALWAYS fires before screen entry
-      const padMin = isPredator ? viewShort * 0.52 + cCfg.hitRadius : viewShort * 0.16 + cCfg.hitRadius;
-      const padMax = isPredator ? viewShort * 0.84 + cCfg.hitRadius : viewShort * 0.52 + cCfg.hitRadius;
+      const padMin = isPredator ? viewShort * 0.64 + cCfg.hitRadius : viewShort * 0.18 + cCfg.hitRadius;
+      const padMax = isPredator ? viewShort * 0.98 + cCfg.hitRadius : viewShort * 0.54 + cCfg.hitRadius;
       const pad = this._randRange(padMin, padMax);
 
       if (edge === 'left') {
@@ -281,6 +289,7 @@ export class GameSimulation {
       vy: dirY * baseSpeed,
       baseSpeed,
       heading: Math.atan2(dirY, dirX),
+      renderHeading: Math.atan2(dirY, dirX),
       facing: dirX < 0 ? -1 : 1,
       tilt: 0,
       animFrame: this.rng() * 36,
@@ -314,6 +323,7 @@ export class GameSimulation {
       vy,
       baseSpeed: speed,
       heading: speed > 1e-4 ? Math.atan2(vy, vx) : 0,
+      renderHeading: speed > 1e-4 ? Math.atan2(vy, vx) : 0,
       facing: vx < -1e-4 ? -1 : 1,
       tilt: 0,
       animFrame: 0,
@@ -336,7 +346,7 @@ export class GameSimulation {
   _emitEatEffects(x, y, xpGain, color, count = 10) {
     for (let i = 0; i < count; i++) {
       const ang = this.rng() * Math.PI * 2;
-      const spd = this._randRange(0.8, 3.2) * (this.camera.viewShortUnits / 14);
+      const spd = this._randRange(0.8, 3.2) * (this.camera.viewShortUnits / 8.5);
       this.particles.push({
         x,
         y,
@@ -362,7 +372,7 @@ export class GameSimulation {
   _emitEvolutionEffects(stageCfg) {
     const x = this.player.x;
     const y = this.player.y;
-    const scaleFactor = this.camera.viewShortUnits / 14;
+    const scaleFactor = this.camera.viewShortUnits / 8.5;
 
     this.shockwaves.push({
       x,
@@ -402,7 +412,7 @@ export class GameSimulation {
   }
 
   _emitHitEffects(x, y, remainingLives) {
-    const scaleFactor = this.camera.viewShortUnits / 14;
+    const scaleFactor = this.camera.viewShortUnits / 8.5;
     this.shockwaves.push({
       x,
       y,
@@ -438,7 +448,7 @@ export class GameSimulation {
   }
 
   _emitDeathEffects(x, y) {
-    const scaleFactor = this.camera.viewShortUnits / 14;
+    const scaleFactor = this.camera.viewShortUnits / 8.5;
     this.shockwaves.push({
       x,
       y,
@@ -500,6 +510,7 @@ export class GameSimulation {
       this.player.vy = Math.sin(this.time * 0.9) * pCfg.playerSpeed * 0.08;
       this.player.x += this.player.vx * clampedDt;
       this.player.y += this.player.vy * clampedDt;
+      this.player.heading = Math.atan2(this.player.vy, this.player.vx);
       this.player.facing = 1;
       this.camera.x += (this.player.x - this.camera.x) * Math.min(1, clampedDt * 5);
       this.camera.y += (this.player.y - this.camera.y) * Math.min(1, clampedDt * 5);
@@ -565,13 +576,31 @@ export class GameSimulation {
     const targetVx = isMoving ? inputVec.x * pCfg.playerSpeed * steerScale : 0;
     const targetVy = isMoving ? inputVec.y * pCfg.playerSpeed * steerScale : 0;
 
-    // Crisp response & immediate braking on joystick release ("松手即停")
-    const response = isMoving ? 14.0 : 15.0;
+    // Direction-aware crisp steering: boost velocity convergence on sharp turns & 180° U-turns
+    // so changing direction feels immediate and drift-free, while braking crisply on release.
+    let response;
+    if (isMoving) {
+      const curSpeed = Math.hypot(this.player.vx, this.player.vy);
+      if (curSpeed > pCfg.playerSpeed * 0.06) {
+        const dot = clamp(
+          (this.player.vx / curSpeed) * (inputVec.x / mag) +
+            (this.player.vy / curSpeed) * (inputVec.y / mag),
+          -1,
+          1
+        );
+        response = BALANCE.steerBaseResponse + (1 - dot) * BALANCE.steerTurnBoost;
+      } else {
+        response = BALANCE.steerStartResponse;
+      }
+    } else {
+      response = BALANCE.brakeResponse;
+    }
+
     const blend = 1 - Math.exp(-response * dt);
     this.player.vx += (targetVx - this.player.vx) * blend;
     this.player.vy += (targetVy - this.player.vy) * blend;
 
-    if (!isMoving && Math.hypot(this.player.vx, this.player.vy) < pCfg.playerSpeed * 0.03) {
+    if (!isMoving && Math.hypot(this.player.vx, this.player.vy) < pCfg.playerSpeed * 0.025) {
       this.player.vx = 0;
       this.player.vy = 0;
     }
@@ -591,30 +620,43 @@ export class GameSimulation {
     this.player.x += totalVx * dt;
     this.player.y += totalVy * dt;
 
-    if (Math.abs(this.player.vx) > pCfg.playerSpeed * 0.04) {
-      this.player.facing = this.player.vx < 0 ? -1 : 1;
+    // Full 360° top-down heading tracks joystick direction immediately along the shortest arc
+    if (isMoving) {
+      const targetHeading = Math.atan2(inputVec.y, inputVec.x);
+      const diff = normalizeAngle(targetHeading - this.player.heading);
+      if (Math.abs(diff) < 0.005) {
+        this.player.heading = targetHeading;
+      } else {
+        const turnBlend = 1 - Math.exp(-BALANCE.headingTurnResponse * dt);
+        this.player.heading = normalizeAngle(this.player.heading + diff * turnBlend);
+      }
+    } else if (Math.hypot(this.player.vx, this.player.vy) > pCfg.playerSpeed * 0.08) {
+      const velHeading = Math.atan2(this.player.vy, this.player.vx);
+      const diff = normalizeAngle(velHeading - this.player.heading);
+      this.player.heading = normalizeAngle(this.player.heading + diff * Math.min(1, dt * 16));
     }
+
+    this.player.facing = Math.cos(this.player.heading) < 0 ? -1 : 1;
+    this.player.tilt = 0;
 
     const speed = Math.hypot(totalVx, totalVy);
     const speedRatio = clamp(speed / pCfg.playerSpeed, 0, 1);
-
-    // Subtle pitch toward vertical travel while preserving horizontal flip convention
-    const desiredTilt = clamp((this.player.vy / (pCfg.playerSpeed || 1)) * 0.34, -0.34, 0.34);
-    this.player.tilt += (desiredTilt - this.player.tilt) * Math.min(1, dt * 12);
 
     // Advance 36-frame swim animation (15..24 fps scaling with speed)
     const fps = 15 + speedRatio * 9;
     this.player.animFrame = (this.player.animFrame + dt * fps) % 36;
 
-    // Gentle wake micro-bubbles while swimming
+    // Gentle wake micro-bubbles emerging behind the true 360° tail
     if (speedRatio > 0.22) {
       this._wakeAccum += dt * (4 + speedRatio * 6);
       while (this._wakeAccum >= 1) {
         this._wakeAccum -= 1;
         const tailOffset = pCfg.length * 0.42;
+        const tailX = this.player.x - Math.cos(this.player.heading) * tailOffset;
+        const tailY = this.player.y - Math.sin(this.player.heading) * tailOffset;
         this.particles.push({
-          x: this.player.x - this.player.facing * tailOffset + this._randRange(-0.15, 0.15) * pCfg.length,
-          y: this.player.y + this._randRange(-0.15, 0.15) * pCfg.length,
+          x: tailX + this._randRange(-0.15, 0.15) * pCfg.length,
+          y: tailY + this._randRange(-0.15, 0.15) * pCfg.length,
           vx: -totalVx * 0.14,
           vy: -totalVy * 0.14,
           radius: this._randRange(1.4, 2.8),
@@ -629,11 +671,11 @@ export class GameSimulation {
   _stepCamera(dt) {
     const pCfg = getStageConfig(this.player.stage);
     // Tight centered camera on player; smooth zoom out on evolution
-    const follow = 1 - Math.exp(-16 * dt);
+    const follow = 1 - Math.exp(-20 * dt);
     this.camera.x += (this.player.x - this.camera.x) * follow;
     this.camera.y += (this.player.y - this.camera.y) * follow;
 
-    const zoomBlend = 1 - Math.exp(-3.4 * dt);
+    const zoomBlend = 1 - Math.exp(-3.6 * dt);
     this.camera.viewShortUnits += (pCfg.viewShortUnits - this.camera.viewShortUnits) * zoomBlend;
   }
 
@@ -702,11 +744,14 @@ export class GameSimulation {
       c.x += c.vx * dt;
       c.y += c.vy * dt;
 
-      if (Math.abs(c.vx) > 0.05) {
-        c.facing = c.vx < 0 ? -1 : 1;
-      }
       const speed = Math.hypot(c.vx, c.vy);
-      c.tilt = speed > 0.05 ? clamp((c.vy / speed) * 0.28, -0.28, 0.28) : 0;
+      if (speed > 0.05) {
+        const targetAng = Math.atan2(c.vy, c.vx);
+        const diff = normalizeAngle(targetAng - (c.renderHeading ?? c.heading));
+        c.renderHeading = normalizeAngle((c.renderHeading ?? c.heading) + diff * Math.min(1, dt * 12));
+        c.facing = Math.cos(c.renderHeading) < 0 ? -1 : 1;
+      }
+      c.tilt = 0;
       c.animFrame = (c.animFrame + dt * 20) % 36;
     }
   }
@@ -999,6 +1044,7 @@ export class GameSimulation {
         xpToNext: pCfg.xpToNext,
         lives: this.player.lives,
         maxLives: this.player.maxLives,
+        heading: this.player.heading,
         facing: this.player.facing,
         invulnTimer: this.player.invulnTimer,
         invulnKind: this.player.invulnKind,
