@@ -40,10 +40,14 @@ def clear_pose():
 
 
 def lock_camera():
-    # Identical framing to top.py, expressed in the unscaled model's units.
+    # Match the still framing. Deformations stay in local mesh coordinates.
     points = [obj.matrix_world @ v.co for obj in model.root.children for v in obj.data.vertices]
     low = Vector([min(axis) for axis in zip(*points)])
     high = Vector([max(axis) for axis in zip(*points)])
+    if model.current == 'peng':
+        scale = model.LENGTHS[model.IDS.index('peng')] / (high.x - low.x)
+        model.root.scale = (scale,) * 3
+        low, high = low * scale, high * scale
     model.cam.location = (low + high) / 2 + Vector((0, 0, 68))
     model.cam.data.ortho_scale = max(high.x - low.x, high.y - low.y) * 1.11
 
@@ -119,7 +123,7 @@ def swim_spine(slug, phase):
     # Integrate the local tangent from the shoulders back to the tail.
     # A travelling bend shortens the horizontal projection without stretching the spine.
     beats, strength, delay = {'tadpole': (2, .81, .94), 'goldfish': (1, .49, .72),
-                              'grouper': (1, .61, .7), 'shark': (1, .56, .64)}[slug]
+                              'shark': (1, .56, .64)}[slug]
     s = np.linspace(-3, 11, 701)
     u = np.clip((7-s)/8, 0, 1)
     angle = (.045+strength*u**1.45)*np.sin(beats*phase+delay*s)
@@ -130,7 +134,7 @@ def swim_spine(slug, phase):
 
 def bend_fish(part, x, y, z, phase, spine):
     s, angle, dx, dy = spine
-    if part in ('Paddle', 'Scalloped fin', 'Hydrofoil'):
+    if part in ('Paddle', 'Hydrofoil'):
         spread = np.maximum(0, np.abs(y)-(1 if part == 'Hydrofoil' else 1.52))
         beat = phase-.55*spread
         stroke = spread*(.12 if part == 'Hydrofoil' else .37)
@@ -151,7 +155,7 @@ def bend_fish(part, x, y, z, phase, spine):
 
 
 def pose_fish(meshes, slug, phase):
-    spine = swim_spine(slug, phase) if slug in ('tadpole', 'goldfish', 'grouper', 'shark') else None
+    spine = swim_spine(slug, phase) if slug in ('tadpole', 'goldfish', 'shark') else None
     for mesh, (x, y, z) in meshes:
         part = mesh.name.split('.')[0]
         if spine:

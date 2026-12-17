@@ -6,9 +6,10 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 OUT = Path(__file__).resolve().parents[2] / 'assets/renders/anim'
-STAGES = 'tadpole frog goldfish grouper shark whale jiaolong kun peng'.split()
-TITLES = {s: f'{i:02}   {name}' for i, (s, name) in enumerate(
-    zip(STAGES, '蝌蚪 青蛙 金鱼 石斑鱼 鲨鱼 鲸鱼 蛟龙 鲲 鹏'.split()), 1)}
+sys.dont_write_bytecode = True
+from stages import IDS, NAMES
+
+TITLES = {s: f'{i:02}   {name}' for i, (s, name) in enumerate(zip(IDS, NAMES), 1)}
 OCEAN, JADE, GOLD = '#08213C', '#87DFD6', '#FFCF80'
 
 
@@ -70,26 +71,26 @@ def proof(slug, count, fps, check):
 
 
 def combined_preview():
-    """Play all nine loops together at phone-friendly scale, without changing their anchors."""
+    """Play all eight loops together at phone-friendly scale, without changing their anchors."""
     cell = 304
-    base = Image.new('RGB', (cell*3+48, cell*3+3*44+126), OCEAN)
+    base = Image.new('RGB', (cell*4+48, 2*(cell+44)+126), OCEAN)
     pen = ImageDraw.Draw(base)
     heading = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 43)
     label = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 28)
     digits = ImageFont.truetype('/System/Library/Fonts/Avenir Next.ttc', 21, index=2)
-    pen.text((44, 55), '扶摇出海    ·    九阶俯视', fill='#FFF5D9', font=heading, anchor='lm')
+    pen.text((44, 55), '扶摇出海    ·    八阶俯视', fill='#FFF5D9', font=heading, anchor='lm')
     pen.text((base.width-44, 55), '36 FRAMES    /    20 FPS    /    1.80 S', fill=JADE,
              font=digits, anchor='rm')
     pen.line((44, 98, base.width-44, 98), fill=GOLD, width=2)
     places = []
-    for i, slug in enumerate(STAGES):
-        x, y = 24+i%3*cell, 107+i//3*(cell+44)
+    for i, slug in enumerate(IDS):
+        x, y = 24+i%4*cell, 107+i//4*(cell+44)
         places.append((x, y))
         pen.text((x+cell//2, y+cell+9), TITLES[slug], fill=GOLD, font=label, anchor='mm')
     frames = []
     for index in range(1, 37):
         canvas = base.copy()
-        for slug, xy in zip(STAGES, places):
+        for slug, xy in zip(IDS, places):
             with Image.open(OUT / f'{slug}-swim-{index:02}.png') as src:
                 tile = src.resize((cell, cell), Image.Resampling.LANCZOS)
                 canvas.paste(tile, xy, tile)
@@ -102,18 +103,18 @@ def combined_preview():
 
 def overview():
     # One representative phase per stage. All thumbnails retain their square framing.
-    keys = (6, 15, 9, 12, 19, 9, 5, 13, 20)
+    keys = (6, 15, 9, 19, 9, 5, 13, 20)
     cell = 384
-    plate = Image.new('RGB', (9*cell+96, 572), OCEAN)
+    plate = Image.new('RGB', (len(IDS)*cell+96, 572), OCEAN)
     pen = ImageDraw.Draw(plate)
     heading = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 52)
     title = ImageFont.truetype('/System/Library/Fonts/Supplemental/Songti.ttc', 39)
     digits = ImageFont.truetype('/System/Library/Fonts/Avenir Next.ttc', 29, index=2)
-    pen.text((68, 64), '扶摇出海    ·    九阶游动与飞行', fill='#FFF5D9', font=heading, anchor='lm')
+    pen.text((68, 64), '扶摇出海    ·    八阶游动与飞行', fill='#FFF5D9', font=heading, anchor='lm')
     pen.text((plate.width-68, 64), '36 FRAMES     /     20 FPS     /     1.80 S     /     1024 × 1024',
              fill=JADE, font=digits, anchor='rm')
     pen.line((68, 112, plate.width-68, 112), fill=GOLD, width=2)
-    for i, (slug, key) in enumerate(zip(STAGES, keys)):
+    for i, (slug, key) in enumerate(zip(IDS, keys)):
         x = 48+i*cell
         tile = frame(OUT / f'{slug}-swim-{key:02}.png')[0]
         plate.paste(tile.resize((cell, cell), Image.Resampling.LANCZOS), (x, 115))

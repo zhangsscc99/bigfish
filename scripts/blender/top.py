@@ -1,20 +1,23 @@
-"""Render the saved nine-stage scene from +Z. Never save the in-memory layout."""
+"""Render the saved eight-stage scene from +Z. Never save the in-memory layout."""
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stages import STAGES, LENGTHS
+
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
-WIDTH, HEIGHT = 3840, 2660
+WIDTH, HEIGHT = 4560, 3540
 PPU = 100
 # Centre of each specimen and caption baseline in image coordinates.
 LAYOUT = [
-    (224, 440, 614), (514, 440, 614), (841, 440, 614),
-    (1225, 440, 614), (1682, 426, 614),
-    (492, 966, 1224), (1420, 966, 1224),
-    (1000, 1911, 2518), (2872, 1364, 2518),
+    (254, 520, 760), (674, 520, 760), (1120, 520, 760), (1680, 520, 760),
+    (548, 1320, 1690), (1512, 1320, 1690),
+    (1030, 2600, 3360), (3300, 1780, 3360),
 ]
 
 
@@ -63,13 +66,17 @@ def render_top():
 
     OUT.mkdir(parents=True, exist_ok=True)
     groups = sorted(scene.collection.children, key=lambda c: c.name)
-    if len(groups) != len(LAYOUT):
-        raise ValueError('Expected nine collections in bigfish-assets.blend')
+    expected = [f'{i:02d} {name} · {slug}' for i, (slug, name, _) in enumerate(STAGES, 1)]
+    if [g.name for g in groups] != expected or len(groups) != len(LAYOUT):
+        raise ValueError('Unexpected stage list in bigfish-assets.blend')
     for group in groups:
         group.hide_render = True
+        root = next(obj for obj in group.objects if obj.type == 'EMPTY')
+        root.location = root['top_origin']
+    bpy.context.view_layer.update()
 
     labels = []
-    for i, (group, (x, y, _)) in enumerate(zip(groups, LAYOUT), 1):
+    for i, (group, (x, y, label_y)) in enumerate(zip(groups, LAYOUT), 1):
         caption, slug = group.name.split(' · ')
         labels.append(caption)
         points = [obj.matrix_world @ v.co for obj in group.objects
@@ -78,8 +85,11 @@ def render_top():
         high = Vector([max(axis) for axis in zip(*points)])
         center = (low + high) / 2
         length = high.x - low.x
-        if abs(length - 2 ** ((i - 1) / 2)) > .0001:
+        if abs(length - LENGTHS[i - 1]) > .0001:
             raise ValueError(f'Unexpected body length for {caption}')
+        half_w, half_h = length * PPU / 2, (high.y - low.y) * PPU / 2
+        if min(x-half_w, WIDTH-x-half_w, y-half_h-257, label_y-45-y-half_h) < 20:
+            raise ValueError(f'Insufficient clearance for {caption}')
         group.hide_render = False
         expose(OUT / f'top-{i:02d}-{slug}.png', center,
                max(length, high.y - low.y) * 1.11, 1024, 1024)
@@ -149,7 +159,7 @@ def typeset(plate, labels):
                     pts.append((x if direction==1 else w-x,y))
                 pen.line(pts,fill=(55,180,214,66 if j%6==0 else 32),width=2)
         if overview:
-            for (x,y,_),r,color in zip(LAYOUT[-2:],(465,778),[(109,221,228),(255,202,134)]):
+            for (x,y,_),r,color in zip(LAYOUT[-2:],(547,1100),[(109,221,228),(255,202,134)]):
                 for radius,alpha in [(r,55),(r+21,29),(.74*r,26)]:
                     pen.ellipse((x-radius,y-radius,x+radius,y+radius),outline=(*color,alpha),width=2)
                 for i in range(120):
@@ -176,7 +186,7 @@ def typeset(plate, labels):
         pen.text((262,132),'大鱼吞噬进化',font=song(109),fill=ivory,anchor='lm')
         pen.line((970,93,970,181),fill=(251,219,153,153),width=2)
         pen.text((1024,137),'扶 摇 出 海',font=song(56),fill=gold,anchor='lm')
-        pen.text((w-100,132),'九阶图鉴   ·   同比例俯视' if overview else '九阶图鉴   ·   俯视放大',
+        pen.text((w-100,132),'八阶图鉴   ·   同比例俯视' if overview else '八阶图鉴   ·   俯视放大',
                  font=song(52),fill=ivory,anchor='rm')
         if overview:
             # Four units on this ruler match the shark's full length.
@@ -198,7 +208,7 @@ def typeset(plate, labels):
         split=x+(pen.textlength(number,nf)-pen.textlength(name,cf))/2
         pen.text((split-12,y),number,font=nf,fill=gold,anchor='rm')
         pen.text((split+10,y-3),name,font=cf,fill=ivory,anchor='lm')
-        pen.text((x,y+64),f'{2**(i/2):.2f} ×',font=font(37),fill=jade,anchor='mm')
+        pen.text((x,y+64),f'{LENGTHS[i]:.2f} ×',font=font(37),fill=jade,anchor='mm')
         if hero:
             for s in (-1,1):
                 pen.line((x+s*128,y,x+s*285,y),fill=(255,215,154,102),width=2)
@@ -215,19 +225,19 @@ def typeset(plate, labels):
     with Image.open(plate) as layer:
         place(im,layer)
     pen=ImageDraw.Draw(im,'RGBA')
-    for y in (728,1341):
-        pen.line((94,y,1906,y), fill=(132,223,221,50), width=2)
-        star(pen,1000,y,10,(155,223,217,162))
+    for y in (920,1860):
+        pen.line((94,y,1966,y), fill=(132,223,221,50), width=2)
+        star(pen,1030,y,10,(155,223,217,162))
     for i,(x,_,y) in enumerate(LAYOUT):
-        label(im,x,y,i,i>=7)
+        label(im,x,y,i,i>=6)
     im.save(OUT/'top-contact-sheet.png')
 
-    # A separate nine-up proof keeps the small stages easy to inspect.
-    im=water(3000,2830,False)
+    # A separate eight-up proof keeps the small stages easy to inspect.
+    im=water(3960,1995,False)
     header(im,False)
-    for i in range(9):
+    for i in range(len(labels)):
         path, = OUT.glob(f'top-{i+1:02d}-*.png')
-        x,y=540+960*(i%3),600+835*(i//3)
+        x,y=540+960*(i%4),600+835*(i//4)
         with Image.open(path) as src:
             tile=src.crop(src.getchannel('A').getbbox())
             tile.thumbnail((820,582),Image.Resampling.LANCZOS)

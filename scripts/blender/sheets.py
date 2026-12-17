@@ -8,7 +8,8 @@ from PIL import Image, ImageFont, ImageDraw
 
 tmp,out=map(Path,sys.argv[1:])
 data=json.loads((tmp/'index.json').read_text())
-names='蝌蚪 青蛙 金鱼 石斑鱼 鲨鱼 鲸鱼 蛟龙 鲲 鹏'.split()
+sys.dont_write_bytecode=True
+from stages import NAMES
 ivory='#F2FBFA'
 gold='#FFD383'
 aqua='#87D7DE'
@@ -42,7 +43,7 @@ def ocean(w,h):
     return im
 
 def label(pen,x,y,i,ratio=True):
-    title=names[i]
+    title=NAMES[i]
     f=font(47,True)
     w=pen.textlength(title,font=f)
     pen.text((x-w/2+17,y),f'{i+1:02d}',font=font(43),fill=gold,anchor='rm')
@@ -54,33 +55,32 @@ def heading(pen,w,tag):
     pen.text((89,119),'大鱼吞噬进化',font=font(92,True),fill=ivory,anchor='lm')
     pen.line((698,80,698,162),fill=aqua,width=3)
     pen.text((755,96),'扶摇出海',font=font(46,True),fill=gold,anchor='lm')
-    pen.text((757,155),'A   /   0 1   —   0 9',font=font(26),fill=aqua,anchor='lm')
+    pen.text((757,155),'A   /   0 1   —   0 8',font=font(26),fill=aqua,anchor='lm')
     pen.text((w-90,123),tag,font=font(39,True),fill=aqua,anchor='rm')
     pen.line((90,233,w-90,233),fill=rule,width=2)
 
 def plate():
-    im=ocean(3600,2060)
-    layer=Image.open(tmp/'plate.png').convert('RGBA').resize(im.size,Image.Resampling.LANCZOS)
+    layer=Image.open(tmp/'plate.png').convert('RGBA')
+    im=ocean(*layer.size)
     im.paste(layer,mask=layer.getchannel('A'))
     pen=ImageDraw.Draw(im)
-    heading(pen,3600,'九阶体长对照   /   同比例侧视')
-    for y in (656,1197):
+    heading(pen,im.width,'八阶体长对照   /   同比例侧视')
+    for y in (690,1280):
         pen.line((90,y,1770,y),fill=rule,width=2)
-    pen.line((1820,290,1820,1950),fill=rule,width=2)
+    pen.line((1820,290,1820,2090),fill=rule,width=2)
     for i,row in enumerate(data):
-        label(pen,round(row['center'][0]*100),
-              ([559]*5+[1097,1097,1903,1903])[i],i)
-    for x in (2040,3325):
-        pen.line((x-111,1908,x+111,1908),fill=rule,width=2)
-        pen.polygon([(x,1897),(x-9,1908),(x,1919),(x+9,1908)],fill=gold)
+        label(pen,*row['label'],i)
+    for x in (2410,3710):
+        pen.line((x-111,2040,x+111,2040),fill=rule,width=2)
+        pen.polygon([(x,2029),(x-9,2040),(x,2051),(x+9,2040)],fill=gold)
     im.save(out/'contact-sheet.png')
 
 def details():
-    im=ocean(2700,2290)
+    im=ocean(3580,1625)
     pen=ImageDraw.Draw(im)
-    heading(pen,2700,'形态细览   /   分别放大')
+    heading(pen,im.width,'形态细览   /   分别放大')
     for i,row in enumerate(data):
-        x,y=470+880*(i%3),549+665*(i//3)
+        x,y=470+880*(i%4),549+665*(i//4)
         src=Image.open(out/row['path']).convert('RGBA')
         tile=src.crop(src.getchannel('A').getbbox())
         tile.thumbnail((742,513),Image.Resampling.LANCZOS)

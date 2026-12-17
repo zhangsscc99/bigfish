@@ -1,7 +1,8 @@
-"""Nine hand-shaped swimmers. Run with Blender 4.5 in background mode."""
+"""Eight hand-shaped swimmers. Run with Blender 4.5 in background mode."""
 import bpy
 import os
 import subprocess
+import sys
 import json
 import tempfile
 from pathlib import Path
@@ -14,8 +15,10 @@ OUT = ROOT / 'assets/renders'
 BLEND = ROOT / 'assets/blender/bigfish-assets.blend'
 OUT.mkdir(parents=True, exist_ok=True)
 BLEND.parent.mkdir(parents=True, exist_ok=True)
-NAMES = '蝌蚪 青蛙 金鱼 石斑鱼 鲨鱼 鲸鱼 蛟龙 鲲 鹏'.split()
-IDS = 'tadpole frog goldfish grouper shark whale jiaolong kun peng'.split()
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stages import IDS, NAMES, LENGTHS
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
@@ -286,41 +289,6 @@ def goldfish():
     facial(surf,[(7.32,.08),(7.38,-.55),(7.76,-1.04),(8.29,-1.32)],'D74A1C',.048)
     facial(surf,[(9.03,-.37),(9.31,-.53),(9.62,-.53),(9.79,-.41)],'752642',.056,.095)
 
-
-def grouper():
-    aub='88334E'; coral='FF7650'; peach='FFC178'
-    fin=[(0,aub),(.63,'F9563B'),(1,peach)]
-    for j in range(7):
-        t=(j-3)/3
-        plume('Paddle tail',[(2.54,0,0,.29,.29),(1.24,t*.63,t*.63,.39,.4),
-                             (.42+.24*t*t,t*1.32,t*1.32,.38,.39),(.03+.41*t*t,t*1.56,t*1.56,.012,.012)],fin)
-    for j in range(9):
-        x=3.12+j*.52
-        z=1.02+sin(j*.33)*1.12
-        leaf('Spiny dorsal',[(x+.43,z-.72,.13),(x,z-.02,.44),(x-.42,z+.53+.07*j,.015)],fin)
-    leaf('Anal fin',[(5,-.63,.11),(3.98,-1.47,.51),(2.58,-1.77,.02)],fin)
-    surf=body([(1.44,0,.05,.04),(2.04,0,.59,.54),(2.96,0,1.04,.84),(4.41,.06,1.72,1.3),(6.53,.17,2.07,1.72),(7.89,.09,1.83,1.58),(9.32,-.22,1.25,1.16),(9.72,-.39,.38,.44),(9.74,-.4,.02,.02)],
-              [(-1,'FFF0AD'),(-.5,peach),(-.15,coral),(.48,'DA5050'),(1,'FF8251')])
-    dots(surf,[(2.61,.2,.17),(3.08,-.37,.21),(3.45,.54,.23),(3.93,-.08,.28),(4.39,.84,.25),
-               (4.95,.26,.19),(5.38,1.28,.32),(5.96,.65,.18),(6.28,1.61,.15),(6.81,1.03,.3),
-               (6.97,.09,.17),(7.52,1.45,.17),(8.19,1.47,.116),(4.06,-.82,.15),(9.01,.29,.14)],'642A45')
-    dots(surf,[(3.5,.04,.094),(4.7,.55,.1),(5.29,.78,.098),(6.42,.4,.12),(6.81,1.53,.09),(7.1,.49,.102)],'FFE398')
-    for s in SIDES:
-        for j in range(4):
-            plume('Scalloped fin',[(6.5,1.54,-.11,.15,.125),(5.74,1.91+.11*j,-.25-.23*j,.38,.35),
-                                  (4.74+j*.16,2.03+.29*j,-.25-.34*j,.32,.31),
-                                  (4.28+j*.22,2.02+.34*j,-.23-.38*j,.008,.009)],fin,s)
-        leaf('Pelvic',[(7.18,-1.21,.1),(6.49,-2,.41),(5.46,-2.33,.02)],fin,s*.73)
-        for x,y,r in [(3.92,.56,.118),(5.85,.57,.21),(7.29,.48,.164),
-                      (8.45,.41,.127),(8.89,.74,.18)]:
-            oval('Dapple',x,s*y,surf.dorsal(x,y),r,r,.087,'752544',n=20)
-    eye(8.05,1.29,1.02,.72)
-    facial(surf,[(7.07,.28),(6.88,-.45),(7.2,-1.08),(7.83,-1.41)],aub,.08)
-    for s in SIDES:
-        for name,off,rad,color in [('Jaw',-.28,.26,'FFAA65'),('Upper lip',.16,.21,coral),('Gape',-.025,.103,'482138')]:
-            leaf(name,[(7.62,-.56,.025,s*1.55),(8.34,-.85+off*.73,rad,s*1.32),
-                        (9.16,-.68+off,rad*1.15,s*1.18),(9.68,-.37+off,rad*1.22,s*.78),
-                        (9.88,-.32+off,rad,0),(10.056,-.32+off,.015,0)],color,fat=3.9 if name=='Gape' else 1.48)
 
 def shark():
     # White shark. The first dorsal and the vertical flukes bank slightly
@@ -700,7 +668,7 @@ def peng():
 
 def group_details(slug):
     # Join repeated markings by type. Linked selections remain editable islands.
-    groups={'frog':['Web','Toe','Freckle'],'grouper':['Dapple'],'jiaolong':['Scale','Scute']}
+    groups={'frog':['Web','Toe','Freckle'],'jiaolong':['Scale','Scute']}
     for prefix in groups.get(slug,[]):
         pieces=[o for o in root.children if o.name.split('.')[0]==prefix]
         with bpy.context.temp_override(active_object=pieces[0],selected_editable_objects=pieces):
@@ -708,19 +676,24 @@ def group_details(slug):
     bpy.context.view_layer.update()
 
 def finish(records):
-    # Layout in world units. A single orthographic exposure covers all nine.
-    positions=[(1.86,4.18),(4.41,4.18),(7.30,4.18),(10.8,4.18),(15.28,4.18),
-               (4.43,8.73),(12.98,8.73),(9.11,15.48),(26.90,10.47)]
-    for data,collection,(x,z) in zip(records,scene.collection.children,positions):
+    # Centers and caption rows in pixels on a single orthographic plate.
+    width,height,ppu=4300,2200,100
+    positions=[(220,410,580),(575,410,580),(1000,410,580),(1510,410,580),
+               (470,915,1160),(1330,915,1160),(930,1645,2040),(3060,1120,2040)]
+    for data,collection,(x,z,label) in zip(records,scene.collection.children,positions):
+        half_width=data['length']*ppu/2
+        half_height=data['height']*ppu/2
+        if min(x-half_width,width-x-half_width,z-half_height-233,label-35-z-half_height)<20:
+            raise ValueError(f"Insufficient clearance for {data['path']}")
         collection.hide_render=False
         obj=next(o for o in collection.objects if o.type=='EMPTY')
-        obj.location+=Vector((x-18,0,10.3-z))
+        obj.location+=Vector(((x-width/2)/ppu,0,(height/2-z)/ppu))
         obj.empty_display_size=.18
-        data['center']=(x,z)
+        data['label']=(x,label)
     with tempfile.TemporaryDirectory() as tmp:
         folder=Path(tmp)
         (folder/'index.json').write_text(json.dumps(records,ensure_ascii=False))
-        render(folder/'plate.png',(0,0,0),36,3600,2060)
+        render(folder/'plate.png',(0,0,0),width/ppu,width,height)
         subprocess.run([os.environ.get('FISH_PYTHON','/usr/bin/python3'),str(Path(__file__).with_name('sheets.py')),
                         str(folder),str(OUT)],check=True)
     scene.render.filepath='//../renders/plate.png'
@@ -771,6 +744,13 @@ def build():
     global col,root,current
     setup()
     records=[]
+    # Lock sprite centers independently of the side plate. Even a translation
+    # changes rounding in Cycles, so preserve the established world coordinates.
+    sprite_centers={
+        'tadpole':(-16.14,6.12), 'frog':(-13.59,6.12), 'goldfish':(-10.70,6.12),
+        'shark':(-2.72,6.12), 'whale':(-13.57,1.57), 'jiaolong':(-5.02,1.57),
+        'kun':(-8.89,-5.18), 'peng':(0,0),
+    }
     for i,slug in enumerate(IDS):
         name=f'{i+1:02d} {NAMES[i]} · {slug}'
         col=bpy.data.collections.new(name)
@@ -785,10 +765,12 @@ def build():
         bounds=[o.matrix_world@v.co for o in parts for v in o.data.vertices]
         left,right=min(p.x for p in bounds),max(p.x for p in bounds)
         low,high=min(p.z for p in bounds),max(p.z for p in bounds)
-        length=2**(i/2)
+        length=LENGTHS[i]
         scale=length/(right-left)
         root.scale=(scale,)*3
         root.location=(-scale*(left+right)/2,0,-scale*(low+high)/2)
+        x,z=sprite_centers[slug]
+        root['top_origin']=tuple(root.location+Vector((x,0,z)))
         span=max(length,(high-low)*scale)
         filename=f'stage-{i+1:02d}-{slug}.png'
         info=dict(stage=i+1,path=filename,parts=len(parts),faces=sum(len(o.data.polygons) for o in parts),
