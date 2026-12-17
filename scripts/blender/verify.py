@@ -57,7 +57,7 @@ def inspect(base):
         preview = ANIM / f'{slug}-swim-preview.gif'
         expected.update(frames)
         if i <= 7:
-            originals.extend([still, side, *frames, preview])
+            originals.extend([still, side, *frames, preview, ANIM / f'{slug}-swim-sheet.png'])
         with Image.open(side) as im:
             if im.mode != 'RGBA' or im.size != (1024, 1024):
                 raise ValueError(side)
@@ -85,5 +85,5 @@ def inspect(base):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base', help='Git revision before the last three stages were reordered')
+    parser.add_argument('--base', help='Git baseline for the first seven stages')
     inspect(parser.parse_args().base)

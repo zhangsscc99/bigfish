@@ -1,428 +1,511 @@
-"""Shenlong sculpt. Local frames for the spine, skull, antlers and four hands."""
-from math import sin, cos, pi
+"""Shenlong encircling the setting sun. All surfaces are built in Blender.
+
+Layout coordinates follow the square containing the dragon in ref1, with
+depth towards the viewer. Reflect Y once when committing the mesh to XY.
+"""
 from collections import defaultdict
+from functools import lru_cache
+from math import cos, sin, pi, tau
+from random import Random
+
 import bpy
 import numpy as np
-
-INK = '16141A'
-BRONZE = '584035'
-GOLD = 'E4A258'
-BONE = 'FFF0CD'
-COAL = '26252A'
-FIRE = ['4A0A18', 'B2141B', 'E53418', 'FF7731']
-CREAM = ['A55E2D', 'EBB96C', 'FFEBC0', 'FFF9DA']
-HORN = ['5A301D', 'CE8943', 'FFE2A2', 'FFF4D4']
-HAIR = ['501123', '8B101A', 'C72119', 'F94A21']
-ARMOR = ['211F25', '49352B', '785435', 'D79750']
-TAU = 2*pi
+from mathutils import Vector as V, noise
 
 
-def spline(knots, t):
-    rows = np.asarray(knots, float)
-    j = np.minimum(t.astype(int), len(rows)-2)
-    f = (t-j)[..., None]
-    a, b, c, d = (rows[np.clip(j+i, 0, len(rows)-1)] for i in (-1, 0, 1, 2))
-    return b+.5*f*((c-a)+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)))
+@lru_cache(None)
+def color(h):
+    return V(tuple(((int(h[i:i+2], 16)/255+.055)/1.055)**2.4 for i in (0, 2, 4)))
 
 
-def unit(v):
-    return v / np.maximum(1e-8, np.linalg.norm(v, axis=-1, keepdims=True))
+def paint(stops, u):
+    if isinstance(stops, str):
+        return color(stops)
+    k = max(0, min(.999999, u))*(len(stops)-1)
+    i = int(k)
+    return color(stops[i]).lerp(color(stops[i+1]), k-i)
 
 
-def color(c):
-    return ((np.array(list(bytes.fromhex(c)))/255+.055)/1.055)**2.4
+def spline(keys, u):
+    t = max(0, min(1, u))*(len(keys)-1)
+    i = min(int(t), len(keys)-2)
+    t -= i
+    return tuple(b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+                 for a,b,c,d in zip(keys[max(0,i-1)], keys[i], keys[i+1], keys[min(i+2,len(keys)-1)]))
 
 
-def gradient(colors, t):
-    values = np.array([color(c) for c in colors])
-    return np.stack([np.interp(t, np.linspace(0, 1, len(values)), v) for v in values.T], -1)
-
-
-class Workshop:
-    """Accumulate closed ring meshes, grouped by material and articulation."""
+class Surface:
     def __init__(self):
-        self.parts = defaultdict(list)
-        self.transform = lambda p: p
-        self.region = 'Spine'
+        self.xyz, self.rgb, self.faces, self.weights = [], [], [], []
 
-    def rings(self, name, points, colors, material='Bronze', reverse=False):
-        points = self.transform(points)
-        shade = np.broadcast_to(color(colors) if isinstance(colors, str) else colors, points.shape)
-        if reverse:
-            points, shade = points[:, ::-1], shade[:, ::-1]
-        self.parts[self.region, name, material].append((points, shade))
+    def point(self, p, ink, rig):
+        self.xyz.append((p[0]-290, 290-p[1], p[2]))
+        self.rgb.append((*ink, 1))
+        self.weights.append(rig)
 
-    def stroke(self, name, rows, pigments, material='Bronze', n=12, steps=5, axis=(0, 0, 1), flute=0):
-        # Rotation-minimising frame keeps curled whiskers and hooked nails round.
-        t = np.linspace(0, 1, steps*(len(rows)-1)+1)
-        section = spline(rows, t*(len(rows)-1))
-        path = section[:, :3]
-        tangent = unit(np.gradient(path, axis=0))
-        u = unit(np.cross(axis, tangent))
-        for i in range(1, len(u)):
-            a = u[i-1] - tangent[i]*np.dot(u[i-1], tangent[i])
-            u[i] = a/max(np.linalg.norm(a), 1e-7)
-        v = np.cross(tangent, u)
-        theta = np.arange(n)*TAU/n
-        w = np.maximum(.002, section[:, 3])
-        h = np.maximum(.002, section[:, -1])
-        rib = 1+flute*np.cos(5*theta)
-        p = (path[:, None] + u[:, None]*np.outer(w, rib*np.cos(theta))[..., None]
-             + v[:, None]*np.outer(h, rib*np.sin(theta))[..., None])
-        c = pigments if isinstance(pigments, str) else gradient(pigments, t)[:, None]
-        if flute:
-            c = (color(c) if isinstance(c, str) else c)*(1+.28*np.cos(5*theta))[:, None]
-        self.rings(name, p, c, material)
+    def bridge(self, base, n, rows, caps=True):
+        if caps:
+            self.faces.append(tuple(range(base, base+n)))
+        for i in range(base, base+n*(rows-1), n):
+            for j in range(n):
+                a, b = i+j, i+(j+1)%n
+                self.faces.append((a, a+n, b+n, b))
+        if caps:
+            end = base+n*rows
+            self.faces.append(tuple(range(end-1,end-n-1,-1)))
 
-    def oval(self, name, xyz, size, pigment, material='Bronze', tilt=0, n=20):
-        a = np.linspace(-1.569, 1.569, n//2+1)[:, None]
-        b = np.arange(n)*TAU/n
-        x = size[0]*np.cos(a)*np.cos(b)
-        y = size[1]*np.cos(a)*np.sin(b)
-        z = size[2]*np.sin(a)
-        p = np.stack([x*cos(tilt)-z*sin(tilt), y, x*sin(tilt)+z*cos(tilt)], -1)
-        self.rings(name, p+xyz, pigment, material)
-
-    def finish(self, collection, root, shader):
-        for (region, name, finish), sections in self.parts.items():
-            vertices, colors, quads, caps = [], [], [], []
-            offset = 0
-            for points, tint in sections:
-                m, n = points.shape[:2]
-                ring = np.arange(n) + offset
-                left = np.arange(m-1)[:, None]*n+ring
-                right = np.roll(left, -1, axis=1)
-                quads.append(np.stack([left, right, right+n, left+n], -1).reshape(-1, 4))
-                caps.extend((ring[::-1], ring+(m-1)*n))
-                vertices.append(points.reshape(-1, 3))
-                colors.append(tint.reshape(-1, 3))
-                offset += m*n
-            mesh = bpy.data.meshes.new(region+'.'+name)
-            mesh.from_pydata(np.concatenate(vertices).tolist(), [],
-                             np.concatenate(quads).tolist()+[q.tolist() for q in caps])
-            mesh.polygons.foreach_set('use_smooth', np.ones(len(mesh.polygons), bool))
-            attr = mesh.color_attributes.new(name='Pigment', type='FLOAT_COLOR', domain='POINT')
-            rgba = np.ones((offset, 4), np.float32)
-            rgba[:, :3] = np.concatenate(colors)
-            attr.data.foreach_set('color', rgba.ravel())
-            mat = shader(finish)
-            bs = mat.node_tree.nodes['Principled BSDF']
-            if finish in ('Bronze', 'Damascene', 'Silken', 'Obsidian'):
-                metal, rough = {'Bronze': (.55, .37), 'Damascene': (.64, .31),
-                                'Silken': (.12, .43), 'Obsidian': (.6, .24)}[finish]
-                bs.inputs['Metallic'].default_value = metal
-                bs.inputs['Roughness'].default_value = rough
-            if finish == 'Ember':
-                bs.inputs['Emission Color'].default_value = (1, .29, .012, 1)
-                bs.inputs['Emission Strength'].default_value = 3
-            mesh.materials.append(mat)
-            obj = bpy.data.objects.new(mesh.name, mesh)
-            obj['form'] = name
-            collection.objects.link(obj)
-            obj.parent = root
+    def finish(self, name, finish, col, root, shader):
+        data = bpy.data.meshes.new(name)
+        data.from_pydata(self.xyz, [], self.faces)
+        data.polygons.foreach_set('use_smooth', np.ones(len(self.faces), dtype=bool))
+        for attr, values in [('Pigment', self.rgb), ('Motion', self.weights)]:
+            layer = data.color_attributes.new(name=attr, type='FLOAT_COLOR', domain='POINT')
+            layer.data.foreach_set('color', np.asarray(values, dtype='f').ravel())
+        data.color_attributes.active_color_index = 0
+        material = shader(finish)
+        bs = material.node_tree.nodes['Principled BSDF']
+        if finish in ('Ember', 'Sun', 'Honey'):
+            tree = material.node_tree
+            tree.links.new(bs.inputs['Base Color'].links[0].from_socket, bs.inputs['Emission Color'])
+            bs.inputs['Emission Strength'].default_value = dict(Ember=.12, Sun=.83, Honey=2.2)[finish]
+            if finish=='Sun':
+                bs.inputs['Base Color'].default_value = (0,0,0,1)
+                tree.links.remove(bs.inputs['Base Color'].links[0])
+                bs.inputs['Specular IOR Level'].default_value = 0
+        if finish == 'Ink':
+            bs.inputs['Specular IOR Level'].default_value = .19
+        data.materials.append(material)
+        obj = bpy.data.objects.new(name, data)
+        col.objects.link(obj)
+        obj.parent = root
+        obj['form'] = name
+        if name in ('Sol','Mist'):
+            obj.visible_shadow = False
+            obj['overhead_only'] = True
 
 
-# x, y, z, radius. Uniform arc stations preserve the density of overlapping scales.
-AXIS = [(6.95,1.63,1.74,1.05), (5.2,2.46,1.4,1.02), (3.45,2.95,.94,1.07),
-        (2.04,2.19,.5,1.17), (1.15,-.3,.05,1.23), (.3,-2.11,-.6,1.18),
-        (-1.32,-2.52,-.8,1.07), (-2.72,-1.53,-.48,.95), (-3.7,1.08,.08,.79),
-        (-4.95,2.1,.4,.68), (-6.38,1.63,.29,.54), (-6.9,-.04,-.3,.44),
-        (-6.81,-1.76,-.82,.34), (-7.49,-2.85,-1.1,.22), (-8.55,-3.32,-.97,.03)]
-PATH = spline(AXIS, np.linspace(0, len(AXIS)-1, 2001))
-DIST = np.r_[0, np.cumsum(np.linalg.norm(np.diff(PATH[:, :3], axis=0), axis=1))]
-L = DIST[-1]
+# Motion stores distance down the spine, free end weight, phase delay and toe fan.
+REST = (0, 0, 0, 0)
+RED = ('490919','99101C','DA1714','FF4824','9B1417')
+GOLD = ('874729','D89B50','FFE193','FFF2C4','FFF9E7')
+MILK = ('BE753E','FFDC93','FFF1C9','FFF9E8')
+BONE = ('A66838','FCD187','FFF2C5','FFFFEB')
+SCALE = ('13121B','25242A','39363A','1E2029','303038')
+BELLY = ('975530','EBAF66','FFE2A1','FFF2C8','FFFAE3')
+UP = V((0,0,1))
 
 
-def frame(s):
-    t = np.interp(s, DIST, np.arange(len(PATH)))
-    c = spline(PATH, t)
-    d = unit((spline(PATH, t+1)-spline(PATH, t-1))[..., :3])
-    side = unit(np.cross(d, (0, 0, 1)))
-    up = np.cross(side, d)
-    roll = .72*np.sin(s*.56-.8)
-    return c[..., :3], c[..., 3:4], (side*np.cos(roll)[..., None]+up*np.sin(roll)[..., None]), (
-        up*np.cos(roll)[..., None]-side*np.sin(roll)[..., None])
+def stroke(name, keys, palette, finish='Silk', *, n=10, steps=4, depth=.8,
+           rig=REST, flute=0, streak=0):
+    """Tapered swept ellipse, optionally fluted along the grain."""
+    out = parts[name, finish]
+    base = len(out.xyz)
+    count = (len(keys)-1)*steps
+    rows = [spline(keys, k/count) for k in range(count+1)]
+    pts = [V(row[:3]) for row in rows]
+    for k, (p,row) in enumerate(zip(pts, rows)):
+        t = k/count
+        tangent = (pts[min(k+1,count)]-pts[max(0,k-1)]).normalized()
+        a = UP.cross(tangent).normalized()
+        b = tangent.cross(a)
+        r = max(.025, row[3])
+        ink = paint(palette, t)
+        motion = rig(t) if callable(rig) else rig
+        for j in range(n):
+            ang = tau*j/n
+            grain = cos(ang*4+.5*sin(t*7))
+            pos = p + (a*cos(ang)+b*(depth*sin(ang)))*r*(1+flute*grain)
+            out.point(pos, ink*(1+streak*grain+.14*sin(ang)), motion)
+    out.bridge(base, n, len(rows))
 
 
-def skin(s, a, h=0):
-    c, r, u, v = frame(s)
-    return c+(r+np.asarray(h)[..., None])*(u*np.sin(a)[..., None]+v*np.cos(a)[..., None])
+def gem(name, x,y,z, w,h,d, ink, angle=0, finish='Silk', rig=REST, n=24):
+    out = parts[name, finish]
+    base = len(out.xyz)
+    a,b = V((cos(angle),sin(angle),0))*w, V((-sin(angle),cos(angle),0))*h
+    p = V((x,y,z))
+    for i in range(n//2+1):
+        el = (i/(n//2)-.5)*(pi-.001)
+        for j in range(n):
+            u = tau*j/n
+            out.point(p+(a*cos(u)+b*sin(u))*cos(el)+UP*(d*sin(el)), paint(ink,.5+.5*sin(el)), rig)
+    out.bridge(base, n, n//2+1)
 
 
-def trunk(w):
-    s = np.linspace(.001, L, 360)[:, None]
-    a = np.arange(64)*TAU/64
-    w.rings('Underskin', skin(s, a), INK)
-    # Shallow shield-shaped shells in staggered ranks, each with a bevel and raised keel.
-    rows = np.linspace(0, L-.56, 73)
-    ds = rows[1]
-    theta = np.arange(14)*TAU/14
-    for side in (-1, 1):
-        for j in range(11):
-            if not j and side < 0:
-                continue
-            station = rows[:, None, None]+ds*(j%2)*.5
-            rr = np.interp(station, DIST, PATH[:, 3])
-            f = np.array([.82, 1, .94, .72, .15])[:, None]
-            x = station+ds*(.73*np.cos(theta)*f+.1)
-            angle = side*(j*.219+.16*f*np.sin(theta)*(1-.32*np.cos(theta)))
-            raised = np.array([-.035, .025, .051, .066, .09])[:, None]
-            points = skin(x, angle, rr*(raised+.044*f*np.cos(theta)))
-            base = ['110E13','563B24','B67C40','47332C','27252A']
-            if j >= 8:
-                base = ['45281D','B47339','FFE29B','F4CE92','D2995D']
-            shade = np.array([color(c) for c in base])[:, None, :]
-            shade = shade*(.75+.27*np.cos(theta))[:, None]
-            for i, p in enumerate(points):
-                w.rings('Scales' if j < 8 else 'Flank', p, shade*(1+.21*sin(733*i+j*77)),
-                        reverse=side > 0)
-    # Segmented belly plates, bounded by two rails of geometric thunder scrolls.
-    for i, t in enumerate(rows):
-        a = np.linspace(2.31, TAU-2.31, 28)[None, :]
-        p = skin(t+np.array([-.18,-.12,.1,.21,.23])[:, None]+.11*np.cos(a),
-                 a, np.array([-.03,.035,.075,.05,-.02])[:, None])
-        w.rings('Plastron', p, gradient(CREAM, np.array([0,.55,.95,.76,0]))[:, None], 'Gilt')
-    for side in (-1, 1):
-        for a in (1.06, 1.51):
-            line = skin(s[:, 0], np.array(a*side), .093)
-            w.stroke('Filigree', [(*p,.026) for p in line], HORN, 'Damascene', 8, 1)
-        for t in np.arange(.4, L-2, .57):
-            motif = [(-.28,.16),(-.24,-.15),(.20,-.15),(.20,.10),(-.10,.10),(-.10,-.03),(.06,-.03)]
-            u, v = np.array(motif).T
-            line = skin(t+u, side*(1.285+v), .108)
-            w.stroke('Thunder key', [(*p,.032) for p in line], [GOLD,BONE,GOLD], 'Gilt', 7, 2)
-    for i, t in enumerate(np.arange(.6, L-1.8, .48)):
-        k = .67+.31*cos(i*.96)
-        points = []
-        for u, a, b, r in [(0,0,.01,.19),(.16,.04,.34,.18),(.48,.14,.65,.125),
-                            (.72,.24,.81,.085),(1.13,.22,1.1,.002)]:
-            p, radius, side, up = frame(t+u)
-            points.append((* (p+radius*(side*(a+(.64+.27*sin(i*1.7))*b*(-1 if i%3 else 1))+up*(1+k*b))), r*radius.item()))
-        w.stroke('Dorsal crest', points, HORN if i%5==1 else FIRE if i%2 else HAIR, 'Gilt', 12, 4)
-
-
-def crown(w):
-    w.region = 'Head'
-    roll, yaw = -1.08, -.18
-    def skull(p):
-        x, y, z = p.transpose(2,0,1)
-        v = y*cos(roll)-z*sin(roll)
-        return np.stack([6.87+x*cos(yaw)-v*sin(yaw), 1.68+x*sin(yaw)+v*cos(yaw),
-                         1.74+y*sin(roll)+z*cos(roll)], -1)
-    w.transform = skull
-    tube, oval = w.stroke, w.oval
-    tube('Cranium', [(-1.64,0,0,.57,.56),(-.9,0,0,1.02,1.02),(-.08,0,0,1.06,1.13),
-                      (.5,0,0,.89,.9),(1,0,.02,.64,.62),(1.78,0,.02,.55,.52),
-                      (2.12,0,.04,.65,.5),(2.42,0,.06,.51,.36),(2.52,0,.08,.05,.03)],
-         ['281E24','472E26','735139','402923','9B6537'], n=36)
-    tube('Mandible', [(-.7,0,-.47,.77,.55),(.28,0,-.69,.87,.43),(.97,0,-1.14,.6,.27),
-                      (1.65,0,-1.46,.5,.23),(2,0,-1.45,.43,.28),(2.18,0,-1.39,.03,.04)],
-         [BRONZE,GOLD,'E8B472','FFE3AC'], 'Gilt', n=24)
-    tube('Gullet', [(.22,0,-.59,.76,.55),(.63,0,-.68,.69,.38),(1.13,0,-.86,.5,.15),
-                    (1.72,0,-1.15,.36,.11),(2.02,0,-1.23,.02,.02)], ['1F0C12','5B0C19','CF2731'])
-    for side in (1,-1):
-        def draw(name, rows, colors, *args, **kwargs):
-            tube(name, [(x,side*y,z,*r) for x,y,z,*r in rows], colors, *args, **kwargs)
-        draw('Lip', [(.29,.71,-.52,.085),(.76,.64,-.43,.105),(1.25,.54,-.36,.09),
-                     (1.97,.57,-.35,.088),(2.39,.36,-.23,.05)], CREAM, 'Gilt')
-        draw('Gum', [(.48,.64,-.6,.08),(1,.56,-.94,.09),(1.73,.44,-1.23,.075),
-                     (2.09,.36,-1.19,.05)], ['762924','AC3D2C'])
-        for i in range(6):
-            x = .91+.257*i
-            h = .16+.044*i+(.35 if i==4 else 0)
-            draw('Fangs', [(x,.49,-.29,.106),(x,.53,-.43,.095),(x-.04,.54,-.36-h*.68,.061),
-                           (x-.17,.53,-.34-h,.003)], CREAM, 'Pearl')
-            if i in (1,2,3,5):
-                z = -.92-.24*(i/4)
-                draw('Fangs', [(x-.1,.42,z-.12,.09),(x-.09,.44,z,.073),
-                               (x-.15,.44,z+(.38 if i==5 else .19),.003)], CREAM, 'Pearl')
-        oval('Muzzle', (2.09,side*.34,.11),(.42,.36,.39),'885537')
-        oval('Naris', (2.24,side*.594,.235),(.198,.109,.16),INK,'Obsidian',-.38)
-        draw('Alar curl', [(1.42,.47,.29,.026),(1.98,.63,.45,.112),(2.28,.59,.435,.084),
-                           (2.43,.59,.25,.066),(2.34,.65,.103,.047),(2.22,.69,.128,.01)], HORN,'Gilt')
-        oval('Temple', (.04,side*.81,-.12),(.73,.4,.61),'64412B')
-        oval('Socket', (.51,side*.831,.313),(.51,.255,.35),INK,tilt=-.33)
-        oval('Molten iris', (.57,side*1.02,.31),(.307,.134,.173),'FFBA28','Ember',-.32)
-        oval('Slit', (.67,side*1.138,.29),(.055,.036,.155),INK,'Obsidian',-.23)
-        oval('Glint', (.604,side*1.158,.36),(.047,.03,.036),BONE,'Spark')
-        draw('Brow', [(1.23,.46,.51,.045),(.94,.78,.44,.14),(.62,1.01,.52,.16),
-                      (.19,1.08,.8,.201),(-.26,.98,.97,.188),(-.71,1.12,1.3,.008)],
-             [BRONZE,'975323',GOLD,'FCC876'], 'Damascene', 20, flute=.09)
-        draw('Kohl', [(.98,.81,.21,.016),(.55,1.09,.096,.056),(.2,1.16,.174,.103),
-                      (-.1,1.32,.46,.032),(-.42,1.41,.58,.003)], HORN,'Gilt')
-        for i in range(4):
-            z = .03-.19*i
-            draw('Cheek blade', [(.49-.12*i,1,z,.04),(.003,1.15,z-.09,.154),
-                 (-.38,1.24,z,.15),(-.99,1.55,z+.29,.09),(-1.45+.16*i,1.72,z+.62,.006)],
-                 CREAM if i==2 else ARMOR, 'Damascene', 16, flute=.11)
-        # Asymmetric rake separates both branching silhouettes in overhead projection.
-        pitch = 1 if side==1 else .7
-        def branch(rows):
-            draw('Antlers', [(x, y+.32*(y-.62), z*pitch+side*max(0,y-1)*.48,r) for x,y,z,r in rows], HORN, 'Gilt', 24, 7, flute=.06)
-        branch([(-.29,.62,.64,.32),(-.55,1.1,1.09,.26),(-1.03,1.69,1.32,.208),
-                (-1.8,2.16,1.31,.174),(-2.23,2.75,1.61,.14),(-3.1,3.04,1.67,.09),
-                (-3.55,3.38,1.95,.055),(-3.64,3.74,2.23,.004)])
-        for i,(x,y,z) in enumerate([(-.95,1.57,1.31),(-1.88,2.26,1.37),(-2.8,2.93,1.69)]):
-            branch([(x,y,z,.163-i*.018),(x+.02,y+.34,z+.12,.122-i*.017),
-                    (x-.16,y+.66,z+.38,.086-i*.012),(x-.14,y+1,z+.55,.004)])
-        branch([(-2.2,2.73,1.57,.111),(-2.71,2.52,1.72,.091),(-3.13,2.45,2.03,.05),
-                (-3.52,2.49,2.27,.003)])
-        for i in range(5):
-            draw('Beard', [(1.91-i*.18,.22,-1.59,.096),(1.86-i*.22,.42,-1.95,.109),
-                 (1.36-i*.29,.52,-2.23-.14*i,.083),(.98-i*.36,.44,-2.62-.1*i,.044),
-                 (.53-i*.4,.62,-2.72-.08*i,.003)], CREAM if i%2==0 else HAIR, 'Silken')
-        for i in range(12):
-            t = i/11
-            a = t*2.55-.24
-            y,z = 1.14*sin(a),1.12*cos(a)
-            length = 3.06+.96*sin(i*5+side)+1.4*(1-t)
-            for sub in (0,1):
-                rows = []
-                for u,r in [(0,.11),(.17,.35),(.37,.29),(.53,.22),(.72,.15),(.9,.076),(1,.003)]:
-                    v = 1+u*(1.12+.38*sin(4*i))+.3*sin(9*u+i)*u
-                    rows.append((-.48-length*u, y*v+u*.25+sub*.14,
-                                 z*v+.38*sin(11*u+5*t)*u+.65*u+sub*.12,r*(.58 if sub else 1)))
-                draw('Flame mane', rows, CREAM if (i==6 or i==9) and not sub else
-                     (FIRE if (i+sub)%3 else HAIR), 'Silken', 16, 5, flute=.16)
-        for i in range(3):
-            draw('Face tracery', [(1.68,.53,.24-.13*i,.018),(1.28,.64,.17-.12*i,.048),
-                 (1.04,.76,.03-.12*i,.037),(.75,.89,-.15-.12*i,.003)], [GOLD,BRONZE,GOLD], 'Gilt')
-            draw('Brow flame', [(.8,.94,.47+i*.076,.036),(.28,1.09,.78+i*.084,.073),
-                 (-.16,1.21,1.01+i*.104,.087),(-.7,1.25,1.14+i*.127,.058),
-                 (-1.15,1.3,1.51+i*.14,.004)], FIRE if i else CREAM, 'Silken')
-    for i in range(7):
-        x = 1.81-.312*i
-        z = .49+.65*max(0,1-(x+.1)*.55)
-        tube('Frontlet', [(x+.22,0,z-.12,.06,.07),(x,0,z,.215,.103),
-                          (x-.27,0,z+.2,.164,.114),(x-.56,0,z+.38,.01,.02)], ARMOR, 'Damascene', 16)
-    w.transform = lambda p:p
-    for side in (-1,1):
-        anchor = skull(np.array([[[2.1,-.6,.15*side]]]))[0,0]
-        x,y,z = anchor
-        arc = [(x,y,z,.08),(x+.43,y+side*.4,z+.43,.07),
-               (9.57,y+side*1.37,z+.51,.057),(9.05,y+side*2.13,z+.42,.049),
-               (8.26,y+side*2.42,z+.13,.046),(7.34,y+side*2.31,z,.042),
-               (6.61,y+side*2.78,z+.26,.037),(6.01,y+side*3.76,z+.82,.033),
-               (5.14,y+side*4.65,z+.74,.026),(4.29,y+side*4.64,z+.52,.017),
-               (3.9,y+side*5.17,z+.33,.003)]
-        tube('Whisker',arc,CREAM,'Pearl',16,10)
-
-
-LIMBS = [
-    ((2.52,2.6,.64), (1.05,4.17,.88), (2.1,5.9,1.7), .49),
-    ((1.82,1.63,.15), (2.96,-.88,-.47), (4.4,-1.78,.42), -.75),
-    ((-3.38,.25,-.27), (-4.52,2.86,-.38), (-3.32,4.28,.08), 1.83),
-    ((-2.51,-1.61,-.68), (-4.18,-2.99,-1.24), (-3.49,-4.68,-1.5), -1.13),
+SPINE = [
+    (232,145,112,28), (183,114,106,37), (114,91,83,41),
+    (69,127,48,40), (57,202,14,39), (54,277,-7,38),
+    (83,339,-16,39), (152,390,-27,40), (218,440,-18,39),
+    (285,508,14,38), (356,530,38,37), (431,505,44,35),
+    (492,435,20,34), (523,353,-14,34), (531,273,-32,37),
+    (506,195,-45,38), (451,125,-59,36), (391,82,-69,34),
+    (319,66,-73,30), (247,77,-69,23), (188,98,-61,14), (132,90,-40,2)
 ]
 
 
-def limbs(w):
-    for i, (base, elbow, wrist, angle) in enumerate(LIMBS):
-        w.region = f'Leg{i}'
-        a,b,c = map(np.array,(base,elbow,wrist))
-        s = 1 if i%2==0 else -1
-        w.stroke('Haunch', [(*a,.54),(*(.54*a+.46*b),.64),(*(.21*a+.79*b),.46),
-                            (*b,.41),(*(.72*b+.28*c),.495),(*(.27*b+.73*c),.33),(*c,.278)],
-                 [COAL,BRONZE,'342324','755338','402C24'],n=24,steps=8)
-        for start,end,h in [(a,b,.6),(b,c,.43)]:
-            v = unit(end-start)
-            axis = unit(np.cross((0,0,1), v))
-            for j in range(6):
-                u=(j+.5)/6
-                p=start*(1-u)+end*u
-                r=h*(.97+.11*sin(u*5)-.23*u)
-                for k in (-1,0,1):
-                    n = axis*sin(k*.83)+np.array((0,0,1))*cos(k*.83)
-                    center=p+n*r
-                    w.stroke('Bracer', [(*(center-v*.27-n*.12),.091,.07),
-                             (*center,.21,.108),(*(center+v*.17+n*.027),.154,.076),
-                             (*(center+v*.32+n*.084),.003,.003)],ARMOR,'Bronze',10,3)
-        for k in range(4):
-            w.stroke('Spurs', [(*b,.16),(*(b+[-.38,.18*s,.2]),.182),
-                 (*(b+[-.76-.1*k,.19*s*k,.43]),.113),
-                 (*(b+[-1.76+.22*k,(.03+.35*k)*s,.44]),.004)], FIRE if k else HORN,'Silken')
-        def palm(p):
-            x,y,z = p.transpose(2,0,1)
-            return c+np.stack([x*cos(angle)-y*sin(angle),x*sin(angle)+y*cos(angle),z], -1)
-        w.transform = palm
-        w.oval('Palm', (.23,0,0),(.54,.512,.322), BRONZE)
-        for j, f in enumerate((-1.17,-.4,.38,1.24)):
-            v=np.array([cos(f),sin(f),0])
-            p=np.array([.32,(j-1.5)*.194,.007])
-            q=p+v*(.9 if j in (1,2) else .68)
-            w.stroke('Digits', [(*p,.191),(*(p+.31*v+[0,0,.158]),.215),(*(q-.12*v),.125),
-                                 (*(q+[0,0,.045]),.152)], [COAL,'6D4A31','312322','B37236'],n=16)
-            for step in range(4):
-                o = p+.18*step*v+[0,0,(.26,.31,.29,.2)[step]]
-                w.stroke('Finger plates', [(*(o-.14*v),.085,.04),(*o,.171,.074),
-                        (*(o+.146*v+[0,0,.04]),.034,.012)], ARMOR, 'Damascene',12,3)
-            w.oval('Knuckle', q+[0,0,.045],(.16,.162,.156),'614332','Damascene')
-            bend = np.array([sin(f),-cos(f),0])*(1 if j>=2 else -1)
-            w.stroke('Talons', [(*q,.138),(*(q+.24*v+[0,0,.04]),.121),
-                     (*(q+.48*v+.059*bend+[0,0,-.07]),.084),
-                     (*(q+.59*v+.205*bend+[0,0,-.23]),.046),
-                     (*(q+.52*v+.45*bend+[0,0,-.42]),.003)],
-                     ['905626','1C1717','080910','442D24','DE9A4D'],'Obsidian',16)
-        w.transform = lambda p:p
+class Arc:
+    """Arc length interpolation and a smoothly tilted local cross section."""
+    def __init__(self, keys, segments):
+        samples = [spline(keys, i/segments) for i in range(segments+1)]
+        self.path = np.array(samples)
+        self.lengths = np.r_[0, np.cumsum(np.linalg.norm(np.diff(self.path[:,:3],axis=0),axis=1))]
+        self.length = self.lengths[-1]
+
+    def sample(self, s):
+        i = min(len(self.path)-2, max(0,int(np.searchsorted(self.lengths,s))-1))
+        t = (s-self.lengths[i])/(self.lengths[i+1]-self.lengths[i])
+        return self.path[i]*(1-t)+self.path[i+1]*t
+
+    @lru_cache(4096)
+    def frame(self, s):
+        p = self.sample(s)
+        t = V((self.sample(s+.8)-self.sample(s-.8))[:3]).normalized()
+        a = UP.cross(t).normalized()
+        return V(p[:3]), t, a, t.cross(a), max(.2,p[3])
 
 
-def tail(w):
-    w.region = 'Tail'
-    for i in range(11):
-        s = (i-5)/5
-        path=[]
-        for u,r in ((0,.08),(.26,.244),(.48,.21),(.64,.12),(.84,.072),(1,.033 if i==5 else .003)):
-            path.append((-6.87-u*(2.74-abs(s)*.74+.17*sin(i*7)),
-                         -1.94-1.52*sin(u*2.05)+s*u*1.62+u*.36*sin(i+u*10),
-                         -.76+u*.55*cos(i*3)+u*(.26+.54*sin(i+u*6)),r))
-        w.stroke('Tail silk',path,CREAM if i in (2,8) else FIRE if i%2 else HAIR,'Silken',16,flute=.14)
+def armour(arc, prefix, rows, cols, drive, belly=False):
+    """Staggered, domed kite scales and broad interlocking belly scutes."""
+    shell = parts[prefix+' hide','Ink']
+    plates = parts[prefix+' scales','Ink']
+    ventral = parts[prefix+' ivory','Silk']
+    da = tau/cols
+    ds = arc.length/rows
+
+    def roll(s):
+        # Turn the belly towards the camera on the bottom bend, then away.
+        u = s/arc.length
+        return 2.111+.14*sin(14*u)-3.11*max(0,1-((u-.49)/.157)**2)**2
+
+    def point(s, theta, dr):
+        p,_,a,b,r = arc.frame(s)
+        return p+(a*cos(theta)+b*sin(theta))*(r+dr*r/36)
+
+    def under(s,theta):
+        return belly and 0 <= (theta-roll(s))%tau < 1.98
+
+    start = len(shell.xyz)
+    for i in range(rows+1):
+        s = ds*i
+        for j in range(cols*2):
+            theta = j*da/2
+            pigment = 'BD8046' if under(s,theta) else '100F16'
+            shell.point(point(s,theta,-.55),color(pigment),drive(s))
+    shell.bridge(start,cols*2,rows+1)
+
+    # Each lozenge has a shadowed seat, thin polished bevel and raised ridge.
+    contour = [(-.98,0),(-.66,-.32),(-.12,-.52),(.52,-.32),(1.07,0),(.52,.32),(-.12,.52),(-.66,.32)]
+    for i in range(rows):
+        s = ds*(i+.5)
+        for j in range(cols):
+            ang = (j+.5*(i%2))*da
+            if under(s,ang):
+                continue
+            mid = paint(SCALE,rng.random())
+            rim = mid.lerp(color('C79661'),rng.uniform(.075,.32))
+            start = len(plates.xyz)
+            for size,h in ((1.05,-.8),(.96,.19),(.83,.52),(.38,1.14),(.02,1.53)):
+                for u,v in reversed(contour):
+                    l = s+u*ds*size
+                    ink = color('110F17') if h<0 else rim if h<.4 else mid*(.84+.44*u+.29*v+.17*h)
+                    plates.point(point(l,ang+da*v*size,h+.32*u),ink,drive(l))
+            plates.bridge(start,8,5,False)
+    if belly:
+        for i in range(rows//2):
+            start = len(ventral.xyz)
+            for d,h,tint in ((-.12,-.2,0),(0,.84,.36),(.24,1.34,.76),(.79,1.44,.88),(.98,1.16,.56),(1.07,-.3,.04)):
+                for j in range(23):
+                    v = j/22
+                    s = (i+d+.31*sin(v*pi))*ds*2
+                    a = roll(s)+2.05*v-.035
+                    c = paint(BELLY,tint)*(.40+.48*sin(pi*v)**.45)
+                    ventral.point(point(s,a,h+.42*sin(v*5*pi)),c,drive(s))
+            # An open strip across the belly. Increasing angle then distance.
+            for k in range(start,start+5*23,23):
+                for j in range(k,k+22):
+                    ventral.faces.append((j,j+23,j+24,j+1))
 
 
-def sculpt(collection, root, shader):
-    workshop = Workshop()
-    trunk(workshop)
-    crown(workshop)
-    limbs(workshop)
-    tail(workshop)
-    workshop.finish(collection, root, shader)
+def dorsal(arc):
+    for i in range(112):
+        start = (i+.75)*arc.length/118
+        u = start/arc.length
+        length = rng.uniform(49,102)
+        # At the turn the crest rolls over the far side of the spine.
+        flip = max(0,1-((u-.49)/.165)**2)**2
+        for layer in range(3):
+            base = .31+layer*.26+rng.uniform(-.16,.16)
+            angle = base-flip*(pi+base-.52)
+            high = rng.uniform(12,31)*(1 if layer==0 else .64)
+            phase = rng.uniform(0,tau)
+            width = rng.uniform(4.0,8.2)*(1-.21*layer)
+            pigment = [('43071A','710A1B','B21720','E32018','9C0613'),
+                       RED, ('75101B','C40C13','ED2316','FF642E','E82D12')][layer]
+            if layer==2 and i%9==3:
+                pigment = GOLD
+                width *= .52
+            keys = []
+            for j in range(10):
+                t = j/9
+                s = min(arc.length,start+length*t)
+                p,_,a,b,r = arc.frame(s)
+                curl = sin(8*t+phase)*8*t+sin(11*t)*3
+                h = r*.83+high*sin(t*pi*.76)**.8+curl+3*t
+                theta = angle+.16*sin(6*t+phase)
+                q = p+(a*cos(theta)+b*sin(theta))*h
+                keys.append((*q,width*(1-t)**.77*(1+.35*sin(8*t+phase))))
+            stroke('Crest',keys,pigment,'Ember',steps=3,n=12,depth=.51,streak=.47,
+                   rig=lambda t:(start+t*length,t,phase,0))
+
+
+def sunset():
+    # Slightly convex lacquer disc. Fbm gives mottling without a bitmap.
+    disk = parts['Sol','Sun']
+    n = 400
+    rings = 106
+    for k in range(rings+1):
+        r = max(.0001,k/rings)
+        for j in range(n):
+            a = -tau*j/n
+            x,y = r*cos(a),r*sin(a)
+            f = noise.fractal(V((x*3,y*3,5)),.76,2.1,6)
+            w = .38+.35*y+.21*f+.12*r*r+.05*sin(y*54+f)*y*y
+            c = paint(('720D21','A80E20','CF241C','F4461D','FF9B3D'),w)
+            disk.point((298+149*x,328+149*y,-118+10*(1-r*r)),c,REST)
+    disk.bridge(0,n,rings+1,False)
+    edge = [(298+149*cos(i*tau/96),328+149*sin(i*tau/96),-118,.98) for i in range(97)]
+    stroke('Sol',edge,'FFA340','Sun',steps=2)
+
+
+def sculpt(col, root, shader):
+    global parts,rng
+    parts,rng = defaultdict(Surface),Random(418)
+    arc = Arc(SPINE,630)
+    armour(arc,'Coil',262,26,lambda s:(s,0,0,0),True)
+    rng.seed(885)
+    dorsal(arc)
+    sunset()
+    vapour()
+    torso = set(parts)
+    face()
+    # Incline the head towards the sun, carrying the antlers and jaw with it.
+    for key in set(parts)-torso:
+        batch = parts[key]
+        batch.xyz = [(x,y,z+.55*(y-145)*min(1,max(0,(x+175)/95))) for x,y,z in batch.xyz]
+    limbs()
+    for (name,finish),batch in parts.items():
+        if batch.xyz:
+            batch.finish(name,finish,col,root,shader)
+    parts.clear()
+
+
+def locks(name, keys, count, spread, width, palette, anchor=0):
+    """Comb locks into irregular flamed clumps with much finer flyaways."""
+    for i in range(count):
+        f = i/(count-1)-.5
+        phase = rng.uniform(0,tau)
+        freq = rng.uniform(10,16)
+        r = width*rng.uniform(.63,1.2)
+        if i%4==1:
+            r *= .31
+        length = rng.uniform(.69,.965)
+        pal = palette[i%len(palette)]
+        rows = []
+        for k in range(18):
+            t = k/17
+            p = V(spline(keys,min(1,t*length)))
+            q = V(spline(keys,min(1,(t+.03)*length)))
+            side = UP.cross(q-p).normalized()
+            wave = sin(phase+freq*t)+.46*cos(21*t+phase)
+            p += side*(spread*f*(.52+.61*t)+wave*(.42+min(4,spread/9)*t))
+            p.z += 5*cos(phase)+wave*1.6
+            rows.append((*p,r*(.94+.21*sin(15*t+phase))*(1-t**1.46)))
+        stroke(name,rows,pal,'Ember' if pal not in (GOLD,MILK) else 'Silk',
+               n=12,steps=3,depth=.56,streak=.48,flute=.085,
+               rig=lambda t:(anchor,t,phase,0))
+
+
+def mane():
+    wine = ('2C0917','5F0817','920913','C91B1B','770710')
+    flame = ('640812','BD1114','FB381D','D5160C','FF592B')
+    locks('Mane',[(237,135,121),(177,82,123),(117,51,106),(60,34,99),(36,70,75)],
+          29,78,10,[wine,RED,flame,RED,wine])
+    locks('Mane',[(238,139,128),(200,78,116),(166,34,109),(121,6,88)],
+          18,47,8,[wine,flame,RED])
+    locks('Mane',[(246,162,120),(204,156,138),(157,139,115),(93,142,101),(48,123,87)],
+          24,47,8,[wine,RED,RED,flame])
+    locks('Mane',[(242,144,142),(200,115,140),(148,104,130),(94,78,127),(43,93,118)],
+          16,35,7,[wine,RED,flame,MILK,RED])
+    locks('Silk',[(243,162,149),(206,137,148),(165,121,137),(128,124,136),(69,95,119)],
+          8,20,4,[GOLD,MILK,MILK])
+
+
+def antlers():
+    # Unequal depth and branch angles keep the two crowns separated.
+    beams = [
+        [(251,128,139,10),(230,94,143,9),(220,63,147,7),(202,35,146,5),(192,13,142,3),(193,-6,135,0)],
+        [(237,126,149,10),(205,100,156,10),(181,78,161,7),(161,65,166,6),(132,59,168,4),(119,46,165,3),(114,20,163,0)],
+        [(219,69,146,5),(219,47,148,3),(213,26,149,2),(217,5,149,0)],
+        [(230,95,145,6),(209,76,147,4),(196,59,150,2),(179,49,152,0)],
+        [(185,82,161,6),(169,55,165,4),(167,33,167,3),(154,7,165,0)],
+        [(162,66,165,4),(151,49,170,3),(139,33,169,0)],
+        [(208,101,156,6),(184,95,161,4),(161,80,160,0)]]
+    for keys in beams:
+        stroke('Antler',keys,GOLD,'Gilt',steps=6,n=20,flute=.085,streak=.23)
+        ridge = [(x+1,y,z+r*.77,r*.18) for x,y,z,r in keys]
+        stroke('Antler ridge',ridge,MILK,steps=6)
+    for x,y,z,r in beams[1][1:4]+beams[0][1:3]:
+        stroke('Burr',[(x-r,y+2,z,r*.27),(x-2,y+4,z+r*.8,r*.29),(x+r,y-4,z,.2)],BONE)
+
+
+def face():
+    mane()
+    antlers()
+    ivory = ('85422B','C98F51','FFE3A3','FFEFC9')
+    # Skull and narrow nasal bridge.
+    stroke('Skull',[(197,123,114,26),(224,137,120,35),(249,145,125,29),
+                    (266,158,125,17),(284,172,127,12),(300,177,127,9)],ivory,n=28,depth=.85)
+    stroke('Ear',[(225,131,148,8),(206,123,154,10),(185,105,151,5),(171,85,148,0)],GOLD)
+    stroke('Ear velvet',[(219,131,154,4),(204,121,161,6),(182,103,155,0)],'592231')
+    stroke('Throat',[(235,159,120,18),(253,174,125,16),(261,198,125,11),(261,210,126,7)],'420B18',n=20)
+    stroke('Tongue',[(250,172,136,6),(261,185,138,5),(266,202,139,2)],('71101C','E12E34','FF775C'))
+    stroke('Jaw',[(229,162,133,13),(247,181,138,10),(254,201,135,8),(267,209,132,6),(273,205,133,1)],ivory,n=18)
+    stroke('Gums',[(241,159,138,5),(260,169,141,6),(276,182,138,4),(301,190,131,3)],'670F1C')
+    for j,(x,y,h) in enumerate([(259,170,9),(268,177,8),(276,182,10),(283,185,8),(292,187,14),(299,188,7)]):
+        stroke('Fangs',[(x,y,136,3.4),(x-1,y+h*.6,137,2.2),(x-5,y+h,137,0)],BONE,n=12)
+    for x,y,h in [(257,194,6),(261,200,7),(267,205,11),(272,205,6)]:
+        stroke('Fangs',[(x,y,137,2.7),(x+3,y-h*.5,138,1.6),(x+4,y-h,139,0)],BONE)
+    stroke('Lip',[(218,149,145,5),(240,158,148,9),(261,165,146,7),(282,179,143,6),
+                  (295,182,143,5),(305,185,138,1)],ivory,n=20)
+    for i in range(4):
+        x, y = 266+4*i, 153+3*i
+        stroke('Bridge',[(x+4,y-3,137,1),(x,y,145,2.3),(x-2,y+5,144,.1)],GOLD)
+    stroke('Nose',[(267,155,135,7),(281,165,135,8),(298,173,136,10),(307,178,132,6),(309,181,132,1)],GOLD,n=16)
+    gem('Nostril',297,173,145,5,3.6,1.7,'25131C',.78)
+    gem('Nostril',306,174,137,2.4,3,1.4,'25131C',.44)
+    stroke('Nasal curl',[(291,174,146,1),(292,168,146,2),(298,168,146,2),(302,174,145,.2)],BONE)
+    # Deep angled socket, lit iris, slit pupil and a white catchlight.
+    gem('Socket',253,146,149,17,9,4,'300F18',.46,'Ink')
+    gem('Eye',257,147,153,8.4,5.6,2.1,'FF8707',.4,'Honey')
+    gem('Fire',258,148,155,5.1,4.4,1,'FFDA22',.34,'Honey')
+    gem('Pupil',260,148,156,1.34,4,.75,'210E16',.09)
+    gem('Glint',257,146,157,1.74,1.74,.64,'FFFAE4',0,'Spark')
+    stroke('Eyelid',[(231,133,150,2),(243,144,154,3),(255,154,154,2),(267,153,153,0)],GOLD)
+    for j in range(4):
+        stroke('Crown',[(263-4*j,145-4*j,151,3),(253-4*j,129-5*j,150,6),
+                        (247-4*j,109-6*j,145,3),(239-5*j,84-6*j,138,0)],GOLD,n=14)
+    stroke('Brow',[(269,151,154,1),(260,140,157,6),(244,133,156,8),(225,125,154,6),
+                   (211,111,154,1)],('AE5C1A','FFE7A8','FFD587','D98230','A4361A'),n=20,flute=.1)
+    locks('Brow hair',[(254,137,160),(232,125,158),(214,113,158),(203,87,158)],6,11,3.4,[RED,GOLD,RED])
+    for j in range(3):
+        stroke('Malar',[(256-j*7,158+j,154,2),(246-7*j,155+j,154,4),
+                        (233-8*j,149+j,154,3),(213-9*j,134+j,154,0)],BONE)
+    locks('Beard',[(260,206,138),(256,218,139),(245,231,133),(251,256,120)],12,17,4,[MILK,GOLD])
+    locks('Beard',[(249,183,147),(233,177,151),(214,164,149),(179,158,147)],8,13,3,[MILK,GOLD])
+    for i, keys in enumerate([
+        [(303,182,136,2.3),(323,192,135,1.9),(343,185,137,1.5),(344,163,140,1.25),
+         (314,127,144,1.1),(302,102,147,.86),(314,76,148,.53),(345,62,138,.05)],
+        [(292,179,151,2.5),(268,175,155,2.1),(245,181,159,1.9),(218,165,159,1.7),
+         (182,161,150,1.52),(148,144,155,1.3),(108,151,156,.95),(62,134,147,.68),(24,153,134,0)],
+        [(252,195,145,1.6),(230,197,148,1.3),(211,210,145,1.1),(184,199,137,.82),
+         (153,208,130,.62),(120,202,126,0)]]):
+        stroke('Whiskers',keys,('FFD186','FFFADB','FFDC88','FFF8D8'),n=12,steps=9,
+               rig=lambda t:(0,t,i,0))
+
+
+def limbs():
+    # Shoulder, elbow, wrist, palm, local forward vector and hand scale.
+    for anchor,keys,angle,size in [
+        (283,[(52,184,32,18),(62,207,53,22),(91,202,67,16),(119,201,75,11),(133,213,80,13)],.98,1),
+        (330,[(58,243,-22,16),(95,279,-12,15),(117,275,-1,11),(132,286,8,9)],.43,.7),
+        (1150,[(519,267,-42,18),(487,276,-33,13),(461,244,-18,11),(448,247,-7,9)],2.21,.73),
+        (979,[(497,415,34,18),(479,422,51,16),(455,408,65,11),(441,409,68,11)],2.17,.84)]:
+        arm = Arc(keys,100)
+        def weight(s):
+            return (anchor,max(0,min(1,s/arm.length)),anchor*.007,0)
+        armour(arm,'Limb',22,14,weight)
+        pos = V(keys[-1][:3])
+        gem('Palm',*pos,16*size,13*size,10*size,('171420','483533','7F5B3B'),angle,'Ink',weight(arm.length))
+        def hand(f,l,h):
+            return pos+V((cos(angle)*f-sin(angle)*l,sin(angle)*f+cos(angle)*l,h))*size
+        for i in range(4):
+            side = i-1.5
+            reach = [22,32,31,19][i]
+            def drive(t):
+                return (anchor,1,anchor*.007,side*t)
+            finger = [(2,side*5,1,6.8),(11,side*10,4,5.2),(reach*.74,side*15,5,6.2),
+                      (reach,side*18,3,4.5)]
+            rows = [(*hand(f,l,z),w*size) for f,l,z,w in finger]
+            stroke('Toes',rows,('241A20','695140','221C21','594135','201720'),'Ink',
+                   depth=.95,n=14,rig=drive)
+            for j,(f,l,z,w) in enumerate(finger[1:]):
+                gem('Knuckles',*hand(f,l,z),w*size,w*size,w*size,
+                    ('150F1C','362B29','826042'),rig=drive((j+1)/3),n=12)
+                stroke('Cuffs',[(*hand(f-2,l-w,z+2),.45),(*hand(f-2,l,z+w),1.3*size),
+                                (*hand(f-2,l+w,z+1),.1)],GOLD,rig=drive((j+1)/3))
+            bend = 1 if i<3 else -1
+            nail = [(reach-2,side*18,4,4.4),(reach+6,side*18+2*bend,3,4.1),
+                    (reach+14,side*18+9*bend,0,2.6),(reach+17,side*18+15*bend,-3,.03)]
+            stroke('Talons',[(*hand(f,l,z),w*size) for f,l,z,w in nail],
+                   ('EABD74','735335','2C1E21','0A0911'),'Gilt',n=14,rig=drive(1))
+            stroke('Glint edge',[(*hand(f,l-w*.48*bend,z+.72*w),w*size*.22) for f,l,z,w in nail],
+                   BONE,rig=drive(1))
+        for j in range(3 if anchor in (283,1150) else 0):
+            p = V(keys[1][:3])+UP*keys[1][3]*.75
+            stroke('Elbow fire',[(*p,4),(*(p+V((-8,6+j*4,2))),3),
+                   (*(p+V((-21,13+j*4,1))),2),(*(p+V((-30,9+j*7,-6))),.05)],
+                   RED,'Ember',rig=weight(arm.length*.39))
 
 
 def animate(meshes, phase):
-    """Travelling lateral and vertical waves with independent distal follow-through."""
-    phase %= TAU
+    """Evaluate the travelling bend and the secondary motions from bind space."""
+    phase = (phase % tau) + .128
     for mesh, (x,y,z) in meshes:
-        region, name = mesh.name.split('.')[:2]
-        station = x
-        if region == 'Head':
-            station = 6.87
-        elif region.startswith('Leg'):
-            leg = int(region[-1])
-            a,b,c = map(np.array, LIMBS[leg][:3])
-            station = a[0]
-        lag = phase+.64*(station-6.87)
-        load = np.clip((6.87-station)/14,0,1)
-        dy = (.22+.86*load)*np.sin(lag)
-        dz = (.19+.32*load)*np.cos(lag)
-        dx = .29*np.sin(lag+.9)*np.sin(np.pi*load)**2
-        if region == 'Head':
-            dy += .074*(x-6.87)*sin(phase-.44)
-            if name in ('Flame mane','Whisker','Beard'):
-                reach = np.clip(((9.3 if name=='Whisker' else 7.4)-x)/4.2,0,1)
-                dy += (.31+.14*np.sign(y-1.7))*reach*np.sin(phase*2-4*reach)
-                dz += .23*reach*np.cos(phase*2-3*reach)
-        elif region.startswith('Leg'):
-            reach = np.clip(((x-a[0])*(c[0]-a[0])+(y-a[1])*(c[1]-a[1]))/
-                            np.linalg.norm((c-a)[:2])**2,0,1)
-            timing = lag-1.2*reach+leg*pi
-            dx += .56*reach*np.sin(timing)
-            dy += .29*reach*np.cos(timing)
-            dz += .46*reach*np.sin(timing+.8)
-        elif region == 'Tail':
-            bend = np.clip((-x-6.87)/2.65,0,1)
-            dy += .47*bend*np.sin(phase*2-3*bend)
-            dx += .14*bend*np.sin(lag)
-        elif name=='Dorsal crest':
-            dy += .09*np.sin(lag*2)*np.maximum(z,0)
-        points = np.column_stack((x+dx,y+dy,z+dz)).astype(np.float32)
-        mesh.vertices.foreach_set('co', points.ravel())
+        part = mesh.name.split('.')[0]
+        if part=='Mist':
+            coords = x+7*np.sin(phase+y*.023),y+1.9*np.cos(phase+x*.03),z
+        elif part=='Sol':
+            pulse = 1+.014*np.sin(phase-.7)
+            coords = (8+(x-8)*pulse,-38+(y+38)*pulse,z)
+        else:
+            bind = np.empty(len(x)*4,dtype='f')
+            mesh.color_attributes['Motion'].data.foreach_get('color',bind)
+            s,w,delay,fan = bind.reshape(-1,4).T
+            wave = phase-s*.008
+            # Advect the coil along the arc, then expand successive quadrants.
+            a = .046*np.sin(phase-.6)+.026*np.sin(wave)
+            breath = .025*np.cos(wave)
+            dx = -y*a+x*breath
+            dy = x*a+y*breath
+            dz = 10*np.cos(wave-.8)
+            if part in ('Mane','Silk','Crest','Whiskers','Beard','Brow hair'):
+                beat = 2*phase-4*w-.29*delay-.006*s
+                amp = {'Whiskers':14,'Beard':5,'Brow hair':2.5}.get(part,7)
+                dx += amp*w*np.cos(beat)
+                dy += amp*w*np.sin(beat)
+                dz += amp*w*np.sin(beat+.7)
+            elif part in ('Limb hide','Limb scales','Elbow fire','Palm','Toes','Knuckles','Cuffs','Talons','Glint edge'):
+                beat = phase-delay
+                dx += w*12*np.sin(beat)+fan*3*np.cos(beat)
+                dy += w*11*np.cos(beat)+fan*1.7*np.cos(beat)
+                dz += w*13*np.cos(beat+.7)
+            coords = x+dx,y+dy,z+dz
+        mesh.vertices.foreach_set('co',np.column_stack(coords).astype('f').ravel())
         mesh.update()
+
+
+def vapour():
+    """Short cloud scrolls in front of the lower limb of the sun."""
+    for x,y,z,sign,size in [(110,347,48,1,.87),(476,340,35,-1,.76),(188,408,60,1,1.05)]:
+        def ribbon(points, shade):
+            rows = [(x+sign*a*size,y+b*size+3*sin(a*.049+x),z+dz,r*size*.77) for a,b,dz,r in points]
+            stroke('Mist',rows,shade,'Ember',n=12,steps=5,depth=.69)
+        shade = ('AC4733','E48446','F7C686','F5B156','A63B1B')
+        ribbon([(-82,-6,0,0),(-52,-6,0,1),(-29,-10,0,2),(-13,-7,0,4),
+                (10,1,0,5),(40,4,0,2.6),(64,1,0,1.6),(89,5,0,.8),(154,8,0,0)],shade)
+        ribbon([(-21,3,1,0),(6,4,1,2),(23,5,2,3.4),(30,-3,3,3),
+                (25,-9,3,2),(19,-7,3,1.6),(24,-5,3,0)],shade)
+        ribbon([(-43,-7,2,0),(-19,-10,2,3),(-4,-19,3,4),(7,-12,3,4),
+                (3,-6,4,2.5),(-3,-8,4,1.6),(0,-12,4,0)],shade)
+        ribbon([(4,14,0,0),(47,11,0,1.1),(77,14,0,1.4),(114,13,0,0)],shade)
+        ribbon([(37,1,1,0),(51,-5,1,2),(76,-6,2,1),(90,-4,3,0)],shade)

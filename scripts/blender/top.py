@@ -71,6 +71,9 @@ def render_top():
         group.hide_render = True
         root = next(obj for obj in group.objects if obj.type == 'EMPTY')
         root.location = root['top_origin']
+        for obj in group.objects:
+            if obj.get("overhead_only"):
+                obj.hide_render = False
     bpy.context.view_layer.update()
 
     labels = []
