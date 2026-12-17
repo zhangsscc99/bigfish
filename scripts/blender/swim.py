@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as model
 from top import configure_camera
-from stages import sprite_span
+from stages import TOP_SIZE, TOP_SPAN, render_radius
 
 OUT = model.OUT / 'anim'
 COUNT, FPS = 36, 20
@@ -45,12 +45,20 @@ def lock_camera():
     points = [obj.matrix_world @ v.co for obj in model.root.children for v in obj.data.vertices]
     low = Vector([min(axis) for axis in zip(*points)])
     high = Vector([max(axis) for axis in zip(*points)])
-    if model.current == 'peng':
-        scale = model.LENGTHS[model.IDS.index('peng')] / (high.x - low.x)
-        model.root.scale = (scale,) * 3
-        low, high = low * scale, high * scale
-    model.cam.location = (low + high) / 2 + Vector((0, 0, 68))
-    model.cam.data.ortho_scale = sprite_span(model.current, max(high.x - low.x, high.y - low.y))
+    length = model.LENGTHS[model.IDS.index(model.current)]
+    scale = length / (high.x - low.x)
+    model.root.scale = (scale,) * 3
+    model.cam.location = (low + high) * (scale / 2) + Vector((0, 0, 68))
+    model.cam.data.ortho_scale = TOP_SPAN
+
+    # Skip shading distant transparent pixels without cropping the output.
+    render = model.scene.render
+    radius = render_radius(model.current) / TOP_SIZE
+    render.use_border = radius < .5
+    render.use_crop_to_border = False
+    render.border_min_x = render.border_min_y = .5 - radius
+    render.border_max_x = render.border_max_y = .5 + radius
+    return scale
 
 
 def rest_meshes():
@@ -182,7 +190,7 @@ def pose_fish(meshes, slug, phase):
 
 def sequence(slug):
     create(slug)
-    lock_camera()
+    scale = lock_camera()
     if slug != 'jiaolong':
         meshes = list(rest_meshes())
     with tempfile.TemporaryDirectory() as folder:
@@ -193,6 +201,7 @@ def sequence(slug):
                 if i:
                     clear_pose()
                     create(slug, phase)
+                    model.root.scale = (scale,) * 3
             else:
                 pose_fish(meshes, slug, phase)
             path = OUT / f'{slug}-swim-{i+1:02d}.png' if i < COUNT else check
@@ -209,7 +218,7 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     model.setup()
     configure_camera()
-    model.scene.render.resolution_x = model.scene.render.resolution_y = 1024
+    model.scene.render.resolution_x = model.scene.render.resolution_y = TOP_SIZE
     model.scene.cycles.samples = 12
     for slug in selected:
         if slug not in SWIMMERS:

@@ -7,13 +7,12 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stages import STAGES, LENGTHS, PENG_FRAME_SCALE, sprite_span
+from stages import STAGES, LENGTHS, PENG_FRAME_SCALE, TOP_PPU as PPU, TOP_SIZE, TOP_SPAN
 from plates import expose_reference, read_plate
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
 WIDTH, HEIGHT = 4560, 3540
-PPU = 100
 # Centre of each specimen and caption baseline in image coordinates.
 LAYOUT = [
     (254, 520, 760), (674, 520, 760), (1120, 520, 760), (1680, 520, 760),
@@ -93,7 +92,7 @@ def render_top():
             raise ValueError(f'Insufficient clearance for {caption}')
         group.hide_render = False
         expose(OUT / f'top-{i:02d}-{slug}.png', center,
-               sprite_span(slug, max(length, high.y - low.y)), 1024, 1024)
+               TOP_SPAN, TOP_SIZE, TOP_SIZE)
         group.hide_render = True
 
         # Translate whole groups only. Preserve original scale and pose.
@@ -117,6 +116,7 @@ def typeset(plate, labels):
     from math import cos, exp, pi, sin
     from random import Random
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    from sprites import sprite, body_bounds
 
     gold, jade, ivory = '#FFD389', '#8CDED8', '#FFF6DE'
 
@@ -189,7 +189,7 @@ def typeset(plate, labels):
         pen.text((262,132),'大鱼吞噬进化',font=song(109),fill=ivory,anchor='lm')
         pen.line((970,93,970,181),fill=(251,219,153,153),width=2)
         pen.text((1024,137),'扶 摇 出 海',font=song(56),fill=gold,anchor='lm')
-        pen.text((w-100,132),'八阶图鉴   ·   同比例俯视' if overview else '八阶图鉴   ·   俯视放大',
+        pen.text((w-100,132),'八阶图鉴   ·   同比例俯视' if overview else '俯视细览   ·   每组两阶同尺度',
                  font=song(52),fill=ivory,anchor='rm')
         if overview:
             # Four units on this ruler match the shark's full length.
@@ -238,13 +238,21 @@ def typeset(plate, labels):
     # A separate eight-up proof keeps the small stages easy to inspect.
     im=water(3960,1995,False)
     header(im,False)
+    pen = ImageDraw.Draw(im, 'RGBA')
+    pen.line((1980, 306, 1980, 1900), fill=(132,223,221,75), width=2)
+    pen.line((94, 1100, 3866, 1100), fill=(132,223,221,75), width=2)
+    # Magnify adjacent pairs together. The last pair keeps its 1.30 ratio.
     for i in range(len(labels)):
         path, = OUT.glob(f'top-{i+1:02d}-*.png')
         x,y=540+960*(i%4),600+835*(i//4)
-        with Image.open(path) as src:
+        with sprite(path, pack=True)[0] as src:
+            left, _, right, _ = body_bounds(src)
+            print(f'{path.name}: {right-left} px', flush=True)
+            if abs(right-left - LENGTHS[i]*PPU) > 2:
+                raise ValueError(f'Unexpected projected length for {path}')
             tile=src.crop(src.getchannel('A').getbbox())
-            scale = PENG_FRAME_SCALE if STAGES[i][0] == 'peng' else 1
-            tile.thumbnail((round(820*scale),round(582*scale)),Image.Resampling.LANCZOS)
+            scale = (4, 1.9, .95, .30)[i//2]
+            tile = tile.resize(tuple(round(d*scale) for d in tile.size), Image.Resampling.LANCZOS)
             place(im,tile,x-tile.width//2,y-tile.height//2)
         label(im,x,y+360,i)
     im.save(OUT/'top-detail-sheet.png')

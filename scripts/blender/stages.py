@@ -4,7 +4,13 @@ from math import floor, sqrt
 KUN_LENGTH = 8*sqrt(2)
 GROWTH_LIMIT = 1.3
 PENG_LENGTH = floor(KUN_LENGTH * GROWTH_LIMIT * 100) / 100
-# Keep the v5 camera field on the 1024 px canvas as the model shrinks.
+# Common orthographic field for every overhead still and swim frame.
+# Peng's widest flight pose spans 19.273 units at frame 07.
+TOP_PPU = 100
+TOP_SIZE = 2048
+TOP_SPAN = TOP_SIZE / TOP_PPU
+
+# Legacy framing for the side camera and the field guide ornaments only.
 PENG_FRAME_SCALE = PENG_LENGTH / (2 * KUN_LENGTH)
 
 
@@ -22,6 +28,14 @@ STAGES = (
     ('peng', '鹏', PENG_LENGTH),
 )
 IDS, NAMES, LENGTHS = zip(*STAGES)
+
+def render_radius(slug):
+    """Half-width in pixels of the shaded region. Always expose the full wings."""
+    if slug == 'peng':
+        return TOP_SIZE // 2
+    length = LENGTHS[IDS.index(slug)]
+    return min(TOP_SIZE // 2, round((length * .62 + .5) * TOP_PPU))
+
 
 for i in range(IDS.index('kun') + 1, len(STAGES)):
     if LENGTHS[i] > LENGTHS[i-1] * GROWTH_LIMIT:
