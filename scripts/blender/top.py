@@ -253,6 +253,18 @@ def typeset(labels):
         label(im,x,y+360,i)
     im.save(OUT/'top-detail-sheet.png')
 
+    # Twofold enlargements in the same orientation as the overhead sprite.
+    # Keep the shoulder or hip in view to show how each limb joins the body.
+    with Image.open(OUT/'top-08-shenlong.png') as dragon:
+        sheet = Image.new('RGB', (1728,1728), '#061629')
+        for i,(x,y) in enumerate([(420,650),(795,560),(228,1064),(927,1070)]):
+            tile = dragon.crop((x,y,x+416,y+416))
+            panel = Image.new('RGB', tile.size, '#17334A')
+            panel.paste(tile, mask=tile.getchannel('A'))
+            sheet.paste(panel.resize((832,832), Image.Resampling.LANCZOS),
+                        (24+i%2*848,24+i//2*848))
+        sheet.save(OUT/'shenlong-claws.png')
+
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--typeset']:
