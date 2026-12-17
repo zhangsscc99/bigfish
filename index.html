@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>大鱼吞噬进化 · 扶摇出海</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="大鱼吞噬进化游戏画布"></canvas>
+
+      <!-- Minimalist top HUD (playing / dying / freeroam) -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-left">
+          <div class="stage-pill">
+            <span id="hud-stage-num" class="stage-num">第 1 阶</span>
+            <span id="hud-stage-name" class="stage-name">蝌蚪</span>
+          </div>
+          <span id="hud-next-hint" class="next-hint">→ 青蛙</span>
+        </div>
+
+        <div
+          id="hud-lives"
+          class="hud-lives"
+          data-lives="3"
+          data-max-lives="3"
+          aria-label="剩余 3 条命"
+          title="剩余生命"
+        >
+          <span class="life-icon is-alive" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path
+                class="life-shape"
+                d="M12 20.6C11.5 20.2 3.8 14.7 3.8 8.9C3.8 5.9 6.1 3.7 8.9 3.7C10.5 3.7 11.5 4.5 12 5.4C12.5 4.5 13.5 3.7 15.1 3.7C17.9 3.7 20.2 5.9 20.2 8.9C20.2 14.7 12.5 20.2 12 20.6Z"
+              />
+              <path
+                class="life-glint"
+                d="M7.7 7.1C6.8 7.5 6.3 8.4 6.4 9.5"
+              />
+            </svg>
+          </span>
+          <span class="life-icon is-alive" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path
+                class="life-shape"
+                d="M12 20.6C11.5 20.2 3.8 14.7 3.8 8.9C3.8 5.9 6.1 3.7 8.9 3.7C10.5 3.7 11.5 4.5 12 5.4C12.5 4.5 13.5 3.7 15.1 3.7C17.9 3.7 20.2 5.9 20.2 8.9C20.2 14.7 12.5 20.2 12 20.6Z"
+              />
+              <path
+                class="life-glint"
+                d="M7.7 7.1C6.8 7.5 6.3 8.4 6.4 9.5"
+              />
+            </svg>
+          </span>
+          <span class="life-icon is-alive" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18">
+              <path
+                class="life-shape"
+                d="M12 20.6C11.5 20.2 3.8 14.7 3.8 8.9C3.8 5.9 6.1 3.7 8.9 3.7C10.5 3.7 11.5 4.5 12 5.4C12.5 4.5 13.5 3.7 15.1 3.7C17.9 3.7 20.2 5.9 20.2 8.9C20.2 14.7 12.5 20.2 12 20.6Z"
+              />
+              <path
+                class="life-glint"
+                d="M7.7 7.1C6.8 7.5 6.3 8.4 6.4 9.5"
+              />
+            </svg>
+          </span>
+        </div>
+
+        <div class="hud-progress-wrap">
+          <div class="xp-bar-track">
+            <div id="hud-xp-fill" class="xp-bar-fill" style="width: 0%"></div>
+          </div>
+          <div id="hud-xp-text" class="xp-text">0 / 40</div>
+        </div>
+
+        <div class="hud-right">
+          <span id="hud-eaten" class="hud-stat">吞 0</span>
+          <span id="hud-time" class="hud-stat">00:00</span>
+          <button
+            id="btn-mute"
+            class="icon-btn"
+            type="button"
+            title="音效开关"
+            aria-label="音效开关"
+          >
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <!-- Start Overlay -->
+      <section id="overlay-title" class="overlay">
+        <div class="card">
+          <div class="eyebrow">扶摇出海 · 俯视无限海面</div>
+          <h1 class="title">大鱼吞噬进化</h1>
+          <div class="chain-strip" aria-label="八阶进化链">
+            <span>蝌蚪</span><i>→</i><span>青蛙</span><i>→</i><span>金鱼</span><i>→</i>
+            <span>鲨鱼</span><i>→</i><span>鲸鱼</span><i>→</i><span>蛟龙</span><i>→</i>
+            <span>鲲</span><i>→</i><span class="gold">鹏</span>
+          </div>
+          <p class="desc">
+            拖动左下角<strong>虚拟摇杆</strong>自由游动 · 只能看到当前海面<br />
+            吞噬<strong>同阶与低阶</strong>积累经验，初始 <strong>3 条命</strong>，遇<strong>高阶</strong>扣 1 命，终化大鹏
+          </p>
+          <p class="hint-sub">海面边缘出现红色暗涌警报时，表示有高阶生物正从该方向游来</p>
+          <button id="btn-start" class="btn-primary" type="button">开始游戏</button>
+          <div class="key-hint">支持触屏与鼠标拖拽虚拟摇杆，轻推慢游、推满满速、松手即停</div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="card card-danger">
+          <div class="eyebrow danger-text">三条命耗尽 · 止步深海</div>
+          <h2 id="go-killer" class="title-sm">被【鲨鱼】吞噬</h2>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">达到阶段</div>
+              <div id="go-stage" class="stat-value">第 1 阶 · 蝌蚪</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">存活时间</div>
+              <div id="go-time" class="stat-value">00:00</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">吞噬数量</div>
+              <div id="go-eaten" class="stat-value">0 只</div>
+            </div>
+          </div>
+          <button id="btn-restart" class="btn-primary" type="button">重新开始</button>
+          <div class="key-hint">点击按钮开启新一局深海蜕变</div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="card card-gold">
+          <div class="eyebrow gold-text">扶摇直上九万里</div>
+          <h2 class="title-sm">化鹏通关</h2>
+          <p class="desc">你已从一尾小蝌蚪历经八阶蜕变，终成振翼沧溟的鲲鹏！</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">终阶形态</div>
+              <div class="stat-value gold-text">第 8 阶 · 鹏</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">通关耗时</div>
+              <div id="vic-time" class="stat-value">00:00</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">吞噬数量</div>
+              <div id="vic-eaten" class="stat-value">0 只</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-vic-restart" class="btn-primary" type="button">再来一局</button>
+            <button id="btn-vic-continue" class="btn-secondary" type="button">继续遨游</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Deep-Sea Astrolabe Virtual Joystick (Desktop mouse + Mobile touch) -->
+      <div
+        id="virtual-joystick"
+        class="virtual-joystick hidden"
+        data-active="false"
+        data-magnitude="0"
+        role="application"
+        aria-label="虚拟摇杆，按下拖动控制方向与速度，松手即停"
+      >
+        <div id="joystick-base" class="joystick-base">
+          <svg class="joystick-dial-svg" viewBox="0 0 132 132" aria-hidden="true">
+            <defs>
+              <radialGradient id="joyBaseGrad" cx="50%" cy="45%" r="55%">
+                <stop offset="0%" stop-color="#0b2a4a" stop-opacity="0.62" />
+                <stop offset="72%" stop-color="#05172c" stop-opacity="0.72" />
+                <stop offset="100%" stop-color="#041120" stop-opacity="0.86" />
+              </radialGradient>
+              <linearGradient id="joyArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#87dfd6" stop-opacity="0" />
+                <stop offset="50%" stop-color="#87dfd6" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#ffcf80" stop-opacity="0.95" />
+              </linearGradient>
+            </defs>
+
+            <!-- Frosted abyssal backing disc -->
+            <circle cx="66" cy="66" r="63" fill="url(#joyBaseGrad)" />
+            <!-- Outer hairline ring -->
+            <circle cx="66" cy="66" r="62.5" fill="none" stroke="rgba(135, 223, 214, 0.38)" stroke-width="1.4" />
+            <!-- Inner calibrated ring (full-speed boundary ~40px) -->
+            <circle
+              cx="66"
+              cy="66"
+              r="42"
+              fill="none"
+              stroke="rgba(135, 223, 214, 0.22)"
+              stroke-width="1"
+              stroke-dasharray="3 4"
+            />
+            <!-- Center deadzone marker -->
+            <circle cx="66" cy="66" r="8" fill="none" stroke="rgba(255, 245, 217, 0.16)" stroke-width="1" />
+
+            <!-- 4 Cardinal compass diamond ticks (N / E / S / W) -->
+            <polygon points="66,7 69,13 66,16 63,13" fill="rgba(135, 223, 214, 0.78)" />
+            <polygon points="125,66 119,69 116,66 119,63" fill="rgba(135, 223, 214, 0.78)" />
+            <polygon points="66,125 63,119 66,116 69,119" fill="rgba(135, 223, 214, 0.78)" />
+            <polygon points="7,66 13,63 16,66 13,69" fill="rgba(135, 223, 214, 0.78)" />
+
+            <!-- 4 Diagonal fine ticks (NE / SE / SW / NW) -->
+            <line x1="103" y1="29" x2="108" y2="24" stroke="rgba(255, 245, 217, 0.36)" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="103" y1="103" x2="108" y2="108" stroke="rgba(255, 245, 217, 0.36)" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="29" y1="103" x2="24" y2="108" stroke="rgba(255, 245, 217, 0.36)" stroke-width="1.5" stroke-linecap="round" />
+            <line x1="29" y1="29" x2="24" y2="24" stroke="rgba(255, 245, 217, 0.36)" stroke-width="1.5" stroke-linecap="round" />
+
+            <!-- Dynamic directional arc indicator (rotates to active drag angle) -->
+            <g id="joystick-arc-group" class="joystick-arc-group" opacity="0">
+              <path
+                d="M 111 33 A 56 56 0 0 1 111 99"
+                fill="none"
+                stroke="url(#joyArcGrad)"
+                stroke-width="3.2"
+                stroke-linecap="round"
+              />
+            </g>
+
+            <!-- Dynamic center-to-knob tether line -->
+            <line
+              id="joystick-tether"
+              x1="66"
+              y1="66"
+              x2="66"
+              y2="66"
+              stroke="rgba(135, 223, 214, 0.52)"
+              stroke-width="2"
+              stroke-linecap="round"
+              opacity="0"
+            />
+          </svg>
+
+          <!-- Sculpted Pearl-Jade Thumbstick Knob -->
+          <div id="joystick-knob" class="joystick-knob">
+            <span class="joystick-knob-core"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
