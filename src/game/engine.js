@@ -2,11 +2,7 @@ import { SpriteLoader } from '../assets/spriteLoader.js';
 import { BALANCE, JOYSTICK_CONFIG, STAGES } from '../config/stages.js';
 import { SoundFX } from './audio.js';
 import { InputController } from './input.js';
-import {
-  GameRenderer,
-  SHENLONG_ROTATION_POLICY,
-  computeCreatureRenderAngle,
-} from './renderer.js';
+import { GameRenderer, computeCreatureRenderAngle } from './renderer.js';
 import { GameSimulation } from './simulation.js';
 
 const PERF_RING_SIZE = 180;
@@ -243,9 +239,7 @@ export class GameEngine {
       getConfig: () => STAGES,
       getBalance: () => BALANCE,
       getJoystickConfig: () => JOYSTICK_CONFIG,
-      getShenlongRotationPolicy: () => SHENLONG_ROTATION_POLICY,
-      getRenderAngle: (slug, heading, time = this.sim.time) =>
-        computeCreatureRenderAngle(slug, heading, time),
+      getRenderAngle: (slug, heading) => computeCreatureRenderAngle(slug, heading),
       getInputVector: () => this.input.getVector(),
       getPerfStats: () => this.getPerfStats(),
       resetPerfStats: () => this.resetPerfStats(),

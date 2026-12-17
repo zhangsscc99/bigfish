@@ -2,28 +2,9 @@ import { MAX_STAGE, getStageConfig } from '../config/stages.js';
 import { OceanBackground } from './oceanBg.js';
 
 /**
- * Rotation strategy for Stage 8 Shenlong (环日盘龙):
- * Unlike Stages 1-7 (elongated dorsal swimmers facing +X), the rebuilt Shenlong is a circular
- * coiled-dragon-around-crimson-sun emblem with an upright head and horizontal clouds.
- * Rotating it 360° flips the head/sun upside-down when swimming left and feels dizzy on quick weaves.
- * Instead, Shenlong stays upright with smooth C∞ heading-coupled banking (±6.9°) + gentle living sway (±2.0°),
- * paired with a full-360° golden directional prow arc on the player halo so 360° steering remains crystal-clear.
+ * Unified 360° top-down dorsal rotation across all 8 stages (source art faces +X).
  */
-export const SHENLONG_ROTATION_POLICY = Object.freeze({
-  mode: 'upright-bank',
-  maxBankRad: 0.12,
-  swayAmpRad: 0.035,
-  swayFreqRadPerSec: 1.4,
-});
-
-export function computeCreatureRenderAngle(slug, heading, time) {
-  if (slug === 'shenlong') {
-    return (
-      Math.cos(heading) * SHENLONG_ROTATION_POLICY.maxBankRad +
-      Math.sin(time * SHENLONG_ROTATION_POLICY.swayFreqRadPerSec) *
-        SHENLONG_ROTATION_POLICY.swayAmpRad
-    );
-  }
+export function computeCreatureRenderAngle(_slug, heading) {
   return heading;
 }
 
@@ -375,32 +356,6 @@ export class GameRenderer {
       ctx.beginPath();
       ctx.arc(0, 0, Math.max(12, cfg.hitRadius * ppu * 1.22), 0, Math.PI * 2);
       ctx.stroke();
-
-      if (slug === 'shenlong') {
-        const arcR = Math.max(haloR, cfg.length * ppu * 0.57);
-        ctx.save();
-        ctx.rotate(heading);
-        ctx.strokeStyle =
-          invuln && invulnKind === 'hit'
-            ? `rgba(255, 134, 118, ${0.55 + pulse * 0.3})`
-            : `rgba(255, 207, 128, ${0.42 + pulse * 0.22})`;
-        ctx.lineWidth = 2.2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(0, 0, arcR, -0.42, 0.42);
-        ctx.stroke();
-        ctx.fillStyle =
-          invuln && invulnKind === 'hit'
-            ? 'rgba(255, 150, 136, 0.85)'
-            : 'rgba(255, 224, 154, 0.78)';
-        ctx.beginPath();
-        ctx.moveTo(arcR + 6.5, 0);
-        ctx.lineTo(arcR - 1.5, -4.5);
-        ctx.lineTo(arcR - 1.5, 4.5);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
     } else if (isPredator) {
       // Subtle crimson abyssal glow under predators for instant visual readability
       const threatR = Math.max(20, cfg.hitRadius * ppu * 1.32);
@@ -410,8 +365,7 @@ export class GameRenderer {
       ctx.globalAlpha = 1;
     }
 
-    // Stages 1-7: pure 360° top-down dorsal rotation (source art faces +X).
-    // Stage 8 (环日盘龙): stays upright with smooth heading-coupled banking + gentle float sway.
+    // Pure 360° top-down dorsal rotation across all 8 stages (source art faces +X).
     if (invuln) {
       ctx.globalAlpha =
         invulnKind === 'hit'
@@ -419,7 +373,7 @@ export class GameRenderer {
           : 0.72 + 0.28 * Math.sin(time * 18);
     }
 
-    const renderAngle = computeCreatureRenderAngle(slug, heading, time);
+    const renderAngle = computeCreatureRenderAngle(slug, heading);
     ctx.rotate(renderAngle);
     if (scalePop !== 1) {
       ctx.scale(scalePop, scalePop);
