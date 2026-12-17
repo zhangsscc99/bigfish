@@ -160,7 +160,7 @@ def compare():
     pen.text((2740, 94), '14.70  ×  1.30  =  19.11',
              font=digits(51), fill=GOLD, anchor='rm')
     pen.line((80, 176, 2740, 176), fill=GOLD, width=3)
-    for key, cy, rule, heading in ((None, 792, 1300, '静帧'), (28, 1930, 2348, '第 28 帧')):
+    for key, cy, rule, heading in ((None, 762, 1270, '静帧'), (28, 1904, 2398, '第 28 帧')):
         widths = []
         for i, cx, tint in ((5, 406, JADE), (6, 1230, GOLD), (7, 2220, '#FF9B70')):
             slug = IDS[i]
@@ -175,7 +175,7 @@ def compare():
             pen.text((cx-20, rule+58), TITLES[slug], font=song(48), fill=ivory, anchor='rm')
             pen.text((cx, rule+58), f'{r-x} px', font=digits(47), fill=tint, anchor='lm')
         a,b,c = widths
-        y = 255 if not key else 1490
+        y = 231 if not key else 1390
         pen.text((80, y), heading+'    /    原图像素', font=song(46), fill=ivory, anchor='lm')
         ratios = f'{b} ÷ {a} = {b/a:.5f}×       /       {c} ÷ {b} = {c/b:.5f}×'
         pen.text((2740, y), ratios, font=digits(51), fill=JADE, anchor='rm')

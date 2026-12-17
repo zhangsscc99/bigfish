@@ -665,6 +665,8 @@ def build():
         group_details(slug)
         bpy.context.view_layer.update()
         parts=list(root.children)
+        for obj in parts:
+            obj.hide_render = bool(obj.get("overhead_only"))
         bounds=[o.matrix_world@v.co for o in parts for v in o.data.vertices]
         left,right=min(p.x for p in bounds),max(p.x for p in bounds)
         low,high=min(p.z for p in bounds),max(p.z for p in bounds)
