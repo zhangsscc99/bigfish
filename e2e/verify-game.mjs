@@ -291,7 +291,11 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     let left = 6;
     const slotOpaqueCounts = [];
     let lastSlotCrimsonPixels = 0;
-    let lastSlotIvoryPixels = 0;
+    let lastSlotCharcoalPixels = 0;
+    let lastSlotMinX = widths[7];
+    let lastSlotMaxX = -1;
+    let lastSlotMinY = c.height;
+    let lastSlotMaxY = -1;
     for (let i = 0; i < widths.length; i++) {
       const x0 = left;
       const x1 = left + widths[i];
@@ -302,16 +306,16 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
           if (data[idx + 3] >= 128) {
             opaque++;
             if (i === 7) {
+              const lx = x - x0;
+              if (lx < lastSlotMinX) lastSlotMinX = lx;
+              if (lx > lastSlotMaxX) lastSlotMaxX = lx;
+              if (y < lastSlotMinY) lastSlotMinY = y;
+              if (y > lastSlotMaxY) lastSlotMaxY = y;
               if (data[idx] > 140 && data[idx] > data[idx + 1] + 40 && data[idx] > data[idx + 2] + 40) {
                 lastSlotCrimsonPixels++;
               }
-              if (
-                data[idx] > 195 &&
-                data[idx + 1] > 190 &&
-                data[idx + 2] > 165 &&
-                Math.abs(data[idx] - data[idx + 1]) < 35
-              ) {
-                lastSlotIvoryPixels++;
+              if (data[idx] < 95 && data[idx + 1] < 95 && data[idx + 2] < 105) {
+                lastSlotCharcoalPixels++;
               }
             }
           }
@@ -320,6 +324,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       slotOpaqueCounts.push(opaque);
       left += widths[i] + 44;
     }
+    const lastSlotAspect =
+      lastSlotMaxX >= lastSlotMinX
+        ? (lastSlotMaxY - lastSlotMinY + 1) / Math.max(1, lastSlotMaxX - lastSlotMinX + 1)
+        : 0;
     return {
       exists: true,
       naturalWidth: img.naturalWidth,
@@ -327,7 +335,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       alt: img.getAttribute('alt') || '',
       slotOpaqueCounts,
       lastSlotCrimsonPixels,
-      lastSlotIvoryPixels,
+      lastSlotCharcoalPixels,
+      lastSlotAspect,
     };
   });
   check(
@@ -345,12 +354,14 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `All 8 slots in cover evolution.webp must contain opaque creature art, got: ${JSON.stringify(coverChainCheck.slotOpaqueCounts)}`
   );
   check(
-    coverChainCheck.lastSlotCrimsonPixels >= 40,
+    coverChainCheck.lastSlotCrimsonPixels >= 400,
     `8th slot of cover evolution.webp must depict crimson-maned Shenlong, got ${coverChainCheck.lastSlotCrimsonPixels} crimson pixels`
   );
   check(
-    coverChainCheck.lastSlotIvoryPixels >= 500,
-    `8th slot of cover evolution.webp must depict rebuilt ivory-bellied Shenlong, got ${coverChainCheck.lastSlotIvoryPixels} ivory pixels`
+    coverChainCheck.lastSlotCharcoalPixels >= 600 &&
+      coverChainCheck.lastSlotAspect > 0.15 &&
+      coverChainCheck.lastSlotAspect <= 0.55,
+    `8th slot of cover evolution.webp must depict horizontal charcoal-scaled Shenlong, got charcoal=${coverChainCheck.lastSlotCharcoalPixels}, aspect=${coverChainCheck.lastSlotAspect.toFixed(3)}`
   );
 
   // Start game via button
@@ -973,8 +984,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `Enlarged Stage 8 subject must stay clear of joystick (dist=${distCenterToJoy.toFixed(0)}px vs needed=${(s8HalfSpanPx + joyRect.width * 0.5 + 30).toFixed(0)}px)`
   );
 
-  // Live Stage 8 Shenlong verification: real measured ratio, animation playing, new coiled-sun asset match,
-  // upright-bank rotation policy + 360° handling, unclipped & clear of HUD/joystick, and S7->S8 warning readability.
+  // Live Stage 8 Shenlong verification: real measured ratio, animation playing, right-facing S-curve asset match,
+  // unified 360° dorsal rotation (no upright-bank), live canvas right/left orientation flip,
+  // unclipped & clear of HUD/joystick, and S7->S8 warning readability.
   const srcShenlongDataUrl =
     'data:image/png;base64,' +
     fs.readFileSync(path.join(ROOT, 'assets/renders/top-08-shenlong.png')).toString('base64');
@@ -1014,10 +1026,11 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const frameA = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.animFrame);
   await page.waitForTimeout(220);
 
-  // Verify Stage 8 360° steering feel + upright-bank rotation policy across 4 headings (R / D / L / U)
+  // Verify Stage 8 unified 360° steering & dorsal rotation across 4 headings (R / D / L / U)
+  // plus live rendered canvas pixel verification of right-facing vs left-facing dragon head/tail.
   const s8SteerCheck = await page.evaluate(() => {
     const dbg = window.__BIGFISH_DEBUG__;
-    const policy = dbg.getShenlongRotationPolicy();
+    const hasLegacyPolicyHook = typeof dbg.getShenlongRotationPolicy === 'function';
     const dirs = [
       { name: 'R', x: 1, y: 0, ang: 0 },
       { name: 'D', x: 0, y: 1, ang: Math.PI / 2 },
@@ -1029,39 +1042,74 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       dbg.clearCreatures();
       const snap = dbg.stepSeconds(0.35, { x: d.x, y: d.y });
       const velAng = Math.atan2(snap.player.vy, snap.player.vx);
-      const renderAng = dbg.getRenderAngle('shenlong', snap.player.heading, snap.time);
+      const renderAng = dbg.getRenderAngle('shenlong', snap.player.heading);
       results.push({
         name: d.name,
         targetAng: d.ang,
         heading: snap.player.heading,
         velAng,
+        renderAng,
         renderAngDeg: (renderAng * 180) / Math.PI,
       });
     }
-    // End facing Left (pi) so live canvas pixel check confirms coiled-sun emblem stays upright & unclipped
-    const leftSnap = dbg.stepSeconds(0.35, { x: -1, y: 0 });
-    const pengLeftRenderDeg = (dbg.getRenderAngle('peng', Math.PI, leftSnap.time) * 180) / Math.PI;
-    // Sample central sun disc directly from live game canvas
-    const canvas = document.getElementById('game-canvas');
-    const ctx = canvas.getContext('2d');
-    const dpr = canvas.width / window.innerWidth;
-    const cx = Math.round(window.innerWidth * 0.5 * dpr);
-    const cy = Math.round(window.innerHeight * 0.5 * dpr);
-    const halfPatch = Math.max(4, Math.round(10 * dpr));
-    const patch = ctx.getImageData(cx - halfPatch, cy - halfPatch, halfPatch * 2, halfPatch * 2).data;
-    let crimsonPx = 0;
-    let totalPx = 0;
-    for (let i = 0; i < patch.length; i += 4) {
-      totalPx++;
-      if (patch[i] > 110 && patch[i] - patch[i + 1] > 65 && patch[i] - patch[i + 2] > 55) {
-        crimsonPx++;
-      }
-    }
+
+    // Sample live canvas left vs right head/tail brightness when facing RIGHT vs facing LEFT
+    const sampleHorizontalSplit = () => {
+      const st = dbg.getState();
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const dpr = canvas.width / window.innerWidth;
+      const cx = Math.round(window.innerWidth * 0.5 * dpr);
+      const cy = Math.round(window.innerHeight * 0.5 * dpr);
+      const halfLenPx = Math.round(st.player.length * st.camera.ppu * 0.5 * dpr);
+      const halfH = Math.max(8, Math.round(halfLenPx * 0.42));
+      const boxW = Math.max(10, Math.round(halfLenPx * 0.52));
+      const offsetX = Math.round(halfLenPx * 0.46);
+      const measureBox = (x0) => {
+        const data = ctx.getImageData(
+          Math.max(0, x0),
+          Math.max(0, cy - halfH),
+          boxW,
+          halfH * 2
+        ).data;
+        let warmIvory = 0;
+        let crimson = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          if (r > 175 && g > 140 && b > 85) warmIvory++;
+          if (r > 130 && r > g + 45 && r > b + 45) crimson++;
+        }
+        return { warmIvory, crimson };
+      };
+      return {
+        left: measureBox(cx - offsetX - boxW),
+        right: measureBox(cx + offsetX),
+      };
+    };
+
+    dbg.clearCreatures();
+    dbg.setInvuln(0);
+    dbg.stepSeconds(0.45, { x: 1, y: 0 });
+    const rightFacingSplit = sampleHorizontalSplit();
+
+    dbg.clearCreatures();
+    dbg.setInvuln(0);
+    dbg.stepSeconds(0.45, { x: -1, y: 0 });
+    const leftFacingSplit = sampleHorizontalSplit();
+
+    const shenlongLeftRenderDeg = (dbg.getRenderAngle('shenlong', Math.PI) * 180) / Math.PI;
+    const pengLeftRenderDeg = (dbg.getRenderAngle('peng', Math.PI) * 180) / Math.PI;
+    dbg.setInvuln(120);
+
     return {
-      policy,
+      hasLegacyPolicyHook,
       results,
+      shenlongLeftRenderDeg,
       pengLeftRenderDeg,
-      canvasCenterCrimsonRatio: crimsonPx / Math.max(1, totalPx),
+      rightFacingSplit,
+      leftFacingSplit,
     };
   });
 
@@ -1074,14 +1122,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const bodyLenPx = st.player.length * ppu;
     const pengLenPx = st.stagesConfig[6].length * ppu;
     const cellDrawPx = sMeta.worldSpan * ppu;
-    const prowArcRadiusPx = st.player.length * ppu * 0.57 + 7;
-    const halfCell = Math.max(cellDrawPx * 0.5, prowArcRadiusPx);
+    const halfCell = cellDrawPx * 0.5;
     const cx = window.innerWidth * 0.5;
     const cy = window.innerHeight * 0.5;
     const hud = document.getElementById('hud').getBoundingClientRect();
     const joy = document.getElementById('joystick-base').getBoundingClientRect();
 
-    // Load source top-08-shenlong.png, packed shenlong-still.webp, and sheet-0 frame 0 to verify pixel match
+    // Load source top-08-shenlong.png, packed shenlong-still.webp, and sheet-0 frame 0 to verify同源 pixel/size match
     const loadImg = (url) =>
       new Promise((resolve, reject) => {
         const im = new Image();
@@ -1110,34 +1157,68 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
           }
         }
       }
-      // Sample center 8%x8% patch (the crimson sun disc of the coiled dragon)
-      const pw = Math.max(8, Math.floor(sw * 0.08));
-      const ph = Math.max(8, Math.floor(sh * 0.08));
-      const x0 = Math.floor((sw - pw) * 0.5);
-      const y0 = Math.floor((sh - ph) * 0.5);
+      const wSpan = Math.max(1, maxX - minX + 1);
+      const hSpan = Math.max(1, maxY - minY + 1);
+      const rightThresh = minX + Math.floor(wSpan * 0.72);
+      const leftThresh = minX + Math.floor(wSpan * 0.28);
       let rSum = 0,
         gSum = 0,
         bSum = 0,
-        opaque = 0,
-        count = 0;
-      for (let y = y0; y < y0 + ph; y++) {
-        for (let x = x0; x < x0 + pw; x++) {
+        opCnt = 0;
+      let rrSum = 0,
+        rgSum = 0,
+        rbSum = 0,
+        rCnt = 0,
+        rIvory = 0;
+      let lrSum = 0,
+        lgSum = 0,
+        lbSum = 0,
+        lCnt = 0,
+        lCrimson = 0;
+      for (let y = minY; y <= maxY; y += 2) {
+        for (let x = minX; x <= maxX; x += 2) {
           const idx = (y * sw + x) * 4;
-          count++;
-          if (data[idx + 3] >= 200) opaque++;
-          rSum += data[idx];
-          gSum += data[idx + 1];
-          bSum += data[idx + 2];
+          if (data[idx + 3] >= 128) {
+            const r = data[idx];
+            const gr = data[idx + 1];
+            const b = data[idx + 2];
+            opCnt++;
+            rSum += r;
+            gSum += gr;
+            bSum += b;
+            if (x >= rightThresh) {
+              rCnt++;
+              rrSum += r;
+              rgSum += gr;
+              rbSum += b;
+              if (r > 180 && gr > 155 && b > 100) rIvory++;
+            } else if (x <= leftThresh) {
+              lCnt++;
+              lrSum += r;
+              lgSum += gr;
+              lbSum += b;
+              if (r > 140 && r > gr + 45 && r > b + 45) lCrimson++;
+            }
+          }
         }
       }
       return {
         w: sw,
         h: sh,
-        aspect: (maxY - minY + 1) / Math.max(1, maxX - minX + 1),
-        centerOpaqueRatio: opaque / Math.max(1, count),
-        centerAvgR: rSum / Math.max(1, count),
-        centerAvgG: gSum / Math.max(1, count),
-        centerAvgB: bSum / Math.max(1, count),
+        wSpan,
+        hSpan,
+        aspect: hSpan / wSpan,
+        avgR: rSum / Math.max(1, opCnt),
+        avgG: gSum / Math.max(1, opCnt),
+        avgB: bSum / Math.max(1, opCnt),
+        headAvgR: rrSum / Math.max(1, rCnt),
+        headAvgG: rgSum / Math.max(1, rCnt),
+        headAvgB: rbSum / Math.max(1, rCnt),
+        headIvoryFrac: rIvory / Math.max(1, rCnt),
+        tailAvgR: lrSum / Math.max(1, lCnt),
+        tailAvgG: lgSum / Math.max(1, lCnt),
+        tailAvgB: lbSum / Math.max(1, lCnt),
+        tailCrimsonFrac: lCrimson / Math.max(1, lCnt),
       };
     };
 
@@ -1174,6 +1255,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       animatedLoaded: st.loadedSprites.some((s) => s.slug === 'shenlong' && s.animated),
       measuredRatio: sMeta.measuredLengthUnits / pMeta.measuredLengthUnits,
       bodyLenPx,
+      cellDrawPx,
       screenRatio: bodyLenPx / pengLenPx,
       pctWidth: (bodyLenPx / window.innerWidth) * 100,
       insideViewport:
@@ -1182,9 +1264,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         cy - halfCell >= 0 &&
         cy + halfCell <= window.innerHeight,
       clearOfHud: cy - halfCell > hud.y + hud.height + 10,
+      hudGapPx: cy - halfCell - (hud.y + hud.height),
       clearOfJoystick:
         Math.hypot(cx - (joy.x + joy.width * 0.5), cy - (joy.y + joy.height * 0.5)) >
         halfCell + joy.width * 0.5 + 30,
+      joyGapPx:
+        Math.hypot(cx - (joy.x + joy.width * 0.5), cy - (joy.y + joy.height * 0.5)) -
+        (halfCell + joy.width * 0.5),
       srcFeat,
       stillFeat,
       sheet0Feat,
@@ -1234,7 +1320,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(shenlongLive.stage, 8, 'Live Stage 8 check should be at stage 8');
   checkEq(shenlongLive.slug, 'shenlong', 'Live Stage 8 slug must be shenlong');
   checkEq(shenlongLive.name, '神龙', 'Live Stage 8 name must be 神龙');
-  checkEq(shenlongLive.cellSize, 1016, `Rebuilt Shenlong cellSize must be 1016px, got ${shenlongLive.cellSize}`);
+  checkEq(shenlongLive.cellSize, 984, `Rebuilt Shenlong cellSize must be 984px, got ${shenlongLive.cellSize}`);
   checkEq(shenlongLive.sheetCount, 4, `Rebuilt Shenlong must pack into 4 sheets, got ${shenlongLive.sheetCount}`);
   check(shenlongLive.animatedLoaded, 'Shenlong 36-frame animated sprite atlas must be loaded');
   check(animDelta >= 1.5, `Shenlong animation must be actively advancing, delta=${animDelta.toFixed(2)} frames`);
@@ -1246,53 +1332,71 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     shenlongLive.screenRatio >= 1.29 && shenlongLive.screenRatio <= 1.31,
     `On-screen Shenlong/Peng pixel length ratio must be ~1.30x, got ${shenlongLive.screenRatio.toFixed(4)}`
   );
-  // New coiled-sun Shenlong asset consistency vs assets/renders/top-08-shenlong.png
+  // New right-facing S-curve Shenlong asset provenance & pixel-feature consistency vs assets/renders/top-08-shenlong.png
   check(
-    shenlongLive.stillFeat.aspect >= 0.88 &&
-      Math.abs(shenlongLive.stillFeat.aspect - shenlongLive.srcFeat.aspect) <= 0.03,
-    `Packed shenlong-still aspect (${shenlongLive.stillFeat.aspect.toFixed(3)}) must match coiled-sun source (${shenlongLive.srcFeat.aspect.toFixed(3)})`
+    shenlongLive.stillFeat.aspect >= 0.35 &&
+      shenlongLive.stillFeat.aspect <= 0.52 &&
+      Math.abs(shenlongLive.stillFeat.aspect - shenlongLive.srcFeat.aspect) <= 0.02,
+    `Packed shenlong-still aspect (${shenlongLive.stillFeat.aspect.toFixed(3)}) must match horizontal S-curve source (${shenlongLive.srcFeat.aspect.toFixed(3)})`
   );
   for (const [tag, feat] of [
     ['shenlong-still.webp', shenlongLive.stillFeat],
     ['shenlong-sheet-0.webp[0]', shenlongLive.sheet0Feat],
   ]) {
     check(
-      feat.centerOpaqueRatio >= 0.98 &&
-        feat.centerAvgR >= 130 &&
-        feat.centerAvgR - feat.centerAvgG >= 90 &&
-        feat.centerAvgR - feat.centerAvgB >= 90,
-      `${tag} center must depict opaque crimson sun disc, got opaque=${feat.centerOpaqueRatio.toFixed(2)} RGB=(${feat.centerAvgR.toFixed(0)},${feat.centerAvgG.toFixed(0)},${feat.centerAvgB.toFixed(0)})`
+      feat.w === 984 &&
+        feat.h === 984 &&
+        Math.abs(feat.wSpan - shenlongLive.srcFeat.wSpan * 0.5) <= 4 &&
+        Math.abs(feat.hSpan - shenlongLive.srcFeat.hSpan * 0.5) <= 4,
+      `${tag} dimensions/bbox (${feat.wSpan}x${feat.hSpan} in ${feat.w}x${feat.h}) must match 0.5x top-08-shenlong.png (${(shenlongLive.srcFeat.wSpan * 0.5).toFixed(1)}x${(shenlongLive.srcFeat.hSpan * 0.5).toFixed(1)})`
     );
     check(
-      Math.abs(feat.centerAvgR - shenlongLive.srcFeat.centerAvgR) <= 12 &&
-        Math.abs(feat.centerAvgG - shenlongLive.srcFeat.centerAvgG) <= 12 &&
-        Math.abs(feat.centerAvgB - shenlongLive.srcFeat.centerAvgB) <= 12,
-      `${tag} center RGB must match top-08-shenlong.png within 12, got (${feat.centerAvgR.toFixed(0)},${feat.centerAvgG.toFixed(0)},${feat.centerAvgB.toFixed(0)}) vs (${shenlongLive.srcFeat.centerAvgR.toFixed(0)},${shenlongLive.srcFeat.centerAvgG.toFixed(0)},${shenlongLive.srcFeat.centerAvgB.toFixed(0)})`
+      Math.abs(feat.avgR - shenlongLive.srcFeat.avgR) <= 8 &&
+        Math.abs(feat.avgG - shenlongLive.srcFeat.avgG) <= 8 &&
+        Math.abs(feat.avgB - shenlongLive.srcFeat.avgB) <= 8,
+      `${tag} overall RGB (${feat.avgR.toFixed(0)},${feat.avgG.toFixed(0)},${feat.avgB.toFixed(0)}) must match top-08-shenlong.png (${shenlongLive.srcFeat.avgR.toFixed(0)},${shenlongLive.srcFeat.avgG.toFixed(0)},${shenlongLive.srcFeat.avgB.toFixed(0)})`
+    );
+    check(
+      feat.headIvoryFrac >= 0.35 &&
+        feat.tailCrimsonFrac >= 0.45 &&
+        Math.abs(feat.headAvgR - shenlongLive.srcFeat.headAvgR) <= 10 &&
+        Math.abs(feat.tailAvgR - shenlongLive.srcFeat.tailAvgR) <= 10,
+      `${tag} must face +X right (ivory/gold head right=${feat.headIvoryFrac.toFixed(2)}, crimson tail left=${feat.tailCrimsonFrac.toFixed(2)}) matching source`
     );
   }
-  // Stage 8 rotation policy (upright-bank) + preserved 360° movement + live canvas crimson sun check
+  // Stage 8 unified 360° dorsal rotation (no upright-bank) + live canvas right/left orientation flip
   checkEq(
-    s8SteerCheck.policy?.mode,
-    'upright-bank',
-    `Shenlong rotation policy must be upright-bank, got ${JSON.stringify(s8SteerCheck.policy)}`
+    s8SteerCheck.hasLegacyPolicyHook,
+    false,
+    'Legacy getShenlongRotationPolicy hook must be removed after unifying 360° rotation'
   );
   for (const r of s8SteerCheck.results) {
     const vErr = angleDiffDeg(r.targetAng, r.velAng);
     const hErr = angleDiffDeg(r.targetAng, r.heading);
+    const rErr = angleDiffDeg(r.velAng, r.renderAng);
     check(vErr <= 6, `Stage 8 direction ${r.name} velocity angle err must be <=6°, got ${vErr.toFixed(1)}°`);
     check(hErr <= 6, `Stage 8 direction ${r.name} heading angle err must be <=6°, got ${hErr.toFixed(1)}°`);
     check(
-      Math.abs(r.renderAngDeg) <= 12,
-      `Stage 8 coiled-sun render angle on ${r.name} must stay upright (|deg|<=12°), got ${r.renderAngDeg.toFixed(1)}°`
+      rErr <= 6,
+      `Stage 8 unified 360° renderAngle vs velocity angle on ${r.name} must be <=6°, got ${rErr.toFixed(1)}° (render=${r.renderAngDeg.toFixed(1)}°)`
     );
   }
   check(
-    Math.abs(Math.abs(s8SteerCheck.pengLeftRenderDeg) - 180) <= 1,
-    `Stages 1-7 (e.g. Peng) must retain full 360° dorsal rotation, got ${s8SteerCheck.pengLeftRenderDeg.toFixed(1)}° at heading=pi`
+    Math.abs(Math.abs(s8SteerCheck.shenlongLeftRenderDeg) - 180) <= 1 &&
+      Math.abs(Math.abs(s8SteerCheck.pengLeftRenderDeg) - 180) <= 1,
+    `Stage 8 Shenlong (${s8SteerCheck.shenlongLeftRenderDeg.toFixed(1)}°) and Peng (${s8SteerCheck.pengLeftRenderDeg.toFixed(1)}°) must both rotate 180° at heading=pi`
   );
   check(
-    s8SteerCheck.canvasCenterCrimsonRatio >= 0.85,
-    `Live canvas center at Stage 8 must render crimson sun disc cleanly, got ratio=${s8SteerCheck.canvasCenterCrimsonRatio.toFixed(2)}`
+    s8SteerCheck.rightFacingSplit.right.warmIvory >= 40 &&
+      s8SteerCheck.rightFacingSplit.right.warmIvory > s8SteerCheck.rightFacingSplit.left.warmIvory * 4 &&
+      s8SteerCheck.rightFacingSplit.left.crimson >= 40,
+    `Live canvas Stage 8 facing right must place golden/ivory head on right and crimson tail on left, got ${JSON.stringify(s8SteerCheck.rightFacingSplit)}`
+  );
+  check(
+    s8SteerCheck.leftFacingSplit.left.warmIvory >= 40 &&
+      s8SteerCheck.leftFacingSplit.left.warmIvory > s8SteerCheck.leftFacingSplit.right.warmIvory * 4 &&
+      s8SteerCheck.leftFacingSplit.right.crimson >= 40,
+    `Live canvas Stage 8 facing left must rotate 180° so golden/ivory head is on left and crimson tail is on right, got ${JSON.stringify(s8SteerCheck.leftFacingSplit)}`
   );
   check(shenlongLive.insideViewport, `Shenlong sprite must not clip outside ${label} viewport`);
   check(shenlongLive.clearOfHud, `Shenlong sprite must not overlap top HUD on ${label}`);
@@ -1306,7 +1410,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `Stage 7 Peng must receive readable right-edge warning for approaching Stage 8 Shenlong, got ${JSON.stringify(s7WarnCheck)}`
   );
   console.log(
-    `[PASS 12] Subject Scale & Shenlong v2 (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7(鹏)=${s7PctW.toFixed(2)}%W, S8(神龙)=${shenlongLive.bodyLenPx.toFixed(1)}px (${shenlongLive.pctWidth.toFixed(2)}%W / ${s8PctShort.toFixed(2)}%short), Peng/Kun=${kunPengRatio.toFixed(3)}x, Shenlong/Peng=${pengShenlongRatio.toFixed(3)}x (measured ${shenlongLive.measuredRatio.toFixed(3)}x), cell=${shenlongLive.cellSize}px, sunMatch=OK, rot=upright-bank, anim=+${animDelta.toFixed(1)}f`
+    `[PASS 12] Subject Scale & Shenlong v3 (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7(鹏)=${s7PctW.toFixed(2)}%W, S8(神龙)=${shenlongLive.bodyLenPx.toFixed(1)}px (${shenlongLive.pctWidth.toFixed(2)}%W / ${s8PctShort.toFixed(2)}%short, hudGap=${shenlongLive.hudGapPx.toFixed(1)}px, joyGap=${shenlongLive.joyGapPx.toFixed(1)}px), Peng/Kun=${kunPengRatio.toFixed(3)}x, Shenlong/Peng=${pengShenlongRatio.toFixed(3)}x (measured ${shenlongLive.measuredRatio.toFixed(3)}x), cell=${shenlongLive.cellSize}px, srcMatch=OK, rot=unified-360, anim=+${animDelta.toFixed(1)}f`
   );
 
   // 13. Mobile Late-Game Performance & Lossless Quality Verification (390x844 DPR2 @ CDP CPU 4x)

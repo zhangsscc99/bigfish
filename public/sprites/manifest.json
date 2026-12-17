@@ -131,9 +131,9 @@
       "stage": 8,
       "slug": "shenlong",
       "name": "神龙",
-      "cellSize": 1016,
-      "worldSpan": 20.32,
-      "measuredLengthUnits": 19.12,
+      "cellSize": 984,
+      "worldSpan": 19.68,
+      "measuredLengthUnits": 19.1,
       "still": "sprites/shenlong-still.webp",
       "sheets": [
         "sprites/shenlong-sheet-0.webp",
