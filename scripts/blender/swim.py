@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as model
 from top import configure_camera
+from stages import sprite_span
 
 OUT = model.OUT / 'anim'
 COUNT, FPS = 36, 20
@@ -49,7 +50,7 @@ def lock_camera():
         model.root.scale = (scale,) * 3
         low, high = low * scale, high * scale
     model.cam.location = (low + high) / 2 + Vector((0, 0, 68))
-    model.cam.data.ortho_scale = max(high.x - low.x, high.y - low.y) * 1.11
+    model.cam.data.ortho_scale = sprite_span(model.current, max(high.x - low.x, high.y - low.y))
 
 
 def rest_meshes():

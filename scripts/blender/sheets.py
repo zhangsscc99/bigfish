@@ -9,7 +9,8 @@ from PIL import Image, ImageFont, ImageDraw
 tmp,out=map(Path,sys.argv[1:])
 data=json.loads((tmp/'index.json').read_text())
 sys.dont_write_bytecode=True
-from stages import NAMES
+from stages import IDS, NAMES, PENG_FRAME_SCALE
+from plates import read_plate
 ivory='#F2FBFA'
 gold='#FFD383'
 aqua='#87D7DE'
@@ -60,7 +61,7 @@ def heading(pen,w,tag):
     pen.line((90,233,w-90,233),fill=rule,width=2)
 
 def plate():
-    layer=Image.open(tmp/'plate.png').convert('RGBA')
+    layer=read_plate(tmp/'plate.png',1820)
     im=ocean(*layer.size)
     im.paste(layer,mask=layer.getchannel('A'))
     pen=ImageDraw.Draw(im)
@@ -83,7 +84,8 @@ def details():
         x,y=470+880*(i%4),549+665*(i//4)
         src=Image.open(out/row['path']).convert('RGBA')
         tile=src.crop(src.getchannel('A').getbbox())
-        tile.thumbnail((742,513),Image.Resampling.LANCZOS)
+        scale=PENG_FRAME_SCALE if IDS[i]=='peng' else 1
+        tile.thumbnail((round(742*scale),round(513*scale)),Image.Resampling.LANCZOS)
         im.paste(tile,(x-tile.width//2,y-tile.height//2),tile.getchannel('A'))
         label(pen,x,y+307,i,False)
     im.save(out/'detail-sheet.png')

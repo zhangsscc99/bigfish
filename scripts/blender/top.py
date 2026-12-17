@@ -7,7 +7,8 @@ import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stages import STAGES, LENGTHS
+from stages import STAGES, LENGTHS, PENG_FRAME_SCALE, sprite_span
+from plates import expose_reference, read_plate
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
@@ -92,7 +93,7 @@ def render_top():
             raise ValueError(f'Insufficient clearance for {caption}')
         group.hide_render = False
         expose(OUT / f'top-{i:02d}-{slug}.png', center,
-               max(length, high.y - low.y) * 1.11, 1024, 1024)
+               sprite_span(slug, max(length, high.y - low.y)), 1024, 1024)
         group.hide_render = True
 
         # Translate whole groups only. Preserve original scale and pose.
@@ -105,6 +106,7 @@ def render_top():
     with tempfile.TemporaryDirectory() as tmp:
         plate = Path(tmp) / 'plate.png'
         expose(plate, Vector((0, 0, 0)), WIDTH / PPU, WIDTH, HEIGHT)
+        expose_reference('top', plate)
         # Pillow lives in the same external Python environment as sheets.py.
         subprocess.run([os.environ.get('FISH_PYTHON', '/usr/bin/python3'),
                         __file__, '--typeset', str(plate), *labels], check=True)
@@ -159,7 +161,8 @@ def typeset(plate, labels):
                     pts.append((x if direction==1 else w-x,y))
                 pen.line(pts,fill=(55,180,214,66 if j%6==0 else 32),width=2)
         if overview:
-            for (x,y,_),r,color in zip(LAYOUT[-2:],(547,1100),[(109,221,228),(255,202,134)]):
+            radii = (547, round(1100 * PENG_FRAME_SCALE))
+            for (x,y,_),r,color in zip(LAYOUT[-2:],radii,[(109,221,228),(255,202,134)]):
                 for radius,alpha in [(r,55),(r+21,29),(.74*r,26)]:
                     pen.ellipse((x-radius,y-radius,x+radius,y+radius),outline=(*color,alpha),width=2)
                 for i in range(120):
@@ -222,7 +225,7 @@ def typeset(plate, labels):
 
     im=water(WIDTH,HEIGHT,True)
     header(im,True)
-    with Image.open(plate) as layer:
+    with read_plate(plate, 2000) as layer:
         place(im,layer)
     pen=ImageDraw.Draw(im,'RGBA')
     for y in (920,1860):
@@ -240,7 +243,8 @@ def typeset(plate, labels):
         x,y=540+960*(i%4),600+835*(i//4)
         with Image.open(path) as src:
             tile=src.crop(src.getchannel('A').getbbox())
-            tile.thumbnail((820,582),Image.Resampling.LANCZOS)
+            scale = PENG_FRAME_SCALE if STAGES[i][0] == 'peng' else 1
+            tile.thumbnail((round(820*scale),round(582*scale)),Image.Resampling.LANCZOS)
             place(im,tile,x-tile.width//2,y-tile.height//2)
         label(im,x,y+360,i)
     im.save(OUT/'top-detail-sheet.png')

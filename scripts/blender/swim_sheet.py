@@ -95,7 +95,9 @@ def combined_preview():
                 tile = src.resize((cell, cell), Image.Resampling.LANCZOS)
                 canvas.paste(tile, xy, tile)
         frames.append(canvas)
-    palette = frames[0].quantize(256)
+    # Quantizing the whole first frame again would recolor the other seven cells.
+    palette = Image.new('P', (1, 1))
+    palette.putpalette((OUT.parents[1] / 'blender/anim-preview.act').read_bytes())
     gif = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in frames]
     gif[0].save(OUT / 'anim-preview.gif', save_all=True, append_images=gif[1:],
                 loop=0, duration=50, optimize=False, disposal=1)

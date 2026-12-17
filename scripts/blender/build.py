@@ -17,7 +17,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 BLEND.parent.mkdir(parents=True, exist_ok=True)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stages import IDS, NAMES, LENGTHS
+from stages import IDS, NAMES, LENGTHS, sprite_span
+from plates import expose_reference
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -694,6 +695,7 @@ def finish(records):
         folder=Path(tmp)
         (folder/'index.json').write_text(json.dumps(records,ensure_ascii=False))
         render(folder/'plate.png',(0,0,0),width/ppu,width,height)
+        expose_reference('side',folder/'plate.png')
         subprocess.run([os.environ.get('FISH_PYTHON','/usr/bin/python3'),str(Path(__file__).with_name('sheets.py')),
                         str(folder),str(OUT)],check=True)
     scene.render.filepath='//../renders/plate.png'
@@ -778,7 +780,7 @@ def build():
                   length=length,height=(high-low)*scale)
         print(info,flush=True)
         records.append(info)
-        render(OUT/filename,(0,0,0),span*1.11,1024)
+        render(OUT/filename,(0,0,0),sprite_span(slug,span),1024)
         if slug=='kun':
             render(OUT/'hero-3q.png',(0,0,0),span*1.29,1800, 1300,(.84,-1,.49))
         col.hide_render=True
