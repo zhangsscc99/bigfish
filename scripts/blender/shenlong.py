@@ -370,52 +370,120 @@ def face():
                  rig=lambda t:(0,t,sign*(i+1),0))
 
 
+def foot(pos, size, sign, angle, spread, reach, weight, front):
+    """Three arched digits and a low, opposing hallux in the palm's own plane."""
+    forward = V((cos(angle), sign*sin(angle), 0))
+    across = V((-sin(angle), sign*cos(angle), 0)) * (1 if front else -1)
+
+    def hand(f, l, h):
+        return pos + (forward*f + across*l + UP*h)*size
+
+    def sweep(name, rows, inks, rig, finish='Ink', **kwargs):
+        stroke(name, [(*hand(f,l,h),w*size) for f,l,h,w in rows],
+               inks, finish, rig=rig, **kwargs)
+
+    gem('Palm', *pos, 18*size, 16*size, 10*size, ('100F17','29252B','44332E'),
+        sign*angle, 'Ink', weight, n=32)
+    # Each ray starts under the palm. Keep the last joint proud of the
+    # fingertip so that the horn grows under a projecting dark cuticle.
+    rays = [
+        [(-6,-6,0,7),(-3,-14,1,6.1),(-2,-21,3,5.4),(1,-26,2,5.9),(5,-29,0,4.1)],
+        [(0,-5,1,7.6),(11,-9,4,6.9),(18,-12,6,5.8),(25,-12,6,6.1),(29,-11,4,4.4)],
+        [(-2,1,2,8),(12,2,6,7.1),(22,5,9,5.8),(30,6,8,6.4),(35,6,5,4.6)],
+        [(-5,6,1,7.7),(5,12,4,6.3),(11,18,6,5.3),(18,22,5,5.8),(23,23,3,4.2)],
+    ]
+    horn = ('724126','D69246','FFDA86','FFF2C5','FFFFEB')
+    scute = ('14101B','35313A','645345','3B3435','191722')
+    for j in (-1,0,1):
+        sweep('Tendons',[(-15,j*4,6,1),(-6,j*6,9,3.6),(3,j*7,10,3),
+                         (12,2+j*10,8,1)],scute, weight, depth=.52, flute=.1)
+
+    for i, ray in enumerate(rays):
+        fan = (-1.1,-.56,.18,1)[i]
+        def drive(t):
+            return (*weight[:3], fan*t)
+
+        finger = [(f*(1+(reach-1)*j/4), l*(1+(spread-1)*j/4), z, w*(.84 if j==2 else 1))
+                  for j,(f,l,z,w) in enumerate(ray)]
+        sweep('Toes', finger, ('171620','342F35','241E28','553F34','211921'), drive,
+              n=16, steps=6, depth=.94)
+        # Lapped convex plates follow the local knuckle tangent, including
+        # the base of the thumb where the tendon turns around the wrist.
+        for t in (.18,.32,.57,.76,.89):
+            f,l,z,w = spline(finger,t)
+            u,v = spline(finger,t+.05)[:2]
+            a = V((u-f,v-l)).normalized()
+            r = w*(.81 if t in (.32,.89) else .96)
+            def ridge(dx,dy,dz,width):
+                return (f+dx*a.x-dy*a.y,l+dx*a.y+dy*a.x,z+dz,width)
+            rows = [ridge(-1,-r,.12*w,.18),ridge(-.6,-r*.6,.76*w,2.1),
+                    ridge(1.6,0,.98*w,2.6),ridge(-.6,r*.6,.76*w,2.1),ridge(-1,r,.12*w,.18)]
+            sweep('Knuckles',rows,scute,drive(t),n=12,steps=3,depth=.66)
+            if t in (.32,.76):
+                bevel = [ridge(-1,-.78*r,.74*w,.08),ridge(1,-.47*r,.94*w,.52),
+                         ridge(2.9,0,1.14*w,.73),ridge(1,.5*r,.93*w,.44),ridge(-1,.8*r,.6*w,.03)]
+                sweep('Scute rim',bevel,('553824','C38947','EDC987','916035','402A23'),
+                      drive(t),'Gilt',n=8,steps=3)
+        # Broad root, convex dorsal ridge, scooped inner edge and hooked tip.
+        f,l,z,w = finger[-1]
+        turn = 1 if i==0 else -1
+        tilt = (-.50,-.26,.11,.33)[i]
+        length = (.94,.87,1.10,.89)[i]
+        def claw(x,y,h,r):
+            y *= turn
+            return (f+length*(x*cos(tilt)-y*sin(tilt)),
+                    l+length*(x*sin(tilt)+y*cos(tilt)), z+h, r)
+        nail = [claw(-3,0,.2,w*.85),claw(3,.2,.4,w*1.04),claw(11,1.7,-1,3.7),
+                claw(17,6,-4,2.35),claw(20,11,-8,1.18),claw(20.4,17,-13,.035)]
+        sweep('Talons',nail,horn,drive(1),'Gilt',n=20,steps=6,depth=.86,flute=.045,streak=.15)
+        edge = [(x,y,h+.79*r,.17*r) for x,y,h,r in nail]
+        sweep('Glint edge',edge, BONE, drive(1),'Silk',n=8,steps=6)
+
+
 def limbs():
-    for anchor,size in [(322,1.04),(628,.92)]:
-        for sign in (-1,1):
-            angle = sign*(.71 if anchor<400 else .91)
-            keys = [(-anchor+x*size,sign*y*size,z*size,r*size)
-                    for x,y,z,r in [(0,18,0,18),(-12,48,-8,20),(-40,78,-26,16),
-                                    (-42,104,-42,14),(-24,125,-58,11),(-7,135,-63,14)]]
-            arm = Arc(keys,100)
-            delay = anchor*.011+sign*1.15
-            def weight(s):
-                return (anchor,max(0,min(1,s/arm.length)),delay,0)
-            armour(arm,'Limb',22,14,weight)
-            pos = V(keys[-1][:3])
-            gem('Palm',*pos,16*size,13*size,10*size,('171420','483533','7F5B3B'),angle,'Ink',weight(arm.length))
-            def hand(f,l,h):
-                return pos+V((cos(angle)*f-sin(angle)*l,sin(angle)*f+cos(angle)*l,h))*size
-            for i in range(4):
-                side = i-1.5
-                reach = [22,32,31,19][i]
-                def drive(t):
-                    return (anchor,1,delay,side*t)
-                finger = [(2,side*5,1,6.8),(11,side*10,4,5.2),(reach*.74,side*15,5,6.2),
-                          (reach,side*18,3,4.5)]
-                rows = [(*hand(f,l,z),w*size) for f,l,z,w in finger]
-                stroke('Toes',rows,('241A20','695140','221C21','594135','201720'),'Ink',
-                       depth=.95,n=14,rig=drive)
-                for j,(f,l,z,w) in enumerate(finger[1:]):
-                    gem('Knuckles',*hand(f,l,z),w*size,w*size,w*size,
-                        ('150F1C','362B29','826042'),rig=drive((j+1)/3),n=12)
-                    stroke('Cuffs',[(*hand(f-2,l-w,z+2),.45),(*hand(f-2,l,z+w),1.3*size),
-                                    (*hand(f-2,l+w,z+1),.1)],GOLD,rig=drive((j+1)/3))
-                bend = 1 if i<3 else -1
-                nail = [(reach-2,side*18,4,4.4),(reach+6,side*18+2*bend,3,4.1),
-                        (reach+14,side*18+7*bend,0,2.6),(reach+19,side*18+16*bend,-3,.03)]
-                stroke('Talons',[(*hand(f,l,z),w*size) for f,l,z,w in nail],
-                       ('97602F','E9B760','FFF2C5','FFFFEB'),'Gilt',n=14,rig=drive(1))
-                stroke('Glint edge',[(*hand(f,l-w*.48*bend,z+.72*w),w*size*.22) for f,l,z,w in nail],
-                       BONE,rig=drive(1))
-            p = V(keys[2][:3])+UP*keys[2][3]*.78
-            for j in range(3):
-                stroke('Elbow fire',[(*p,3),(*(p+V((-12,sign*(3+j*5),4))),3),
-                       (*(p+V((-23,sign*(8+j*6),3))),2),(*(p+V((-34,sign*(3+j*8),-6))),.05)],
-                       RED,'Ember',rig=weight(arm.length*.46))
+    # Independent flexion, wrist bearings and toe splay on the two sides.
+    # The shoulder / thigh begins inside the trunk. The forearm and shin
+    # taper into a narrow carpus before the palm fans out.
+    # The front palm offsets preserve the original bounding-box centre
+    # for both orthographic cameras, including the half-pixel alignment.
+    for anchor, sign, size, angle, spread, reach, palm in [
+            (322,-1,1.02,.84,1.05,1.03,(12,129.120645,-63)),
+            (322, 1,1.02,.86,.99,.94,(-21,146,-73.865639)),
+            (628,-1,.92,2.36,.94,.96,(-35,135,-50)),
+            (628, 1,.92,2.28,1.04,.99,(-38,147,-55))]:
+        front = anchor == 322
+        x,y,z = palm
+        if front:
+            elbow = -36 if sign<0 else -45
+            path = [(1,15,-3,18),(-5,43,-8,23),(-22,.48*y,-20,19),
+                    (elbow+3,.61*y,-30,14),(elbow,.70*y,-36,15),(elbow+9,.80*y,-45,16),
+                    (x-19,y-13,z+9,9),(x-9,y-6,z+2,11.5),(x,y,z,13)]
+        else:
+            knee = 19 if sign<0 else 34
+            path = [(0,15,-2,16),(8,38,-6,24),(knee,60,-15,22),
+                    (knee,.58*y,-24,16),(.32*knee,.69*y,-30,14),(-11,.77*y,-37,16),
+                    (x+15,y-16,z+7,10),(x+8,y-7,z+3,11),(x,y,z,13)]
+        keys = [(-anchor+u*size,sign*v*size,h*size,r*size) for u,v,h,r in path]
+        arm = Arc(keys,160)
+        delay = anchor*.011+sign*1.15
+        def weight(s):
+            return (anchor,max(0,min(1,s/arm.length)),delay,0)
+        armour(arm,'Limb',27,16,weight)
+        foot(V(keys[-1][:3]),size,sign,angle,spread,reach,weight(arm.length),front)
+        # Sweep the elbow tuft back along the joint in unequal, curved locks.
+        station = 4
+        p = V(keys[station][:3])+UP*keys[station][3]*.64
+        for j, length in enumerate((32,45,38,26)):
+            fl = j-1
+            def tuft(dx,dy,dz,r):
+                return (*(p+V((-dx,sign*dy,dz))*size),r*size)
+            stroke('Elbow fire',[tuft(-4,fl*3,0,2),tuft(7,fl*4,5,4),
+                   tuft(.46*length,fl*6+3,8,3.2),tuft(.74*length,fl*7+2,6,1.84),
+                   tuft(length,fl*8-3,1,.04)],RED,'Ember',depth=.56,
+                   rig=weight(arm.lengths[station*20]))
 
 
-LEGS = {'Limb hide','Limb scales','Elbow fire','Palm','Toes','Knuckles','Cuffs','Talons','Glint edge'}
+LEGS = {'Limb hide','Limb scales','Elbow fire','Palm','Toes','Knuckles','Tendons','Scute rim','Talons','Glint edge'}
 HAIR = {'Mane':12,'Crest':6,'Tail':8,'Whiskers':16,'Beard':6,'Brow hair':3}
 
 
@@ -444,11 +512,18 @@ def pose(part, bind, motion, phase):
     if part in ('Antler','Ivory ridge','Burr'):
         z = z+np.maximum(0,-x)*.14
     if part in LEGS:
-        beat = phase-delay
-        angle = np.where(s<400,.30,.58)*angle + .12*w*np.cos(beat)
-        x += 11*w*np.sin(beat)+fan*3*np.cos(beat)
-        y = y+7*w*np.cos(beat)+fan*1.7*np.cos(beat)
-        z = z+15*w*np.cos(beat+.7)
+        # Blend the limb stroke from the fixed socket to the moving wrist.
+        # Fan the outer digits across the palm, then curl them underneath.
+        beat = phase-delay-.55*w
+        side = np.sign(y)
+        front = s<400
+        angle = np.where(front,.30,.36)*angle + .05*w*np.cos(beat)
+        # On the inside bend fold the leading arm back clear of the mane.
+        angle += np.where(front & (side>0), .225*(1-np.cos(phase-.87)), 0)
+        opening = fan*np.cos(beat-.6)
+        x += 9*w*np.sin(beat)+np.where(front,-2.1,2.1)*opening
+        y = y+side*(5*w*np.cos(beat)-2.3*opening)
+        z = z+10*w*np.cos(beat+.7)+3*np.abs(fan)*np.sin(beat-.6)
     elif part in HAIR:
         beat = 2*phase-4*w-.29*delay-.009*s
         amp = HAIR[part]*w

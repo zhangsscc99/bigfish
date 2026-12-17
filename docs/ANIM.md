@@ -19,7 +19,7 @@
 | 05 鲸鱼 | [whale-swim-01.png](../assets/renders/anim/whale-swim-01.png) 至 [36](../assets/renders/anim/whale-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/whale-swim-preview.gif) · [帧表](../assets/renders/anim/whale-swim-sheet.png) | 尾叶上下拍动，伴有轻微侧摆，胸鳍向后划。 |
 | 06 鲲 | [kun-swim-01.png](../assets/renders/anim/kun-swim-01.png) 至 [36](../assets/renders/anim/kun-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/kun-swim-preview.gif) · [帧表](../assets/renders/anim/kun-swim-sheet.png) | 翼鳍从根部起伏到边缘，金边和星纹跟随鳍面。 |
 | 07 鹏 | [peng-swim-01.png](../assets/renders/anim/peng-swim-01.png) 至 [36](../assets/renders/anim/peng-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/peng-swim-preview.gif) · [帧表](../assets/renders/anim/peng-swim-sheet.png) | 双翼从肩部转动，腕部收折，飞羽依次跟随，尾羽开合后滑翔。 |
-| 08 神龙 | [shenlong-swim-01.png](../assets/renders/anim/shenlong-swim-01.png) 至 [36](../assets/renders/anim/shenlong-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/shenlong-swim-preview.gif) · [帧表](../assets/renders/anim/shenlong-swim-sheet.png) | S 形弯曲从颈部传到尾端，四足交替探抓，背鬃、长须与尾鬃依次随动。 |
+| 08 神龙 | [shenlong-swim-01.png](../assets/renders/anim/shenlong-swim-01.png) 至 [36](../assets/renders/anim/shenlong-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/shenlong-swim-preview.gif) · [帧表](../assets/renders/anim/shenlong-swim-sheet.png) | S 形弯曲从颈部传到尾端，前爪交替探抓，后足向后划水，背鬃、长须与尾鬃依次随动。 |
 
 ## 统一尺度与播放
 
@@ -37,7 +37,7 @@
 | --- | --- |
 | 躯干 | 波相为 `2πs / 555 − 0.88 − φ`，s 从头向尾增大。横向摆幅从头部的 6 渐变到后身的 84。沿 X 用二倍频正弦修正弯曲处的投影，截面随切线转动。波峰向尾传，龙首始终朝右。 |
 | 鬃、须与尾 | 长绺和须每圈额外摆两次，从根到梢延迟 4 弧度。长须的附加摆幅最大为 16，头鬃为 12。尾鬃跟随尾脊，长绺末端减小转角，让五束主焰在转弯时保持分开。 |
-| 四肢 | 前后肢分别固定在 s = 322 和 628，随肩、髋转动，左右侧相位错开 2.3 弧度。腕部屈伸带动四趾张合。 |
+| 四肢 | 前后肢分别固定在 s = 322 和 628，随肩、髋转动，左右侧相位错开 2.3 弧度。从肢根到腕踝逐渐延迟 0.55 弧度，内弯时前臂后收以避开头鬃。三枚前趾与掌侧反趾随腕划动，张合再延迟 0.6 弧度，趾尖向下回扣。 |
 
 ## 体长实测
 
@@ -75,18 +75,18 @@ FISH_METAL=1 "$B" --background --python-exit-code 1 --python scripts/blender/swi
 ```sh
 FISH_METAL=1 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/blender/swim.py -- shenlong
 /usr/bin/python3 scripts/blender/swim_sheet.py --overview
-/usr/bin/python3 scripts/blender/verify.py --base 6913150
+/usr/bin/python3 scripts/blender/verify.py --base 8db659c
 ```
 
 ## 循环验收
 
-用 [姿势检查脚本](../scripts/blender/verify_shenlong.py) 读取交付场景，逐帧检查鼻尖是否朝右、脊线是否沿 X 单调向尾延伸、两对爪是否分居脊线两侧。脚本只在内存中切换姿势，退出时不回写场景。
+用 [姿势检查脚本](../scripts/blender/verify_shenlong.py) 读取交付场景，逐帧检查鼻尖是否朝右、脊线是否沿 X 单调向尾延伸、两对爪是否分居脊线两侧，并核对肢根、腕掌连接和趾尖开合。脚本只在内存中切换姿势，退出时不回写场景。
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background assets/blender/bigfish-assets.blend --python-exit-code 1 --python scripts/blender/verify_shenlong.py
 ```
 
-神龙的 378,630 个顶点在 0° 和 360° 相对存档的最大坐标误差均为 0。全圈内，鼻尖、肩、髋、尾脊的 Y 方向峰谷跨度依次为 26.83、367.28、366.57、367.42 px。静态网格的 X 投影为 1911.00 px。
+神龙的 422,966 个顶点在 0° 和 360° 相对存档的最大坐标误差均为 0。全圈内，鼻尖、肩、髋、尾脊的 Y 方向峰谷跨度依次为 26.83、367.28、366.57、367.42 px。静态网格的 X 投影为 1911.00 px。[四爪图](../assets/renders/shenlong-claws.png)中，右上、右下、左上、左下各足的反趾与最外侧前趾之间，爪尖投影间距的峰谷差依次为 10.05、9.24、12.11、9.16 px。
 
 每圈等分 36 份，以首帧为相对相位 0°，36 帧为 350°。另渲染 360° 临时校验帧，与 01 比较闭合误差。实际播放从 350° 跨到下一圈 0°，相位前进 10°，没有重复停顿。
 
@@ -101,4 +101,4 @@ FISH_METAL=1 /Applications/Blender.app/Contents/MacOS/Blender --background --pyt
 | 05 鲸鱼 | 724 px | 0.169–0.189 | 0.172 | 0.000042 |
 | 06 鲲 | 438 px | 2.123–2.552 | 2.429 | 0.000345 |
 | 07 鹏 | 60 px | 3.724–8.818 | 8.407 | 0.001117 |
-| 08 神龙 | 61 px | 6.502–7.312 | 6.891 | 0.000001 |
+| 08 神龙 | 61 px | 6.484–7.281 | 6.930 | 0.000002 |
