@@ -70,6 +70,24 @@ export class GameSimulation {
     this.toast = null; // { text, subtext, timer, maxTimer, color }
     this._wakeAccum = 0;
 
+    // Reusable lightweight HUD projection (avoids cloning creatures/warnings every 80ms)
+    this._hudState = {
+      mode: 'title',
+      survivedSeconds: 0,
+      player: {
+        stage: 1,
+        name: '蝌蚪',
+        xp: 0,
+        xpToNext: 40,
+        lives: BALANCE.maxLives,
+        maxLives: BALANCE.maxLives,
+      },
+      stats: {
+        eatenCount: 0,
+        killedByName: null,
+      },
+    };
+
     this._populateBackdrop();
   }
 
@@ -1019,6 +1037,25 @@ export class GameSimulation {
         this.toast = null;
       }
     }
+  }
+
+  /**
+   * Lightweight zero-allocation snapshot for HUD synchronization (no creatures/warnings cloning).
+   */
+  getHudState() {
+    const pCfg = getStageConfig(this.player.stage);
+    const out = this._hudState;
+    out.mode = this.mode;
+    out.survivedSeconds = this.survivedSeconds;
+    out.player.stage = this.player.stage;
+    out.player.name = pCfg.name;
+    out.player.xp = this.player.xp;
+    out.player.xpToNext = pCfg.xpToNext;
+    out.player.lives = this.player.lives;
+    out.player.maxLives = this.player.maxLives;
+    out.stats.eatenCount = this.stats.eatenCount;
+    out.stats.killedByName = this.stats.killedByName;
+    return out;
   }
 
   getSnapshot() {

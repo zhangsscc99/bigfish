@@ -49,6 +49,19 @@ export class HudController {
     this._originY = 0;
     this._onJoystickVector = null;
     this._hurtTimerId = null;
+
+    // Dirty-checking cache so unchanged HUD ticks trigger ZERO DOM writes / Layout / Paint
+    this._prev = {
+      mode: null,
+      stage: -1,
+      lives: -1,
+      maxLives: -1,
+      xpInt: -1,
+      xpToNext: -1,
+      xpWidth: '',
+      eaten: -1,
+      timeSec: -1,
+    };
   }
 
   bindActions({ onStart, onRestart, onContinue, onToggleMute, onJoystickVector }) {
@@ -78,7 +91,7 @@ export class HudController {
     const dialCenter = 66;
 
     const applyVisuals = (knobX, knobY, angleRad, magnitude) => {
-      this.elJoystickKnob.style.transform = `translate(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px)`;
+      this.elJoystickKnob.style.transform = `translate3d(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px, 0)`;
       this.elJoystick.dataset.magnitude = magnitude.toFixed(2);
 
       if (magnitude > 0.01) {
@@ -194,7 +207,7 @@ export class HudController {
     this.elJoystick.classList.remove('is-active');
     this.elJoystick.dataset.active = 'false';
     this.elJoystick.dataset.magnitude = '0';
-    this.elJoystickKnob.style.transform = 'translate(0px, 0px)';
+    this.elJoystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
     this.elJoystickArc.setAttribute('opacity', '0');
     this.elJoystickTether.setAttribute('x2', '66');
     this.elJoystickTether.setAttribute('y2', '66');
@@ -217,6 +230,10 @@ export class HudController {
   }
 
   _syncLives(lives, maxLives) {
+    if (this._prev.lives === lives && this._prev.maxLives === maxLives) return;
+    this._prev.lives = lives;
+    this._prev.maxLives = maxLives;
+
     this.elLives.dataset.lives = String(lives);
     this.elLives.dataset.maxLives = String(maxLives);
     this.elLives.setAttribute('aria-label', `剩余 ${lives} 条命`);
@@ -230,49 +247,78 @@ export class HudController {
 
   sync(snapshot) {
     const { mode, player, survivedSeconds, stats } = snapshot;
+    const prev = this._prev;
 
     const showHud = mode === 'playing' || mode === 'dying' || mode === 'freeroam';
     const showJoystick = mode === 'playing' || mode === 'freeroam';
 
-    this.elHud.classList.toggle('hidden', !showHud);
-    this.elJoystick.classList.toggle('hidden', !showJoystick);
+    if (prev.mode !== mode) {
+      prev.mode = mode;
+      this.elHud.classList.toggle('hidden', !showHud);
+      this.elJoystick.classList.toggle('hidden', !showJoystick);
+      this.overlayTitle.classList.toggle('hidden', mode !== 'title');
+      this.overlayGameOver.classList.toggle('hidden', mode !== 'gameover');
+      this.overlayVictory.classList.toggle('hidden', mode !== 'victory');
 
-    this.overlayTitle.classList.toggle('hidden', mode !== 'title');
-    this.overlayGameOver.classList.toggle('hidden', mode !== 'gameover');
-    this.overlayVictory.classList.toggle('hidden', mode !== 'victory');
+      if (mode === 'gameover') {
+        const killer = stats.killedByName || '高阶生物';
+        this.elGoKiller.textContent = `被【${killer}】吞噬`;
+        this.elGoStage.textContent = `第 ${player.stage} 阶 · ${player.name}`;
+        this.elGoTime.textContent = formatTime(survivedSeconds);
+        this.elGoEaten.textContent = `${stats.eatenCount} 只`;
+      } else if (mode === 'victory') {
+        this.elVicTime.textContent = formatTime(survivedSeconds);
+        this.elVicEaten.textContent = `${stats.eatenCount} 只`;
+      }
+    }
 
     if (showHud) {
-      this.elStageNum.textContent = `第 ${player.stage} 阶`;
-      this.elStageName.textContent = player.name;
-      this._syncLives(player.lives, player.maxLives);
-
-      if (player.stage < MAX_STAGE && player.xpToNext) {
-        const nextCfg = getStageConfig(player.stage + 1);
-        this.elNextHint.textContent = `→ ${nextCfg.name}`;
-        const pct = Math.min(100, Math.max(0, (player.xp / player.xpToNext) * 100));
-        this.elXpFill.style.width = `${pct.toFixed(1)}%`;
-        this.elXpText.textContent = `${Math.floor(player.xp)} / ${player.xpToNext}`;
-      } else {
-        this.elNextHint.textContent = '终阶';
-        this.elXpFill.style.width = '100%';
-        this.elXpText.textContent = '扶摇化鹏 · 自由遨游';
+      if (prev.stage !== player.stage) {
+        prev.stage = player.stage;
+        this.elStageNum.textContent = `第 ${player.stage} 阶`;
+        this.elStageName.textContent = player.name;
+        if (player.stage < MAX_STAGE && player.xpToNext) {
+          const nextCfg = getStageConfig(player.stage + 1);
+          this.elNextHint.textContent = `→ ${nextCfg.name}`;
+        } else {
+          this.elNextHint.textContent = '终阶';
+        }
       }
 
-      this.elEaten.textContent = `吞 ${stats.eatenCount}`;
-      this.elTime.textContent = formatTime(survivedSeconds);
-    }
+      this._syncLives(player.lives, player.maxLives);
 
-    if (mode === 'gameover') {
-      const killer = stats.killedByName || '高阶生物';
-      this.elGoKiller.textContent = `被【${killer}】吞噬`;
-      this.elGoStage.textContent = `第 ${player.stage} 阶 · ${player.name}`;
-      this.elGoTime.textContent = formatTime(survivedSeconds);
-      this.elGoEaten.textContent = `${stats.eatenCount} 只`;
-    }
+      const xpInt = Math.floor(player.xp);
+      const xpToNext = player.xpToNext ?? -1;
+      if (prev.xpInt !== xpInt || prev.xpToNext !== xpToNext) {
+        prev.xpInt = xpInt;
+        prev.xpToNext = xpToNext;
+        if (player.stage < MAX_STAGE && player.xpToNext) {
+          const pct = Math.min(100, Math.max(0, (player.xp / player.xpToNext) * 100));
+          const widthStr = `${pct.toFixed(1)}%`;
+          if (prev.xpWidth !== widthStr) {
+            prev.xpWidth = widthStr;
+            this.elXpFill.style.width = widthStr;
+          }
+          this.elXpText.textContent = `${xpInt} / ${player.xpToNext}`;
+        } else {
+          if (prev.xpWidth !== '100%') {
+            prev.xpWidth = '100%';
+            this.elXpFill.style.width = '100%';
+          }
+          this.elXpText.textContent = '扶摇化鹏 · 自由遨游';
+        }
+      }
 
-    if (mode === 'victory') {
-      this.elVicTime.textContent = formatTime(survivedSeconds);
-      this.elVicEaten.textContent = `${stats.eatenCount} 只`;
+      if (prev.eaten !== stats.eatenCount) {
+        prev.eaten = stats.eatenCount;
+        this.elEaten.textContent = `吞 ${stats.eatenCount}`;
+      }
+
+      const timeSec = Math.max(0, Math.floor(survivedSeconds));
+      if (prev.timeSec !== timeSec) {
+        prev.timeSec = timeSec;
+        this.elTime.textContent = formatTime(timeSec);
+      }
     }
   }
 }
