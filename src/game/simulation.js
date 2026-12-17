@@ -418,10 +418,10 @@ export class GameSimulation {
     }
 
     this.toast = {
-      text: stageCfg.stage === MAX_STAGE ? '扶摇化鹏 · 终阶达成' : `进化 · 第 ${stageCfg.stage} 阶 ${stageCfg.name}`,
+      text: stageCfg.stage === MAX_STAGE ? '腾海化龙 · 终阶达成' : `进化 · 第 ${stageCfg.stage} 阶 ${stageCfg.name}`,
       subtext:
         stageCfg.stage === MAX_STAGE
-          ? '扶摇直上九万里'
+          ? '神龙现世 · 纵横沧溟'
           : `体长 ${stageCfg.length.toFixed(2)}× · 可吞噬 ${stageCfg.name} 及以下生物`,
       timer: 0,
       maxTimer: 2.3,
@@ -521,7 +521,7 @@ export class GameSimulation {
     }
 
     if (this.mode === 'victory') {
-      // Majestic soaring Peng backdrop behind the victory overlay
+      // Majestic soaring Shenlong backdrop behind the victory overlay
       this.player.animFrame = (this.player.animFrame + clampedDt * 20) % 36;
       const pCfg = getStageConfig(this.player.stage);
       this.player.vx = pCfg.playerSpeed * 0.22;
@@ -1083,6 +1083,7 @@ export class GameSimulation {
         maxLives: this.player.maxLives,
         heading: this.player.heading,
         facing: this.player.facing,
+        animFrame: this.player.animFrame,
         invulnTimer: this.player.invulnTimer,
         invulnKind: this.player.invulnKind,
         alive: this.player.alive,

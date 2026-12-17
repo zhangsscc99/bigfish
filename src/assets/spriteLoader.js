@@ -3,7 +3,7 @@ import { getActiveStagesForPlayer, getStageConfig, MAX_STAGE } from '../config/s
 const MIP_SUPERSAMPLE = 1.25; // >=1.25x physical pixels preserves full sharpness under 360° rotation & 1.14x bite-pop
 const MIP_MIN_CELL = 48;
 const MIP_TRIGGER_RATIO = 0.85; // Build display-matched mip when targetCell < 85% of raw cellSize
-const PACKED_COLS = 6; // Always pack 36 frames into 1 single 6x6 atlas (eliminates Peng's 4-sheet texture thrashing)
+const PACKED_COLS = 6; // Always pack 36 frames into 1 single 6x6 atlas (eliminates Peng/Shenlong 4-sheet texture thrashing)
 
 function yieldFrame() {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -275,9 +275,28 @@ export class SpriteLoader {
     const recGen = rec.gen;
     const targetCell = this._computeTargetMipCell(meta, this._playerStage);
 
-    // If mip already exists and camera zoomed significantly further out, cheaply downscale existing mip
-    if (rec.sheetsReady && rec.usingMip && rec.mipCanvas && rec.mipCell > targetCell * 1.45) {
-      this._shrinkExistingMip(rec, meta, targetCell);
+    // If mip already exists (or raw sheets were loaded at a closer zoom) and camera zoomed significantly
+    // further out, cheaply downscale to a display-matched mip atlas to keep late-game memory & bandwidth low.
+    if (rec.sheetsReady && !rec.shrinking) {
+      if (rec.usingMip && rec.mipCanvas && rec.mipCell > targetCell * 1.45) {
+        this._shrinkExistingMip(rec, meta, targetCell);
+      } else if (!rec.usingMip && rec.sheets && meta.cellSize > targetCell * 1.45) {
+        rec.shrinking = true;
+        const rawSheets = rec.sheets;
+        this._bakePackedMipAtlas(rawSheets, meta, targetCell, recGen)
+          .then((atlas) => {
+            const cur = this.cache.get(cfg.slug);
+            if (!atlas || !cur || cur.gen !== recGen) return;
+            cur.mipCanvas = atlas;
+            cur.mipCell = targetCell;
+            cur.mipCols = PACKED_COLS;
+            cur.usingMip = true;
+            cur.sheets = null;
+          })
+          .finally(() => {
+            rec.shrinking = false;
+          });
+      }
     }
 
     if (!rec.still && !rec.stillLoading) {

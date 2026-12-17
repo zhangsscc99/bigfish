@@ -80,7 +80,7 @@ def choose_grid(cell_size: int) -> tuple[int, int, int]:
     if cell_size * 4 <= MAX_SHEET_DIM and cell_size * 3 <= MAX_SHEET_DIM:
         # 3 sheets of 4x3 = 12 frames each
         return (4, 3, 3)
-    # 4 sheets of 3x3 = 9 frames each (for Peng: 984*3 = 2952 <= 3840)
+    # 4 sheets of 3x3 = 9 frames each (for Peng & Shenlong: ~984*3 = 2952 <= 3840)
     return (3, 3, 4)
 
 
@@ -169,6 +169,15 @@ def main() -> int:
         return 0
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # Remove any stale WebP assets from removed/renamed stages (e.g. old jiaolong)
+    active_slugs = {slug for _, slug, _, _ in STAGES}
+    for old_webp in sorted(OUT_DIR.glob("*.webp")):
+        stem = old_webp.stem
+        slug_prefix = stem.split("-", 1)[0]
+        if slug_prefix not in active_slugs:
+            old_webp.unlink()
+            print(f"[build_sprites] Removed stale sprite: {old_webp.name}")
+
     stages_meta = {}
     total_bytes = 0
     for stage_num, slug, name, expected_len in STAGES:

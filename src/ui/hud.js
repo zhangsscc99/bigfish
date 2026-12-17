@@ -305,7 +305,7 @@ export class HudController {
             prev.xpWidth = '100%';
             this.elXpFill.style.width = '100%';
           }
-          this.elXpText.textContent = '扶摇化鹏 · 自由遨游';
+          this.elXpText.textContent = '神龙腾海 · 自由遨游';
         }
       }
 
