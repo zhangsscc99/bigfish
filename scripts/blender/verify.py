@@ -9,7 +9,7 @@ from PIL import Image
 
 sys.dont_write_bytecode = True
 from sprites import sprite, body_bounds
-from stages import STAGES, TOP_PPU
+from stages import STAGES, TOP_PPU, TOP_SIZE
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
@@ -68,6 +68,13 @@ def inspect(base):
         widths, margins = [], []
         for path in [still, *frames]:
             im, margin = sprite(path)
+            if slug == 'shenlong':
+                # Keep both the pivot and the space below the beard clear.
+                alpha = im.getchannel('A')
+                mid = TOP_SIZE // 2
+                for y, radius in ((mid, 96), (mid+188, 176)):
+                    if alpha.crop((mid-radius, y-radius, mid+radius, y+radius)).getbbox():
+                        raise ValueError(f'Unexpected pixels inside the coil: {path}')
             x, _, r, _ = body_bounds(im)
             widths.append(r-x)
             margins.append(margin)

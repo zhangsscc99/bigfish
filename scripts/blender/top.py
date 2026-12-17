@@ -71,9 +71,6 @@ def render_top():
         group.hide_render = True
         root = next(obj for obj in group.objects if obj.type == 'EMPTY')
         root.location = root['top_origin']
-        for obj in group.objects:
-            if obj.get("overhead_only"):
-                obj.hide_render = False
     bpy.context.view_layer.update()
 
     labels = []
@@ -92,6 +89,10 @@ def render_top():
         if min(x-half_w, WIDTH-x-half_w, y-half_h-257, label_y-45-y-half_h) < 20:
             raise ValueError(f'Insufficient clearance for {caption}')
         group.hide_render = False
+        # The coil spans an odd number of pixels on an even canvas.
+        # Keep its two half-pixel edges reproducible at 50% coverage.
+        if slug == 'shenlong':
+            scene.cycles.seed = 17
         expose(OUT / f'top-{i:02d}-{slug}.png', center,
                TOP_SPAN, TOP_SIZE, TOP_SIZE)
         group.hide_render = True

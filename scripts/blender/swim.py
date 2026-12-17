@@ -188,7 +188,7 @@ def pose_fish(meshes, slug, phase):
 def sequence(slug):
     # High fixed sampling avoids non-repeatable GPU denoising on the fine relief.
     cycles = model.scene.cycles
-    cycles.samples = 256 if slug == 'shenlong' else 12
+    cycles.samples = 64 if slug == 'shenlong' else 12
     cycles.use_denoising = cycles.use_adaptive_sampling = slug != 'shenlong'
     if slug == 'shenlong' and os.getenv('FISH_METAL') == '1':
         prefs = bpy.context.preferences.addons['cycles'].preferences

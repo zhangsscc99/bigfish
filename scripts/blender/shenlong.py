@@ -1,4 +1,4 @@
-"""Shenlong encircling the setting sun. All surfaces are built in Blender.
+"""Shenlong alone in an open coil. All surfaces are built in Blender.
 
 Layout coordinates follow the square containing the dragon in ref1, with
 depth towards the viewer. Reflect Y once when committing the mesh to XY.
@@ -10,7 +10,7 @@ from random import Random
 
 import bpy
 import numpy as np
-from mathutils import Vector as V, noise
+from mathutils import Vector as V
 
 
 @lru_cache(None)
@@ -64,14 +64,10 @@ class Surface:
         data.color_attributes.active_color_index = 0
         material = shader(finish)
         bs = material.node_tree.nodes['Principled BSDF']
-        if finish in ('Ember', 'Sun', 'Honey'):
+        if finish in ('Ember', 'Honey'):
             tree = material.node_tree
             tree.links.new(bs.inputs['Base Color'].links[0].from_socket, bs.inputs['Emission Color'])
-            bs.inputs['Emission Strength'].default_value = dict(Ember=.12, Sun=.83, Honey=2.2)[finish]
-            if finish=='Sun':
-                bs.inputs['Base Color'].default_value = (0,0,0,1)
-                tree.links.remove(bs.inputs['Base Color'].links[0])
-                bs.inputs['Specular IOR Level'].default_value = 0
+            bs.inputs['Emission Strength'].default_value = dict(Ember=.08, Honey=2.2)[finish]
         if finish == 'Ink':
             bs.inputs['Specular IOR Level'].default_value = .19
         data.materials.append(material)
@@ -79,9 +75,6 @@ class Surface:
         col.objects.link(obj)
         obj.parent = root
         obj['form'] = name
-        if name in ('Sol','Mist'):
-            obj.visible_shadow = False
-            obj['overhead_only'] = True
 
 
 # Motion stores distance down the spine, free end weight, phase delay and toe fan.
@@ -133,13 +126,13 @@ def gem(name, x,y,z, w,h,d, ink, angle=0, finish='Silk', rig=REST, n=24):
 
 
 SPINE = [
-    (232,145,112,28), (183,114,106,37), (114,91,83,41),
-    (69,127,48,40), (57,202,14,39), (54,277,-7,38),
-    (83,339,-16,39), (152,390,-27,40), (218,440,-18,39),
-    (285,508,14,38), (356,530,38,37), (431,505,44,35),
-    (492,435,20,34), (523,353,-14,34), (531,273,-32,37),
-    (506,195,-45,38), (451,125,-59,36), (391,82,-69,34),
-    (319,66,-73,30), (247,77,-69,23), (188,98,-61,14), (132,90,-40,2)
+    (232,145,112,28), (181,111,107,36), (120,95,88,40),
+    (74,127,54,41), (54,193,27,40), (53,270,2,39),
+    (78,339,-16,39), (135,392,-26,40), (211,433,-14,41),
+    (287,489,12,40), (365,510,35,38), (440,484,44,36),
+    (491,421,28,35), (521,344,0,34), (536,272,-22,33),
+    (526,199,-41,31), (488,141,-56,27), (431,106,-66,23),
+    (378,91,-72,18), (335,76,-65,13), (308,49,-53,8), (280,38,-40,.8)
 ]
 
 
@@ -173,9 +166,10 @@ def armour(arc, prefix, rows, cols, drive, belly=False):
     ds = arc.length/rows
 
     def roll(s):
-        # Turn the belly towards the camera on the bottom bend, then away.
+        # a points outwards throughout the coil. Keep the ivory edge
+        # in the upper inboard quadrant, even as the spine climbs.
         u = s/arc.length
-        return 2.111+.14*sin(14*u)-3.11*max(0,1-((u-.49)/.157)**2)**2
+        return 2.04 + .105*sin(14*u) + .07*cos(23*u)
 
     def point(s, theta, dr):
         p,_,a,b,r = arc.frame(s)
@@ -219,7 +213,7 @@ def armour(arc, prefix, rows, cols, drive, belly=False):
                     s = (i+d+.31*sin(v*pi))*ds*2
                     a = roll(s)+2.05*v-.035
                     c = paint(BELLY,tint)*(.40+.48*sin(pi*v)**.45)
-                    ventral.point(point(s,a,h+.42*sin(v*5*pi)),c,drive(s))
+                    ventral.point(point(s,a,h+.42*sin(v*5*pi)+1.4*(1-sin(pi*v))**4),c,drive(s))
             # An open strip across the belly. Increasing angle then distance.
             for k in range(start,start+5*23,23):
                 for j in range(k,k+22):
@@ -227,18 +221,15 @@ def armour(arc, prefix, rows, cols, drive, belly=False):
 
 
 def dorsal(arc):
-    for i in range(112):
-        start = (i+.75)*arc.length/118
-        u = start/arc.length
-        length = rng.uniform(49,102)
-        # At the turn the crest rolls over the far side of the spine.
-        flip = max(0,1-((u-.49)/.165)**2)**2
+    for i in range(108):
+        start = (i+.75)*arc.length/112
+        taper = min(1, arc.frame(start)[4]/32)
+        length = min(rng.uniform(51,103)*taper**.65,arc.length-start)
         for layer in range(3):
-            base = .31+layer*.26+rng.uniform(-.16,.16)
-            angle = base-flip*(pi+base-.52)
-            high = rng.uniform(12,31)*(1 if layer==0 else .64)
+            angle = .32+layer*.24+rng.uniform(-.12,.12)
+            high = rng.uniform(12,30)*(1 if layer==0 else .64)
             phase = rng.uniform(0,tau)
-            width = rng.uniform(4.0,8.2)*(1-.21*layer)
+            width = rng.uniform(4.0,8.2)*(1-.21*layer)*taper
             pigment = [('43071A','710A1B','B21720','E32018','9C0613'),
                        RED, ('75101B','C40C13','ED2316','FF642E','E82D12')][layer]
             if layer==2 and i%9==3:
@@ -250,7 +241,7 @@ def dorsal(arc):
                 s = min(arc.length,start+length*t)
                 p,_,a,b,r = arc.frame(s)
                 curl = sin(8*t+phase)*8*t+sin(11*t)*3
-                h = r*.83+high*sin(t*pi*.76)**.8+curl+3*t
+                h = r*.83+(high*sin(t*pi*.76)**.8+curl*.8+3*t)*taper
                 theta = angle+.16*sin(6*t+phase)
                 q = p+(a*cos(theta)+b*sin(theta))*h
                 keys.append((*q,width*(1-t)**.77*(1+.35*sin(8*t+phase))))
@@ -258,23 +249,17 @@ def dorsal(arc):
                    rig=lambda t:(start+t*length,t,phase,0))
 
 
-def sunset():
-    # Slightly convex lacquer disc. Fbm gives mottling without a bitmap.
-    disk = parts['Sol','Sun']
-    n = 400
-    rings = 106
-    for k in range(rings+1):
-        r = max(.0001,k/rings)
-        for j in range(n):
-            a = -tau*j/n
-            x,y = r*cos(a),r*sin(a)
-            f = noise.fractal(V((x*3,y*3,5)),.76,2.1,6)
-            w = .38+.35*y+.21*f+.12*r*r+.05*sin(y*54+f)*y*y
-            c = paint(('720D21','A80E20','CF241C','F4461D','FF9B3D'),w)
-            disk.point((298+149*x,328+149*y,-118+10*(1-r*r)),c,REST)
-    disk.bridge(0,n,rings+1,False)
-    edge = [(298+149*cos(i*tau/96),328+149*sin(i*tau/96),-118,.98) for i in range(97)]
-    stroke('Sol',edge,'FFA340','Sun',steps=2)
+    # Swept terminal tuft, rooted in the last few rings.
+    wine = ('370917','730716','BD0D19','EF2B17','9D0B15')
+    for knots, count, spread, thickness, palette in [
+        ([(352,83,-67),(319,63,-59),(298,32,-46),(269,20,-31),(258,29,-24)],
+         9,19,5,[wine,RED,RED]),
+        ([(322,64,-58),(304,45,-47),(279,39,-37),(260,45,-27),(246,30,-21)],
+         10,16,4,[wine,RED,wine,RED,GOLD]),
+        ([(305,47,-51),(287,39,-38),(269,52,-32),(260,61,-29),(250,55,-28)],
+         6,12,3,[RED,wine])]:
+        s = arc.lengths[np.linalg.norm(arc.path[:,:3]-knots[0],axis=1).argmin()]
+        locks('Tail',knots,count,spread,thickness,palette,s,arc.length-s)
 
 
 def sculpt(col, root, shader):
@@ -284,22 +269,20 @@ def sculpt(col, root, shader):
     armour(arc,'Coil',262,26,lambda s:(s,0,0,0),True)
     rng.seed(885)
     dorsal(arc)
-    sunset()
-    vapour()
     torso = set(parts)
     face()
-    # Incline the head towards the sun, carrying the antlers and jaw with it.
+    # Incline the head into the coil, carrying the antlers and jaw with it.
     for key in set(parts)-torso:
         batch = parts[key]
         batch.xyz = [(x,y,z+.55*(y-145)*min(1,max(0,(x+175)/95))) for x,y,z in batch.xyz]
-    limbs()
+    limbs(arc)
     for (name,finish),batch in parts.items():
         if batch.xyz:
             batch.finish(name,finish,col,root,shader)
     parts.clear()
 
 
-def locks(name, keys, count, spread, width, palette, anchor=0):
+def locks(name, keys, count, spread, width, palette, anchor=0, travel=0):
     """Comb locks into irregular flamed clumps with much finer flyaways."""
     for i in range(count):
         f = i/(count-1)-.5
@@ -319,10 +302,12 @@ def locks(name, keys, count, spread, width, palette, anchor=0):
             wave = sin(phase+freq*t)+.46*cos(21*t+phase)
             p += side*(spread*f*(.52+.61*t)+wave*(.42+min(4,spread/9)*t))
             p.z += 5*cos(phase)+wave*1.6
+            if travel:
+                p.z += 6*sin(t*pi*.85)
             rows.append((*p,r*(.94+.21*sin(15*t+phase))*(1-t**1.46)))
         stroke(name,rows,pal,'Ember' if pal not in (GOLD,MILK) else 'Silk',
                n=12,steps=3,depth=.56,streak=.48,flute=.085,
-               rig=lambda t:(anchor,t,phase,0))
+               rig=lambda t:(anchor+travel*t,t,phase,0))
 
 
 def mane():
@@ -361,7 +346,7 @@ def antlers():
 def face():
     mane()
     antlers()
-    ivory = ('85422B','C98F51','FFE3A3','FFEFC9')
+    ivory = ('995831','EBC182','FFF0C8','FFF9E7')
     # Skull and narrow nasal bridge.
     stroke('Skull',[(197,123,114,26),(224,137,120,35),(249,145,125,29),
                     (266,158,125,17),(284,172,127,12),(300,177,127,9)],ivory,n=28,depth=.85)
@@ -404,22 +389,29 @@ def face():
     locks('Beard',[(249,183,147),(233,177,151),(214,164,149),(179,158,147)],8,13,3,[MILK,GOLD])
     for i, keys in enumerate([
         [(303,182,136,2.3),(323,192,135,1.9),(343,185,137,1.5),(344,163,140,1.25),
-         (314,127,144,1.1),(302,102,147,.86),(314,76,148,.53),(345,62,138,.05)],
+         (316,135,144,1.1),(311,111,147,.86),(333,105,148,.53),(378,137,138,.05)],
         [(292,179,151,2.5),(268,175,155,2.1),(245,181,159,1.9),(218,165,159,1.7),
          (182,161,150,1.52),(148,144,155,1.3),(108,151,156,.95),(62,134,147,.68),(24,153,134,0)],
-        [(252,195,145,1.6),(230,197,148,1.3),(211,210,145,1.1),(184,199,137,.82),
-         (153,208,130,.62),(120,202,126,0)]]):
+        [(252,195,145,1.6),(232,193,148,1.3),(215,201,145,1.1),(190,190,137,.82),
+         (160,195,130,.62),(123,178,126,0)]]):
         stroke('Whiskers',keys,('FFD186','FFFADB','FFDC88','FFF8D8'),n=12,steps=9,
                rig=lambda t:(0,t,i,0))
 
 
-def limbs():
-    # Shoulder, elbow, wrist, palm, local forward vector and hand scale.
-    for anchor,keys,angle,size in [
-        (283,[(52,184,32,18),(62,207,53,22),(91,202,67,16),(119,201,75,11),(133,213,80,13)],.98,1),
-        (330,[(58,243,-22,16),(95,279,-12,15),(117,275,-1,11),(132,286,8,9)],.43,.7),
-        (1150,[(519,267,-42,18),(487,276,-33,13),(461,244,-18,11),(448,247,-7,9)],2.21,.73),
-        (979,[(497,415,34,18),(479,422,51,16),(455,408,65,11),(441,409,68,11)],2.17,.84)]:
+def limbs(spine):
+    # The nearer legs rise from the scaled flank, the far pair reach
+    # under the belly. Use the shoulder's actual arc length for motion.
+    for keys,angle,size in [
+        ([(53,171,36,15),(51,201,56,21),(66,224,70,20),
+          (95,221,78,16),(120,214,82,11),(138,222,84,13)],.97,1),
+        ([(56,242,-12,18),(77,276,-16,17),(104,300,-8,14),
+          (131,298,0,11),(147,310,6,10)],.62,.78),
+        ([(531,254,-33,16),(506,268,-35,16),(483,263,-22,13),
+          (469,242,-13,10),(451,241,-5,10)],2.17,.78),
+        ([(511,378,19,16),(495,410,48,19),(477,420,61,17),
+          (454,408,68,14),(431,400,71,10),(415,408,75,12)],2.22,.93)]:
+        distance = np.linalg.norm(spine.path[:,:3]-keys[0][:3],axis=1)
+        anchor = float(spine.lengths[distance.argmin()])
         arm = Arc(keys,100)
         def weight(s):
             return (anchor,max(0,min(1,s/arm.length)),anchor*.007,0)
@@ -445,67 +437,46 @@ def limbs():
                                 (*hand(f-2,l+w,z+1),.1)],GOLD,rig=drive((j+1)/3))
             bend = 1 if i<3 else -1
             nail = [(reach-2,side*18,4,4.4),(reach+6,side*18+2*bend,3,4.1),
-                    (reach+14,side*18+9*bend,0,2.6),(reach+17,side*18+15*bend,-3,.03)]
+                    (reach+14,side*18+7*bend,0,2.6),(reach+18,side*18+13*bend,-3,.03)]
             stroke('Talons',[(*hand(f,l,z),w*size) for f,l,z,w in nail],
-                   ('EABD74','735335','2C1E21','0A0911'),'Gilt',n=14,rig=drive(1))
+                   ('97602F','E9B760','FFF2C5','FFFFEB'),'Gilt',n=14,rig=drive(1))
             stroke('Glint edge',[(*hand(f,l-w*.48*bend,z+.72*w),w*size*.22) for f,l,z,w in nail],
                    BONE,rig=drive(1))
-        for j in range(3 if anchor in (283,1150) else 0):
-            p = V(keys[1][:3])+UP*keys[1][3]*.75
-            stroke('Elbow fire',[(*p,4),(*(p+V((-8,6+j*4,2))),3),
-                   (*(p+V((-21,13+j*4,1))),2),(*(p+V((-30,9+j*7,-6))),.05)],
-                   RED,'Ember',rig=weight(arm.length*.39))
+        if size > .8:
+            p = V(keys[2][:3])+UP*keys[2][3]*.78
+            sign = -1 if p.x < 290 else 1
+            for j in range(3):
+                stroke('Elbow fire',[(*p,3),(*(p+V((sign*9,6+j*4,4))),3),
+                       (*(p+V((sign*21,13+j*4,3))),2),(*(p+V((sign*34,9+j*7,-6))),.05)],
+                       RED,'Ember',rig=weight(arm.length*.46))
 
 
 def animate(meshes, phase):
     """Evaluate the travelling bend and the secondary motions from bind space."""
-    phase = (phase % tau) + .128
+    phase = (phase % tau) + .10
     for mesh, (x,y,z) in meshes:
         part = mesh.name.split('.')[0]
-        if part=='Mist':
-            coords = x+7*np.sin(phase+y*.023),y+1.9*np.cos(phase+x*.03),z
-        elif part=='Sol':
-            pulse = 1+.014*np.sin(phase-.7)
-            coords = (8+(x-8)*pulse,-38+(y+38)*pulse,z)
-        else:
-            bind = np.empty(len(x)*4,dtype='f')
-            mesh.color_attributes['Motion'].data.foreach_get('color',bind)
-            s,w,delay,fan = bind.reshape(-1,4).T
-            wave = phase-s*.008
-            # Advect the coil along the arc, then expand successive quadrants.
-            a = .046*np.sin(phase-.6)+.026*np.sin(wave)
-            breath = .025*np.cos(wave)
-            dx = -y*a+x*breath
-            dy = x*a+y*breath
-            dz = 10*np.cos(wave-.8)
-            if part in ('Mane','Silk','Crest','Whiskers','Beard','Brow hair'):
-                beat = 2*phase-4*w-.29*delay-.006*s
-                amp = {'Whiskers':14,'Beard':5,'Brow hair':2.5}.get(part,7)
-                dx += amp*w*np.cos(beat)
-                dy += amp*w*np.sin(beat)
-                dz += amp*w*np.sin(beat+.7)
-            elif part in ('Limb hide','Limb scales','Elbow fire','Palm','Toes','Knuckles','Cuffs','Talons','Glint edge'):
-                beat = phase-delay
-                dx += w*12*np.sin(beat)+fan*3*np.cos(beat)
-                dy += w*11*np.cos(beat)+fan*1.7*np.cos(beat)
-                dz += w*13*np.cos(beat+.7)
-            coords = x+dx,y+dy,z+dz
+        bind = np.empty(len(x)*4,dtype='f')
+        mesh.color_attributes['Motion'].data.foreach_get('color',bind)
+        s,w,delay,fan = bind.reshape(-1,4).T
+        wave = phase-s*.008
+        # Advect the coil along the arc, then expand successive quadrants.
+        a = .046*np.sin(phase-.6)+.026*np.sin(wave)
+        breath = .025*np.cos(wave)
+        dx = -y*a+x*breath
+        dy = x*a+y*breath
+        dz = 10*np.cos(wave-.8)
+        if part in ('Mane','Silk','Crest','Tail','Whiskers','Beard','Brow hair'):
+            beat = 2*phase-4*w-.29*delay-.006*s
+            amp = {'Tail':13,'Whiskers':12,'Beard':5,'Brow hair':2.5}.get(part,7)
+            dx += amp*w*np.cos(beat)
+            dy += amp*w*np.sin(beat)
+            dz += amp*w*np.sin(beat+.7)
+        elif part in ('Limb hide','Limb scales','Elbow fire','Palm','Toes','Knuckles','Cuffs','Talons','Glint edge'):
+            beat = phase-delay
+            dx += w*12*np.sin(beat)+fan*3*np.cos(beat)
+            dy += w*11*np.cos(beat)+fan*1.7*np.cos(beat)
+            dz += w*13*np.cos(beat+.7)
+        coords = x+dx,y+dy,z+dz
         mesh.vertices.foreach_set('co',np.column_stack(coords).astype('f').ravel())
         mesh.update()
-
-
-def vapour():
-    """Short cloud scrolls in front of the lower limb of the sun."""
-    for x,y,z,sign,size in [(110,347,48,1,.87),(476,340,35,-1,.76),(188,408,60,1,1.05)]:
-        def ribbon(points, shade):
-            rows = [(x+sign*a*size,y+b*size+3*sin(a*.049+x),z+dz,r*size*.77) for a,b,dz,r in points]
-            stroke('Mist',rows,shade,'Ember',n=12,steps=5,depth=.69)
-        shade = ('AC4733','E48446','F7C686','F5B156','A63B1B')
-        ribbon([(-82,-6,0,0),(-52,-6,0,1),(-29,-10,0,2),(-13,-7,0,4),
-                (10,1,0,5),(40,4,0,2.6),(64,1,0,1.6),(89,5,0,.8),(154,8,0,0)],shade)
-        ribbon([(-21,3,1,0),(6,4,1,2),(23,5,2,3.4),(30,-3,3,3),
-                (25,-9,3,2),(19,-7,3,1.6),(24,-5,3,0)],shade)
-        ribbon([(-43,-7,2,0),(-19,-10,2,3),(-4,-19,3,4),(7,-12,3,4),
-                (3,-6,4,2.5),(-3,-8,4,1.6),(0,-12,4,0)],shade)
-        ribbon([(4,14,0,0),(47,11,0,1.1),(77,14,0,1.4),(114,13,0,0)],shade)
-        ribbon([(37,1,1,0),(51,-5,1,2),(76,-6,2,1),(90,-4,3,0)],shade)

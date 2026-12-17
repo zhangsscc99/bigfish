@@ -6,18 +6,18 @@
 
 [鲲、鹏、神龙体长对照](../assets/renders/top-scale-compare.png) · [八阶同步动图](../assets/renders/anim/anim-preview.gif) · [循环规格与验收](ANIM.md)
 
-**蝌蚪 → 青蛙 → 金鱼 → 鲨鱼 → 鲸鱼 → 鲲 → 鹏 → 神龙**。神龙是最终形态。第八阶的网格保存在场景的 `08 神龙 · shenlong` 集合。前七阶的俯视、侧视、动画帧、GIF 和帧表均保留 `ce4388e` 的原文件。
+**蝌蚪 → 青蛙 → 金鱼 → 鲨鱼 → 鲸鱼 → 鲲 → 鹏 → 神龙**。神龙是最终形态。第八阶的网格保存在场景的 `08 神龙 · shenlong` 集合。前七阶的俯视、侧视、动画帧、GIF 和帧表均保留 `6913150` 的原文件。
 
 ## 神龙造型与参考
 
-早期版本的图二雕塑姿势已作废。现按[图一](reference/shenlong/ref1-colors.jpg)重建造型、构图和配色。龙首在左上，向右下方的朱日俯探。颈部向左回转，身体沿左缘向下，在下方翻腹，经右下方回卷，尾梢收在鬃角后面。参考图仅用于观察。模型、日轮和云纹均为独立三维网格。
+按用户要求，**只建龙本体，单个拎出做正俯视**。沿用[图一](reference/shenlong/ref1-colors.jpg)的配色和盘绕姿势，图二的雕塑姿势已作废。龙首从左上回探，张口朝右下。脊线沿左侧下行，绕过下弯，顺右侧上收，尾梢与鹿角之间留有开口。环心和外部均透明。集合中无日轮、无祥云、无山峦，也没有为侧视或俯视单独隐藏的背景网格。
 
-[神龙俯视原图](../assets/renders/top-08-shenlong.png) · [侧视](../assets/renders/stage-08-shenlong.png) · [腾跃预览](../assets/renders/anim/shenlong-swim-preview.gif) · [建模与动作脚本](../scripts/blender/shenlong.py)
+[神龙俯视原图](../assets/renders/top-08-shenlong.png) · [侧视](../assets/renders/stage-08-shenlong.png) · [盘游预览](../assets/renders/anim/shenlong-swim-preview.gif) · [建模与动作脚本](../scripts/blender/shenlong.py)
 
-- **鳞身与腹带**　沿空间脊线按弧长排布 262 行错列菱鳞，每圈预留 26 个位置，腹侧切换为 131 节连贯的宽腹甲。鳞底用 `#100F16`，鳞面由 `#13121B`、`#25242A` 到 `#39363A`，薄边略带暖色。腹带由 `#EBAF66` 过渡到 `#FFE2A1`、`#FFF2C8`。
-- **鬃、角与须**　从后脑到尾部铺三层火焰状脊鬃，以 `#490919`、`#99101C`、`#DA1714`、`#FF4824` 分出暗根和亮梢。双角分杈后掠，角尖 `#FFF9E7`。颊下有奶金长绺，吻部伸出两根主须和一根短须。
-- **龙首与爪**　高眉骨压在发光的 `#FF8707` 金眼上方。张开的暗红口腔中有上下两排骨白牙。四肢覆鳞，每足四趾，深色钩爪从 `#EABD74` 收到 `#0A0911`，边缘另有一道骨白反光。
-- **日轮与云气**　保留图一的视觉中心，日轮用暗朱红 `#A80E20`、`#CF241C`，下缘略亮。只留三缕金色云纹，省去整片云海与山峦，环内空隙和外缘保留透明，便于叠在深海底色上。日轮与云纹是标有 `overhead_only` 的 `Sol` 和 `Mist` 网格，侧视时隐藏，避免日轮在侧面变成横线。
+- **鳞身与腹带**　沿脊线按弧长铺 262 行错列菱鳞，每圈预留 26 个位置。炭灰鳞面用 `#13121B`、`#25242A`、`#39363A`，鳞底用 `#100F16`。131 节腹甲始终沿内弧排列，抬高甲缘盖住邻鳞，暖金 `#EBAF66` 过渡到象牙白 `#FFF2C8`、`#FFFAE3`。
+- **脊鬃与尾梢**　沿外弧分三层铺设火焰状长鬃，从深绯 `#490919`、`#99101C` 到朱红 `#DA1714`、`#FF4824`。脊鬃随尾椎一同变细，末段分三处生出长短错落的尾丝。
+- **龙首、角与须**　面颊从 `#EBC182` 渐变到 `#FFF0C8`、`#FFF9E7`。分叉鹿角由金色 `#D89B50` 过渡到象牙白。眉下金眼为 `#FF8707` 和 `#FFDA22`，张口露出两列白牙。两根长须和一根短须采用 `#FFD186`、`#FFFADB`、`#FFDC88`、`#FFF8D8`。
+- **四肢与爪**　近侧两肢从鳞背绕过腹带，远侧两肢从腹带下探出。肩髋埋入躯干，经肘弯收细到腕，每足四趾。钩爪从 `#97602F`、`#E9B760` 渐亮至 `#FFF2C5`、`#FFFFEB`。
 
 ## 俯视体长、模型与颜色
 
@@ -32,11 +32,11 @@
 | [05 鲸鱼](../assets/renders/top-05-whale.png) | [whale](../assets/renders/stage-05-whale.png) | 5.66× | 565.69 | 566 | 740 | 70 / 34,156 | `#254B9F` `#3785D1` `#92EFF9` |
 | [06 鲲](../assets/renders/top-06-kun.png) | [kun](../assets/renders/stage-06-kun.png) | 11.31× | 1131.37 | 1132 | 457 | 146 / 82,256 | `#22338A` `#21E6EF` `#FFB52D` |
 | [07 鹏](../assets/renders/top-07-peng.png) | [peng](../assets/renders/stage-07-peng.png) | 14.70× | 1470.00 | 1470 | 81 | 150 / 121,404 | `#AE2540` `#FF9820` `#FFDA38` |
-| [08 神龙](../assets/renders/top-08-shenlong.png) | [shenlong](../assets/renders/stage-08-shenlong.png) | 19.11× | 1911.00 | 1911 | 67 | 47 / 483,042 | `#25242A` `#FFF2C8` `#DA1714` |
+| [08 神龙](../assets/renders/top-08-shenlong.png) | [shenlong](../assets/renders/stage-08-shenlong.png) | 19.11× | 1911.00 | 1911 | 68 | 47 / 445,064 | `#25242A` `#FFF2C8` `#DA1714` |
 
-[体长表](../scripts/blender/stages.py)按静态网格的水平跨度计长，包含尾、须、爪与羽尖。鲲为 8√2，鹏为其 1.3 倍向下取至两位小数，神龙为 **14.70 × 1.3 = 19.11**。[测量脚本](../scripts/blender/sprites.py)取 Alpha ≥ 128 的最左到最右列，含两端。抗锯齿造成约 1 px 舍入差。静帧实测 **1470 ÷ 1132 = 1.29859**，**1911 ÷ 1470 = 1.30000**。边距按 Alpha > 0 计算。神龙俯视静帧的左、上、右、下透明边距依次为 67、99、68、98 px。盘龙体长取水平外廓跨度，脊线的展开长度不参与倍率计算。
+[体长表](../scripts/blender/stages.py)按静态网格的水平跨度计长，包含尾、须、爪与羽尖。鲲为 8√2，鹏为其 1.3 倍向下取至两位小数，神龙为 **14.70 × 1.3 = 19.11**。[测量脚本](../scripts/blender/sprites.py)取 Alpha ≥ 128 的最左到最右列，含两端。抗锯齿造成约 1 px 舍入差。静帧实测 **1470 ÷ 1132 = 1.29859**，**1911 ÷ 1470 = 1.30000**。边距按 Alpha > 0 计算。神龙俯视静帧的左、上、右、下透明边距依次为 68、95、68、94 px。盘龙体长取水平外廓跨度，脊线的展开长度不参与倍率计算。
 
-面数按 Blender 多边形计，包含端盖。每阶集合内的同名空物体控制整体位置和比例。重新打开场景核对后，前七阶网格的顶点坐标、顶点色和世界变换与 `ce4388e` 一致。在材质预览中查看 `Pigment` 顶点色。重复鳞片、指节等按类型合并为网格，在编辑模式下可用 L 选中独立连通块。场景保存静态造型，逐帧动作由脚本从静态坐标计算。
+面数按 Blender 多边形计，包含端盖。每阶集合内的同名空物体控制整体位置和比例。重新打开场景核对后，前七阶网格的顶点坐标、顶点色和世界变换与 `6913150` 一致。在材质预览中查看 `Pigment` 顶点色。重复鳞片、指节等按类型合并为网格，在编辑模式下可用 L 选中独立连通块。场景保存静态造型，逐帧动作由脚本从静态坐标计算。
 
 ## 图鉴与其他视角
 
@@ -58,14 +58,14 @@
 
 ## 重建
 
-在仓库根目录运行。验证环境为 macOS、Blender 4.5.3 LTS、Cycles、Blender 自带 NumPy、Pillow 11.3.0，以及系统字体 Songti SC、Hiragino Sans GB、Avenir Next。排版默认使用 `/usr/bin/python3`，可用 `FISH_PYTHON` 指定已安装 Pillow 的解释器。模型无外部贴图依赖。
+在仓库根目录运行。验证环境为 macOS、Blender 4.5.3 LTS、Cycles、Blender 自带 NumPy、Pillow 11.3.0，以及系统字体 Songti SC、Hiragino Sans GB、Avenir Next。排版默认使用 `/usr/bin/python3`，可用 `FISH_PYTHON` 指定已安装 Pillow 的解释器。模型无外部贴图依赖。神龙俯视静帧采用 20 样本、Cycles 种子 17，在偶数画布上固定奇数宽轮廓的半像素覆盖。
 
 [建模入口](../scripts/blender/build.py)写入侧视单图与图鉴、斜侧图、场景和全部俯视图。命令会覆盖同名文件。若需保留原 PNG 字节，请在独立目录重建并选择性取回新产物，Blender 直接输出的 PNG 可能含时间等元数据。
 
 ```sh
 B=/Applications/Blender.app/Contents/MacOS/Blender
 "$B" --background --python-exit-code 1 --python scripts/blender/build.py
-FISH_METAL=1 "$B" --background --python-exit-code 1 --python scripts/blender/swim.py
+FISH_METAL=1 "$B" --background -t 6 --python-exit-code 1 --python scripts/blender/swim.py
 ```
 
 仅从已保存场景重新输出俯视图时使用以下命令。相机以各阶的 `top_origin` 还原单图取景，场景文件保持原样。第二条命令要求八套动画齐全。

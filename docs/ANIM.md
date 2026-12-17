@@ -4,7 +4,7 @@
 
 [鲲、鹏、神龙静帧与第 28 帧对照](../assets/renders/top-scale-compare.png) · [单行关键帧总览](../assets/renders/anim/anim-contact-sheet.png) · [俯视图鉴与量尺](ASSETS.md)
 
-**静态体长**从第六阶起为鲲 11.31、鹏 14.70、神龙 19.11。早期图二姿势已作废，最终形态现按图一环绕日轮。神龙的 [造型与配色参考](ASSETS.md#神龙造型与参考)、[正俯视原图](../assets/renders/top-08-shenlong.png) 和 [逐帧动作](../scripts/blender/shenlong.py) 对应同一组网格。前五阶及鲲、鹏沿用原动作和全部 PNG 帧。
+**静态体长**从第六阶起为鲲 11.31、鹏 14.70、神龙 19.11。按用户要求只建龙本体，单个拎出做正俯视。沿用图一的环形姿势，无日轮、无祥云、无山峦，盘中留空透明。神龙的 [造型与配色参考](ASSETS.md#神龙造型与参考)、[正俯视原图](../assets/renders/top-08-shenlong.png) 和 [逐帧动作](../scripts/blender/shenlong.py) 对应同一组网格。前五阶及鲲、鹏沿用原动作和全部 PNG 帧。
 
 ## 交付清单
 
@@ -19,7 +19,7 @@
 | 05 鲸鱼 | [whale-swim-01.png](../assets/renders/anim/whale-swim-01.png) 至 [36](../assets/renders/anim/whale-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/whale-swim-preview.gif) · [帧表](../assets/renders/anim/whale-swim-sheet.png) | 尾叶上下拍动，伴有轻微侧摆，胸鳍向后划。 |
 | 06 鲲 | [kun-swim-01.png](../assets/renders/anim/kun-swim-01.png) 至 [36](../assets/renders/anim/kun-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/kun-swim-preview.gif) · [帧表](../assets/renders/anim/kun-swim-sheet.png) | 翼鳍从根部起伏到边缘，金边和星纹跟随鳍面。 |
 | 07 鹏 | [peng-swim-01.png](../assets/renders/anim/peng-swim-01.png) 至 [36](../assets/renders/anim/peng-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/peng-swim-preview.gif) · [帧表](../assets/renders/anim/peng-swim-sheet.png) | 双翼从肩部转动，腕部收折，飞羽依次跟随，尾羽开合后滑翔。 |
-| 08 神龙 | [shenlong-swim-01.png](../assets/renders/anim/shenlong-swim-01.png) 至 [36](../assets/renders/anim/shenlong-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/shenlong-swim-preview.gif) · [帧表](../assets/renders/anim/shenlong-swim-sheet.png) | 龙身沿环形游转起伏，朱鬃与长须相继飘动，四足探抓，日轮微微舒缩，云气横移。 |
+| 08 神龙 | [shenlong-swim-01.png](../assets/renders/anim/shenlong-swim-01.png) 至 [36](../assets/renders/anim/shenlong-swim-36.png) | 36 / 20 / 1.80 | [GIF](../assets/renders/anim/shenlong-swim-preview.gif) · [帧表](../assets/renders/anim/shenlong-swim-sheet.png) | 龙身沿环形游转起伏，腹甲始终在内侧。朱鬃、长须与尾丝延迟摆动，四爪交错探抓。 |
 
 ## 统一尺度与播放
 
@@ -35,10 +35,10 @@
 
 | 部位 | 驱动与延迟 |
 | --- | --- |
-| 躯干 | 设 `φ = 2π × (帧号 − 1) / 36 + 0.128`，脊线弧长为 s。波相 `φ − 0.008s` 驱动盘绕、径向起伏和升降。切向位移系数由整体的 0.046 与沿脊传递的 0.026 两项叠加，径向系数振幅 0.025，升降振幅 10。 |
-| 龙首、鬃、须 | 龙首随颈部俯探。朱鬃与长须每圈多摆两次，根部至末梢逐渐延迟 4 弧度，长须的附加摆幅最大为 14。 |
-| 四肢 | 肩髋随环身游动，按附着点错开相位。腕部在三轴上的附加摆幅分别为 12、11、13，四趾按各自位置张合。 |
-| 日轮与云气 | 日轮以自身圆心为锚点，半径变化 ±1.4%。三缕云气按位置错相横移并微微升降。 |
+| 躯干 | 设 `φ = 2π × (帧号 − 1) / 36 + 0.10`，脊线弧长为 s。波相 `φ − 0.008s` 驱动盘绕、径向起伏和升降。切向位移系数由整体的 0.046 与沿脊传递的 0.026 两项叠加，径向系数振幅 0.025，升降振幅 10。 |
+| 龙首、鬃、须 | 龙首随颈部俯探。朱鬃与长须每圈多摆两次，根部至末梢逐渐延迟 4 弧度，长须的附加摆幅最大为 12。 |
+| 四肢 | 肩髋随最近的脊线采样点游动，按各自弧长错开相位。腕部在三轴上的附加摆幅分别为 12、11、13，四趾按各自位置张合。 |
+| 尾部 | 三束尾鬃从各自的着生点向尾尖传递脊线波动。末梢权重从 0 增至 1，叠加每圈两次的摆动，最大附加振幅为 13。 |
 
 ## 体长实测
 
@@ -53,7 +53,7 @@
 | 05 鲸鱼 | 5.66× | 566 | 566–582 | 566 |
 | 06 鲲 | 11.31× | 1132 | 1132–1150 | 1132 |
 | 07 鹏 | 14.70× | 1470 | 1470 | 1470 |
-| 08 神龙 | 19.11× | 1911 | 1849–1985 | 1911 |
+| 08 神龙 | 19.11× | 1911 | 1847–1988 | 1911 |
 
 [原图像素对照](../assets/renders/top-scale-compare.png)为 2820 × 2490。静帧 1470 ÷ 1132 = 1.29859，1911 ÷ 1470 = 1.30000。第 28 帧的三阶宽度与静帧相同，神龙与鹏之比仍为 1.30000。模型体长按静态 X 跨度定义，计入龙须和尾丝。
 
@@ -63,27 +63,29 @@
 
 ## 重建
 
-在仓库根目录运行。依赖和字体见 [场景重建](ASSETS.md#重建)。Blender 4.5.3 LTS 使用 Cycles。俯视静帧 20 样本，前七阶动画 12 样本并降噪。神龙动画固定 256 样本，关闭自适应采样和降噪，避免细鳞与暗部在重复降噪时产生差异。`FISH_METAL=1` 只为神龙动画启用 Mac 的 Metal GPU，其余物种使用 CPU。无 Metal 时可省略该变量。
+全量重建会覆盖既有渲染，请在独立工作目录的仓库根目录运行。依赖和字体见 [场景重建](ASSETS.md#重建)。Blender 4.5.3 LTS 使用 Cycles。俯视静帧 20 样本，前七阶动画 12 样本并降噪。神龙动画固定 64 样本，关闭自适应采样和降噪，避免细鳞与暗部在重复降噪时产生差异。`FISH_METAL=1` 只为神龙动画启用 Mac 的 Metal GPU，其余物种使用 CPU。无 Metal 时可省略该变量。
 
 ```sh
 B=/Applications/Blender.app/Contents/MacOS/Blender
 "$B" --background --python-exit-code 1 --python scripts/blender/build.py
-FISH_METAL=1 "$B" --background --python-exit-code 1 --python scripts/blender/swim.py
+FISH_METAL=1 "$B" --background -t 6 --python-exit-code 1 --python scripts/blender/swim.py
 ```
 
-只重建神龙并复核仓库交付文件时，保留其余七阶 PNG 与预览。最后一条命令按 slug 匹配基线，比较前七阶的 14 张单图、252 张动画 PNG、7 份 GIF 和 7 张帧表，共 280 个 Git 对象。侧视 PNG 含渲染元数据，完整重渲可能改变文件字节。
+本次在临时目录分两批重建八阶动画。第一批给 `swim.py` 传入 `-- tadpole frog goldfish shark whale kun peng`，第二批仅传入 `-- shenlong`。交付时沿用前七阶原文件，用新神龙和原七阶重新生成动画总览及体长对照。
+
+只重建神龙动画并复核交付文件时，使用以下命令。最后一条命令按 slug 匹配基线，比较前七阶的 14 张单图、252 张动画 PNG、7 份 GIF 和 7 张帧表，共 280 个 Git 对象。侧视 PNG 含渲染元数据，完整重渲可能改变文件字节。
 
 ```sh
-FISH_METAL=1 /Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/blender/swim.py -- shenlong
+FISH_METAL=1 /Applications/Blender.app/Contents/MacOS/Blender --background -t 6 --python-exit-code 1 --python scripts/blender/swim.py -- shenlong
 /usr/bin/python3 scripts/blender/swim_sheet.py --overview
-/usr/bin/python3 scripts/blender/verify.py --base ce4388e
+/usr/bin/python3 scripts/blender/verify.py --base 6913150
 ```
 
 ## 循环验收
 
 每圈等分 36 份，以首帧为相对相位 0°，36 帧为 350°。另渲染 360° 临时校验帧，与 01 比较闭合误差。实际播放从 350° 跨到下一圈 0°，相位前进 10°，没有重复停顿。
 
-[检查脚本](../scripts/blender/swim_sheet.py)在相同深蓝底上取整张图 RGB 各通道绝对差的均值，量程 0 至 255。360° 与 01 的闭合误差须 ≤ 0.001179，36 → 01 的帧差须 ≤ 圈内最大帧差的 1.15 倍。统一画布后小角色的空白占比很高，为检测重复帧，相邻帧差下限按静态投影面积调整为 0.05 × (模型体长 × 100 / 2048)²。四边透明边距按 Alpha > 0 量取，最小值须 ≥ 20 px。另检查轮廓与内部渲染区域之间同样留足 20 px。鹏与神龙始终渲染完整画布。
+[检查脚本](../scripts/blender/swim_sheet.py)在相同深蓝底上取整张图 RGB 各通道绝对差的均值，量程 0 至 255。360° 与 01 的闭合误差须 ≤ 0.001179，36 → 01 的帧差须 ≤ 圈内最大帧差的 1.15 倍。统一画布后小角色的空白占比很高，为检测重复帧，相邻帧差下限按静态投影面积调整为 0.05 × (模型体长 × 100 / 2048)²。四边透明边距按 Alpha > 0 量取，最小值须 ≥ 20 px。另检查轮廓与内部渲染区域之间同样留足 20 px。鹏与神龙始终渲染完整画布。另用 [verify.py](../scripts/blender/verify.py) 检查神龙静帧与全部动画帧。以 (1024, 1024) 为中心的 192 × 192 区域和以 (1024, 1212) 为中心的 352 × 352 区域内，所有像素的 Alpha 必须为 0。
 
 | 阶序 | 最小边距 | 相邻帧差范围 | 36 → 01 | 360° → 01 |
 | --- | ---: | ---: | ---: | ---: |
@@ -94,4 +96,4 @@ FISH_METAL=1 /Applications/Blender.app/Contents/MacOS/Blender --background --pyt
 | 05 鲸鱼 | 724 px | 0.169–0.189 | 0.172 | 0.000042 |
 | 06 鲲 | 438 px | 2.123–2.552 | 2.429 | 0.000345 |
 | 07 鹏 | 60 px | 3.724–8.818 | 8.407 | 0.001117 |
-| 08 神龙 | 27 px | 7.452–11.744 | 11.400 | 0.000006 |
+| 08 神龙 | 22 px | 8.274–12.419 | 12.059 | 0.000005 |

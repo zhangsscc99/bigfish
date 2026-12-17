@@ -45,7 +45,7 @@ def proof(slug, count, fps, check):
     height = h + 62
     sheet = Image.new('RGB', (6*w+106, 164+height*((count+5)//6)), OCEAN)
     pen = ImageDraw.Draw(sheet)
-    action = {'peng': '俯视飞行', 'shenlong': '俯视腾跃'}.get(slug, '俯视游动')
+    action = {'peng': '俯视飞行', 'shenlong': '俯视盘游'}.get(slug, '俯视游动')
     pen.text((77, 72), TITLES[slug]+'    ·    '+action, fill='#FFF5D9',
              font=song(58), anchor='lm')
     pen.text((sheet.width-77, 72), f'{count} FRAMES     /     {fps} FPS     /     {count/fps:.2f} S'
@@ -177,7 +177,7 @@ def compare():
         a,b,c = widths
         y = 231 if not key else 1390
         pen.text((80, y), heading+'    /    原图像素', font=song(46), fill=ivory, anchor='lm')
-        ratios = f'{b} ÷ {a} = {b/a:.5f}×       /       {c} ÷ {b} = {c/b:.5f}×'
+        ratios = f'{b} ÷ {a} = {b/a:.4f}×       /       {c} ÷ {b} = {c/b:.3f}×'
         pen.text((2740, y), ratios, font=digits(51), fill=JADE, anchor='rm')
         print(ratios, flush=True)
         if any(abs(r/1.3-1) > .01 for r in (b/a,c/b)):
