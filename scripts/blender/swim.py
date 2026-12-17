@@ -13,7 +13,7 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as model
-from top import configure_camera
+from top import configure_camera, align_sprite
 from stages import TOP_SIZE, TOP_SPAN, render_radius
 
 OUT = model.OUT / 'anim'
@@ -45,7 +45,8 @@ def lock_camera():
     length = model.LENGTHS[model.IDS.index(model.current)]
     scale = length / (high.x - low.x)
     model.root.scale = (scale,) * 3
-    model.cam.location = (low + high) * (scale / 2) + Vector((0, 0, 68))
+    center = align_sprite((low + high) * (scale / 2), model.current)
+    model.cam.location = center + Vector((0, 0, 68))
     model.cam.data.ortho_scale = TOP_SPAN
 
     # Skip shading distant transparent pixels without cropping the output.
@@ -186,7 +187,7 @@ def pose_fish(meshes, slug, phase):
 
 
 def sequence(slug):
-    # High fixed sampling avoids non-repeatable GPU denoising on the fine relief.
+    # Fixed sampling across the thin whiskers and the scale relief.
     cycles = model.scene.cycles
     cycles.samples = 256 if slug == 'shenlong' else 12
     cycles.use_denoising = cycles.use_adaptive_sampling = slug != 'shenlong'
