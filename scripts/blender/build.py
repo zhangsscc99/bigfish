@@ -18,7 +18,6 @@ BLEND.parent.mkdir(parents=True, exist_ok=True)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stages import IDS, NAMES, LENGTHS, sprite_span
-from plates import expose_reference
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -390,107 +389,10 @@ def whale():
                (5.09,1.43,.136),(5.72,1.52,.065),(8.77,1.47,.091),(9.17,1.21,.064)],'81DEF5')
 
 
-def jiaolong(phase=0):
-    phase-=1.18  # Rest with an open S and room for the longest tail sweep.
-    jade='0EB694'; deep='04607B'
-    flame=[(0,'C44326'),(.46,ORANGE),(.78,GOLD),(1,LEMON)]
-    # Increasing phase moves each bend towards smaller t (the tail).
-    # Shorten the projection where the lateral slope is steepest.
-    def spine(t):
-        wave=(t-3.62)*1.24+phase
-        strength=.5+.5*cos(pi*min(1,max(0,(t-5.42)/2.52)))
-        return Vector((t-.121*sin(2*wave)*strength,1.23*sin(wave)*strength,
-                       .81*sin(1.42*(t-1.04))+.13*t-.68+1.32*max(t-7.15,0)**2))
-    def radius(t):
-        return (.137+.065*t)*min(1,(8.26-t)*2.3)
-    def frame(t):
-        tangent=(spine(t+.001)-spine(t-.001)).normalized()
-        normal=Vector((-tangent.y,tangent.x,0)).normalized()
-        return normal,tangent.cross(normal)
-    def point(t,lift,side=0):
-        n,b=frame(t)
-        return spine(t)+radius(t)*(side*n+lift*b)
-    colors=[]; verts=[]
-    bands=[(-1,LEMON),(-.58,'FFE698'),(-.52,GOLD),(-.42,MINT),(.32,jade),(.66,'18D6B0'),(1,deep)]
-    for i in range(177):
-        t=.91+i*7.29/176
-        for j in range(48):
-            angle=j*pi/24
-            verts.append(point(t,sin(angle),cos(angle)))
-            colors.append(ramp(bands,sin(angle)))
-    mesh('Serpent','躯干放样',verts,colors,48,'Silk')
-    # Continue the tail tangent into flexible rays. Reduce curvature as the
-    # fan opens so the outside and inside rays stay in the same order.
-    base=spine(1.06)
-    def ray(u,j,width):
-        theta=.99*cos(phase-3.17-1.29*u)
-        mid=.99*cos(phase-3.17-.645*u)
-        spread=.551*j*u**1.53
-        x=base.x-2.34*u*cos(mid)-spread*sin(theta)
-        y=base.y-2.34*u*sin(mid)+spread*cos(theta)
-        return (x,y,base.z-.69*sin(2.49*u)-.57*j*u,width,width*.93)
-    for j in range(-2,3):
-        plume('Tail plume',[ray(u,j,w) for u,w in
-              [(0,.147),(.26,.227),(.54,.247),(.79,.173),(1,.004)]],flame)
-    for j in range(28):
-        t=1.31+j*.232
-        r=radius(t)
-        plume('Manelet',[(*point(t,.78),r*.26,r*.25),(*point(t-.12,1.12),r*.29,r*.43),
-                         (*point(t-.44,1.52),.005,.006)],flame)
-        for s in SIDES:
-            for k in range(2):
-                pos=point(t+k*.088,.22+.49*k,s*(.95-.25*k))
-                oval('Scale',*pos,r*.28,r*.197,r*.173,
-                     ('8DFFDC' if k else '067D84') if j%4 else GOLD,n=16)
-            plume('Scute',[(*point(t,h,s*d),.019,.02) for h,d in [(-.49,.85),(-.73,.68),(-.94,.34)]],'EBA44A')
-    for s in SIDES:
-        for k in [2.37,5.09]:
-            x,y,z=spine(k)
-            limb_start=set(col.objects)
-            plume('Arm',[(x,y+s*.21,z,.21,.19),(x-.32,y+s*.77,z-.42,.16,.147),
-                         (x+.033,y+s*1.07,z-.86,.132,.12)],jade)
-            for j in range(3):
-                plume('Talon',[(x,y+s*1.06,z-.81,.085,.082),(x+.13+j*.063,y+s*(1.28-.149*j),z-1+.1*j,.075,.07),
-                               (x+.31+j*.09,y+s*(1.43-.23*j),z-1.22+.13*j,.004,.004)],GOLD)
-            stroke=.71*cos(phase+(k-3.62)*1.24)+s*.21*sin(phase+k)
-            shoulder=Vector((x,y,z))
-            rotation=Matrix.Rotation(stroke,3,'Z')
-            for limb in set(col.objects)-limb_start:
-                limb.location=shoulder-rotation@shoulder
-                limb.rotation_euler=rotation.to_euler()
-    body_parts=set(col.objects)
-    for s in SIDES:
-        for j in range(5):
-            plume('Ruff',[(8.56,.43,1.27,.128,.11),(7.97,.75+.071*j,1.55-.19*j,.27,.248),
-                          (7.48,.54+.198*j,1.98-.37*j,.227,.21),
-                          (6.92+.15*j,.48+.31*j,1.96-.49*j,.003,.003)],flame,s)
-        plume('Antler',[(8.48,.29,1.93,.164,.16),(8.18,.51,2.31,.13,.133),
-                        (7.47,.83,2.56,.102,.093),(6.79,.89,2.99,.005,.005)],flame,s,'Gilt')
-        plume('Tine',[(7.92,.61,2.44,.089,.094),(7.64,1.11,2.84,.075,.075),
-                      (7.41,1.31,3.23,.004,.004)],LEMON,s,'Gilt')
-        plume('Ear',[(8.37,.59,1.73,.114,.1),(7.98,.91,2,.182,.177),(7.46,1.47,2.07,.005,.005)],MINT,s)
-    oval('Neck',8.01,0,1.004,.798,.62,.693,[(-1,LEMON),(-.31,MINT),(1,jade)],34)
-    oval('Skull',8.52,0,1.37,.98,.74,.84,[(-1,MINT),(.6,jade),(1,deep)])
-    oval('Chin',9.12,0,.979,.96,.51,.319,'FFF1AF',5)
-    oval('Muzzle',9.34,0,1.31,.8,.573,.342,MINT,6)
-    oval('Nose',9.88,0,1.52,.338,.527,.25,jade)
-    eye(8.96,.667,1.82,.359)
-    for s in SIDES:
-        oval('Nostril',10.01,s*.39,1.686,.096,.061,.067,INK)
-        plume('Brow',[(9.26,.37,1.95,.03,.03),(8.86,.49,2.123,.112,.105),
-                      (8.54,.77,2.14,.098,.109),(8.19,1.04,2.11,.006,.006)],[(0,GOLD),(1,LEMON)],s)
-        line([(8.87,1.205,s*.72),(9.27,1.11,s*.53),(9.82,1.14,s*.44),(10.03,1.23,s*.25)],INK,.048)
-        leaf('Beard',[(9.64,.85,.087),(9.38,.44,.119),(9.04,.28,.081),(8.83,-.02,.006)],flame,.25*s,.86)
-        plume('Whisker',[(9.91,.48,1.39,.053,.049),(10.38,.93,1.04,.052,.051),
-                         (10.02,1.51,.43,.045,.042),(9.14,1.79+s*.136*sin(phase-.6),.15,.038,.037),
-                         (8.34,2.14+s*.29*sin(phase-1.2),.16,.026,.025),
-                         (8.09+.17*cos(phase-1.7),2.42+s*.46*sin(phase-1.7),.28,.007,.007)],LEMON,s)
-    # The antlers move rigidly with the skull, the long whiskers lag behind.
-    pivot=Vector((8.05,0,1))
-    turn=Matrix.Rotation(.087*sin(phase),3,'Z')
-    for obj in set(col.objects)-body_parts:
-        obj.location=pivot+turn@(obj.location-pivot)+Vector((0,.144*sin(phase),0))
-        obj.rotation_euler=(turn@obj.rotation_euler.to_matrix()).to_euler()
+def shenlong():
+    from shenlong import sculpt
+    sculpt(col, root, shader)
+
 
 def kun():
     lapis='22338A'; purple='673CBB'; cyan='21E6EF'; frost='9DFFEF'
@@ -669,7 +571,7 @@ def peng():
 
 def group_details(slug):
     # Join repeated markings by type. Linked selections remain editable islands.
-    groups={'frog':['Web','Toe','Freckle'],'jiaolong':['Scale','Scute']}
+    groups={'frog':['Web','Toe','Freckle']}
     for prefix in groups.get(slug,[]):
         pieces=[o for o in root.children if o.name.split('.')[0]==prefix]
         with bpy.context.temp_override(active_object=pieces[0],selected_editable_objects=pieces):
@@ -678,9 +580,9 @@ def group_details(slug):
 
 def finish(records):
     # Centers and caption rows in pixels on a single orthographic plate.
-    width,height,ppu=4300,2200,100
+    width,height,ppu=5700,2200,100
     positions=[(220,410,580),(575,410,580),(1000,410,580),(1510,410,580),
-               (470,915,1160),(1330,915,1160),(930,1645,2040),(3060,1120,2040)]
+               (930,915,1160),(930,1645,2040),(2730,1120,2040),(4570,1120,2040)]
     for data,collection,(x,z,label) in zip(records,scene.collection.children,positions):
         half_width=data['length']*ppu/2
         half_height=data['height']*ppu/2
@@ -695,7 +597,6 @@ def finish(records):
         folder=Path(tmp)
         (folder/'index.json').write_text(json.dumps(records,ensure_ascii=False))
         render(folder/'plate.png',(0,0,0),width/ppu,width,height)
-        expose_reference('side',folder/'plate.png')
         subprocess.run([os.environ.get('FISH_PYTHON','/usr/bin/python3'),str(Path(__file__).with_name('sheets.py')),
                         str(folder),str(OUT)],check=True)
     scene.render.filepath='//../renders/plate.png'
@@ -750,7 +651,7 @@ def build():
     # changes rounding in Cycles, so preserve the established world coordinates.
     sprite_centers={
         'tadpole':(-16.14,6.12), 'frog':(-13.59,6.12), 'goldfish':(-10.70,6.12),
-        'shark':(-2.72,6.12), 'whale':(-13.57,1.57), 'jiaolong':(-5.02,1.57),
+        'shark':(-2.72,6.12), 'whale':(-13.57,1.57), 'shenlong':(0,0),
         'kun':(-8.89,-5.18), 'peng':(0,0),
     }
     for i,slug in enumerate(IDS):

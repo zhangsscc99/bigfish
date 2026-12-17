@@ -21,16 +21,13 @@ COUNT, FPS = 36, 20
 SWIMMERS = tuple(model.IDS)
 
 
-def create(slug, phase=0):
+def create(slug):
     model.current = slug
     model.col = bpy.data.collections.new(slug)
     model.scene.collection.children.link(model.col)
     model.root = bpy.data.objects.new(slug, None)
     model.col.objects.link(model.root)
-    if slug == 'jiaolong':
-        model.jiaolong(phase)
-    else:
-        getattr(model, slug)()
+    getattr(model, slug)()
     model.group_details(slug)
     bpy.context.view_layer.update()
 
@@ -189,19 +186,29 @@ def pose_fish(meshes, slug, phase):
 
 
 def sequence(slug):
+    # High fixed sampling avoids non-repeatable GPU denoising on the fine relief.
+    cycles = model.scene.cycles
+    cycles.samples = 256 if slug == 'shenlong' else 12
+    cycles.use_denoising = cycles.use_adaptive_sampling = slug != 'shenlong'
+    if slug == 'shenlong' and os.getenv('FISH_METAL') == '1':
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = 'METAL'
+        prefs.refresh_devices()
+        for device in prefs.devices:
+            device.use = device.type == 'METAL'
+        model.scene.cycles.device = 'GPU'
+    else:
+        model.scene.cycles.device = 'CPU'
     create(slug)
-    scale = lock_camera()
-    if slug != 'jiaolong':
-        meshes = list(rest_meshes())
+    lock_camera()
+    meshes = list(rest_meshes())
     with tempfile.TemporaryDirectory() as folder:
         check = Path(folder) / 'wrap.png'
         for i in range(COUNT + 1):
             phase = tau * i / COUNT
-            if slug == 'jiaolong':
-                if i:
-                    clear_pose()
-                    create(slug, phase)
-                    model.root.scale = (scale,) * 3
+            if slug == 'shenlong':
+                from shenlong import animate
+                animate(meshes, phase)
             else:
                 pose_fish(meshes, slug, phase)
             path = OUT / f'{slug}-swim-{i+1:02d}.png' if i < COUNT else check
@@ -219,7 +226,6 @@ if __name__ == '__main__':
     model.setup()
     configure_camera()
     model.scene.render.resolution_x = model.scene.render.resolution_y = TOP_SIZE
-    model.scene.cycles.samples = 12
     for slug in selected:
         if slug not in SWIMMERS:
             raise ValueError(slug)

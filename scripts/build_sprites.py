@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import sys
 from pathlib import Path
 from PIL import Image
@@ -31,16 +30,10 @@ VIRTUAL_CENTER = VIRTUAL_SIZE // 2  # 512
 FRAME_COUNT = 36
 MAX_SHEET_DIM = 3840  # Keep well below mobile 4096 GPU texture limits
 
-STAGES = [
-    (1, "tadpole", "蝌蚪", 1.00),
-    (2, "frog", "青蛙", math.sqrt(2)),
-    (3, "goldfish", "金鱼", 2.00),
-    (4, "shark", "鲨鱼", 4.00),
-    (5, "whale", "鲸鱼", 4.0 * math.sqrt(2)),
-    (6, "jiaolong", "蛟龙", 8.00),
-    (7, "kun", "鲲", 8.0 * math.sqrt(2)),
-    (8, "peng", "鹏", 14.70),
-]
+sys.path.insert(0, str(ROOT / "scripts/blender"))
+from stages import STAGES as ART_STAGES
+
+STAGES = [(i, *stage) for i, stage in enumerate(ART_STAGES, 1)]
 
 
 def load_half_scale(path: Path) -> Image.Image:

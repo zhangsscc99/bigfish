@@ -10,7 +10,6 @@ tmp,out=map(Path,sys.argv[1:])
 data=json.loads((tmp/'index.json').read_text())
 sys.dont_write_bytecode=True
 from stages import IDS, NAMES, PENG_FRAME_SCALE
-from plates import read_plate
 ivory='#F2FBFA'
 gold='#FFD383'
 aqua='#87D7DE'
@@ -61,7 +60,7 @@ def heading(pen,w,tag):
     pen.line((90,233,w-90,233),fill=rule,width=2)
 
 def plate():
-    layer=read_plate(tmp/'plate.png',1820)
+    layer=Image.open(tmp/'plate.png').convert('RGBA')
     im=ocean(*layer.size)
     im.paste(layer,mask=layer.getchannel('A'))
     pen=ImageDraw.Draw(im)
@@ -71,7 +70,7 @@ def plate():
     pen.line((1820,290,1820,2090),fill=rule,width=2)
     for i,row in enumerate(data):
         label(pen,*row['label'],i)
-    for x in (2410,3710):
+    for x in (2250,3210,4020,5120):
         pen.line((x-111,2040,x+111,2040),fill=rule,width=2)
         pen.polygon([(x,2029),(x-9,2040),(x,2051),(x+9,2040)],fill=gold)
     im.save(out/'contact-sheet.png')

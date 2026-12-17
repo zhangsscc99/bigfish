@@ -23,9 +23,9 @@ STAGES = (
     ('goldfish', '金鱼', 2.0),
     ('shark', '鲨鱼', 4.0),
     ('whale', '鲸鱼', 4*sqrt(2)),
-    ('jiaolong', '蛟龙', 8.0),
     ('kun', '鲲', KUN_LENGTH),
     ('peng', '鹏', PENG_LENGTH),
+    ('shenlong', '神龙', PENG_LENGTH * GROWTH_LIMIT),
 )
 IDS, NAMES, LENGTHS = zip(*STAGES)
 
