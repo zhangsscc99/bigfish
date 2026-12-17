@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>大鱼吞噬进化 · 扶摇出海</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="大鱼吞噬进化游戏画布"></canvas>
+
+      <!-- Minimalist top HUD (playing / freeroam) -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-left">
+          <div class="stage-pill">
+            <span id="hud-stage-num" class="stage-num">第 1 阶</span>
+            <span id="hud-stage-name" class="stage-name">蝌蚪</span>
+          </div>
+          <span id="hud-next-hint" class="next-hint">→ 青蛙</span>
+        </div>
+
+        <div class="hud-progress-wrap">
+          <div class="xp-bar-track">
+            <div id="hud-xp-fill" class="xp-bar-fill" style="width: 0%"></div>
+          </div>
+          <div id="hud-xp-text" class="xp-text">0 / 40</div>
+        </div>
+
+        <div class="hud-right">
+          <span id="hud-eaten" class="hud-stat">吞 0</span>
+          <span id="hud-time" class="hud-stat">00:00</span>
+          <button
+            id="btn-mute"
+            class="icon-btn"
+            type="button"
+            title="音效开关"
+            aria-label="音效开关"
+          >
+            🔊
+          </button>
+        </div>
+      </header>
+
+      <!-- Start Overlay -->
+      <section id="overlay-title" class="overlay">
+        <div class="card">
+          <div class="eyebrow">扶摇出海 · 俯视无限海面</div>
+          <h1 class="title">大鱼吞噬进化</h1>
+          <div class="chain-strip" aria-label="八阶进化链">
+            <span>蝌蚪</span><i>→</i><span>青蛙</span><i>→</i><span>金鱼</span><i>→</i>
+            <span>鲨鱼</span><i>→</i><span>鲸鱼</span><i>→</i><span>蛟龙</span><i>→</i>
+            <span>鲲</span><i>→</i><span class="gold">鹏</span>
+          </div>
+          <p class="desc">
+            方向键八向游动 · 只能看到当前海面<br />
+            吞噬<strong>同阶与低阶</strong>生物积累经验，躲避<strong>高阶</strong>巨兽，终化大鹏
+          </p>
+          <p class="hint-sub">海面边缘出现红色暗涌警报时，表示有高阶生物正从该方向游来</p>
+          <button id="btn-start" class="btn-primary" type="button">开始游戏</button>
+          <div class="key-hint">键盘方向键 ↑ ↓ ← → 或触屏方向盘操控</div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="card card-danger">
+          <div class="eyebrow danger-text">止步深海</div>
+          <h2 id="go-killer" class="title-sm">被【鲨鱼】吞噬</h2>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">达到阶段</div>
+              <div id="go-stage" class="stat-value">第 1 阶 · 蝌蚪</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">存活时间</div>
+              <div id="go-time" class="stat-value">00:00</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">吞噬数量</div>
+              <div id="go-eaten" class="stat-value">0 只</div>
+            </div>
+          </div>
+          <button id="btn-restart" class="btn-primary" type="button">重新开始</button>
+          <div class="key-hint">按 Enter 或 Space 快速重开</div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true">
+        <div class="card card-gold">
+          <div class="eyebrow gold-text">扶摇直上九万里</div>
+          <h2 class="title-sm">化鹏通关</h2>
+          <p class="desc">你已从一尾小蝌蚪历经八阶蜕变，终成振翼沧溟的鲲鹏！</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">终阶形态</div>
+              <div class="stat-value gold-text">第 8 阶 · 鹏</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">通关耗时</div>
+              <div id="vic-time" class="stat-value">00:00</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">吞噬数量</div>
+              <div id="vic-eaten" class="stat-value">0 只</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-vic-restart" class="btn-primary" type="button">再来一局</button>
+            <button id="btn-vic-continue" class="btn-secondary" type="button">继续遨游</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile 8-way Virtual Directional Pad -->
+      <div id="touch-dpad" class="touch-dpad hidden" aria-label="虚拟方向键">
+        <div class="dpad-ring">
+          <span class="dpad-arrow dpad-up">▲</span>
+          <span class="dpad-arrow dpad-down">▼</span>
+          <span class="dpad-arrow dpad-left">◄</span>
+          <span class="dpad-arrow dpad-right">►</span>
+          <div id="dpad-knob" class="dpad-knob"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
