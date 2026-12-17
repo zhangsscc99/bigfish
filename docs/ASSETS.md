@@ -4,30 +4,44 @@
 
 [俯视八格放大细览](../assets/renders/top-detail-sheet.png) · [侧视同尺度总览](../assets/renders/contact-sheet.png) · [侧视细览](../assets/renders/detail-sheet.png) · [鲲的斜侧图](../assets/renders/hero-3q.png) · [Blender 场景](../assets/blender/bigfish-assets.blend)
 
-[鲲鹏静帧与动画对照](../assets/renders/top-scale-compare.png) · [八阶同步动图](../assets/renders/anim/anim-preview.gif) · [动画规格、逐阶预览与重建](ANIM.md)
+[鲲、鹏、神龙体长对照](../assets/renders/top-scale-compare.png) · [八阶同步动图](../assets/renders/anim/anim-preview.gif) · [循环规格与验收](ANIM.md)
 
-## 俯视体长与统一画布
+**蝌蚪 → 青蛙 → 金鱼 → 鲨鱼 → 鲸鱼 → 鲲 → 鹏 → 神龙**。原第六阶移到鹏之后，改名神龙，旧模型与序列已移除。新场景在独立的 `08 神龙 · shenlong` 集合中保存全新网格。前五阶与鲲、鹏的单图和动画 PNG 沿用 `e794507` 的文件，鲲、鹏单图分别由 07、08 改为 06、07。
 
-**鹏的体长是鲲的 1.30 倍。** 在 [静帧与第 28 帧对照图](../assets/renders/top-scale-compare.png) 的两行中，鲲均为 1132 px，鹏均为 1470 px。实测 1470 ÷ 1132 = 1.29859，和 1.30 的相对偏差为 0.11%。对照图以原图的 50% 排版，标注的是原图读数。
+## 神龙造型与参考
 
-全部八张俯视静帧和 288 张动画帧都是 **2048 × 2048、8 位 RGBA 透明 PNG**。正交相机沿 −Z 俯拍，+X 朝右，视野宽 20.48 个世界单位，即 **100 px / 世界单位**。旧版逐阶适配 1024 方框，鹏还缩至原画面中尺寸的 64.97%，单帧看不出实际体长差。现在相机不再随物种或姿态改变视野。
+- [图一 · 配色](reference/shenlong/ref1-colors.jpg) 的深色鳞身在转折处才见铜光，象牙白的腹面和须角把剪影提亮。长鬃由深绯转朱砂，穿插少量奶金色的长绺。取这三组色彩关系，省去红日、云山和背景。
+- [图二 · 雕塑](reference/shenlong/ref2-pose.jpg) 用大弯的长躯衬托回探的龙首。后掠分杈角、高眉和露齿的上下颌构成侧影。近看还有密排的切片鳞、折角回纹与张握的钩爪。
+- 从零搭建第八阶，沿用前五阶，鲲、鹏顺次移至第六、七阶。让脊柱在水平面连续反弯，头骨绕吻部轴线侧翻，使正上方也能看到口腔、獠牙与眼神。两图只作观察，未参与贴图、背景或渲染合成。
 
-鹏的静态翼展约 18.854 单位。36 个飞行姿态中，第 07 帧展开最宽，网格跨度约 19.273 单位。按 100 px / 单位并给两侧各留至少 20 px，画布边长至少需要 ⌈19.273 × 100 + 40⌉ = 1968 px。取 2048 px 后，理论单侧余量约 60.4 px。第 07 帧实测含抗锯齿边缘的翼展为 1928 px，上下各余 60 px。所有帧按静态网格中心定位，透明边距的实测值见 [循环验收](ANIM.md)。
+[神龙俯视原图](../assets/renders/top-08-shenlong.png) · [侧视](../assets/renders/stage-08-shenlong.png) · [腾跃预览](../assets/renders/anim/shenlong-swim-preview.gif) · [建模与动作脚本](../scripts/blender/shenlong.py)
 
-| 阶序 | 体长倍率 | 模型投影（px） | 静帧实测（px） | 静帧最小边距（px） |
-| --- | ---: | ---: | ---: | ---: |
-| 01 蝌蚪 | 1.00× | 100.00 | 100 | 973 |
-| 02 青蛙 | 1.41× | 141.42 | 142 | 952 |
-| 03 金鱼 | 2.00× | 200.00 | 199 | 923 |
-| 04 鲨鱼 | 4.00× | 400.00 | 399 | 823 |
-| 05 鲸鱼 | 5.66× | 565.69 | 566 | 740 |
-| 06 蛟龙 | 8.00× | 800.00 | 799 | 623 |
-| 07 鲲 | 11.31× | 1131.37 | 1132 | 457 |
-| 08 鹏 | 14.70× | 1470.00 | 1470 | 81 |
+沿空间曲线等弧长布置 73 排鳞甲，每排 21 片。盾形鳞有凸脊、斜边和暗色根部。躯干沿脊线扭转，双侧嵌金回纹与分节腹甲随弯曲露出。头部两侧各有一支多杈角，卷鼻下引出两根长须。眼窝里分层嵌入发光虹膜、竖瞳和高光。前肢抬起，后肢向外蹬，每足四趾，指甲末端内钩。深色爪尖用 `#080910`，反光边用 `#DE9A4D`。鬃毛由 `#501123`、`#8B101A`、`#C72119` 过渡至 `#F94A21`，穿插 `#FFEBC0`。角尖用 `#FFF4D4`。
 
-[体长表](../scripts/blender/stages.py)按静止姿态下全部网格的 X 轴跨度定义体长，计入须、趾和尾羽。鹏量尾羽到喙尖，翼展沿 Y 轴。鲲长 8√2，乘 1.3 后向下取两位小数，鹏长 14.70，模型比为 1.29931。模型投影用未舍入的体长乘 100。PNG 用 [Alpha ≥ 128 的最左至最右像素列](../scripts/blender/sprites.py) 计宽，含两端。抗锯齿使读数和几何投影相差约 1 px。检查裁切时用更严格的 Alpha > 0。
+## 俯视体长、模型与颜色
 
-**显示时**让全部原图共用同一个画布显示尺寸和中心锚点 (1024, 1024)。原尺寸显示即为每单位 100 px。若要每单位显示 25 px，则所有原图统一缩至 512 × 512。勿重复乘体长倍率或按每张非透明区域分别缩放。裁透明边时需保留原锚点偏移。
+俯视单图和 288 张动画帧均为 **2048 × 2048、8 位透明 RGBA PNG**。正交相机从 +Z 看向 −Z，头朝 +X。视野宽 20.48 单位，**100 px / 世界单位**。锚点固定在 **(1024, 1024)**。显示时八种画布共用同一缩放比例。若裁掉透明区，保留相对于原锚点的偏移。
+
+| 阶序与俯视图 | 侧视与 slug | 体长倍率 | 几何投影 px | 实测 px | 最小边距 px | 网格件数 / 面数 | 顶点色选样 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [01 蝌蚪](../assets/renders/top-01-tadpole.png) | [tadpole](../assets/renders/stage-01-tadpole.png) | 1.00× | 100.00 | 100 | 973 | 29 / 14,106 | `#17294F` `#208BD6` `#57FADB` |
+| [02 青蛙](../assets/renders/top-02-frog.png) | [frog](../assets/renders/stage-02-frog.png) | 1.41× | 141.42 | 142 | 952 | 30 / 26,030 | `#088958` `#27B666` `#98E53B` |
+| [03 金鱼](../assets/renders/top-03-goldfish.png) | [goldfish](../assets/renders/stage-03-goldfish.png) | 2.00× | 200.00 | 199 | 923 | 42 / 26,748 | `#F33C17` `#FFB52D` `#FFF3C5` |
+| [04 鲨鱼](../assets/renders/top-04-shark.png) | [shark](../assets/renders/stage-04-shark.png) | 4.00× | 400.00 | 399 | 823 | 49 / 83,146 | `#274660` `#86AEC5` `#F1FDFF` |
+| [05 鲸鱼](../assets/renders/top-05-whale.png) | [whale](../assets/renders/stage-05-whale.png) | 5.66× | 565.69 | 566 | 740 | 70 / 34,156 | `#254B9F` `#3785D1` `#92EFF9` |
+| [06 鲲](../assets/renders/top-06-kun.png) | [kun](../assets/renders/stage-06-kun.png) | 11.31× | 1131.37 | 1132 | 457 | 146 / 82,256 | `#22338A` `#21E6EF` `#FFB52D` |
+| [07 鹏](../assets/renders/top-07-peng.png) | [peng](../assets/renders/stage-07-peng.png) | 14.70× | 1470.00 | 1470 | 81 | 150 / 121,404 | `#AE2540` `#FF9820` `#FFDA38` |
+| [08 神龙](../assets/renders/top-08-shenlong.png) | [shenlong](../assets/renders/stage-08-shenlong.png) | 19.11× | 1911.00 | 1911 | 68 | 64 / 244,824 | `#27252A` `#B67C40` `#FFE29B` |
+
+[体长表](../scripts/blender/stages.py)按静态网格的水平跨度计长，包含尾、须、爪与羽尖。鲲为 8√2，鹏为其 1.3 倍向下取至两位小数，神龙为 **14.70 × 1.3 = 19.11**。[测量脚本](../scripts/blender/sprites.py)取 Alpha ≥ 128 的最左到最右列，含两端。抗锯齿造成约 1 px 舍入差。静帧实测 **1470 ÷ 1132 = 1.29859**，**1911 ÷ 1470 = 1.30000**。边距按 Alpha > 0 计算。
+
+面数按 Blender 多边形计，包含端盖。每阶集合内的同名空物体控制整体位置和比例。在材质预览中查看 `Pigment` 顶点色。重复鳞片、指节等按类型合并为网格，在编辑模式下可用 L 选中独立连通块。场景保存静态造型，逐帧动作由脚本从静态坐标计算。
+
+## 图鉴与其他视角
+
+- 俯视主图 5960 × 2820，将八张正交单图按原尺寸排入同一张图。标尺长 400 px。俯视细览 3960 × 1995，相邻两阶共用一个倍率，跨组请用主图量尺。
+- 侧视 `stage-*.png` 沿用独立取景的 1024 × 1024 透明图。侧视总览 5700 × 2200，由 Blender 同尺度渲染，侧视细览 3580 × 1625。鲲的斜侧图 1800 × 1300。
+- [三阶体长对照](../assets/renders/top-scale-compare.png) 为 2820 × 2490，上下两排采用 50% 等比缩放，标注原图像素。下排取同步第 28 帧，摆尾引起的水平投影变化见 [动画表](ANIM.md)。
 
 ## 鲨鱼的俯视轮廓
 
@@ -41,47 +55,19 @@
 
 照片只用于观察轮廓。所有鳍面、牙齿和色带由 Blender 网格与顶点色生成。背鳍与尾鳍的倾角是为了让手机上也能看见轮廓而做的造型取舍。
 
-## 图鉴与其他视角
-
-- [俯视主图](../assets/renders/top-contact-sheet.png) 为 4560 × 3540，和原始俯视帧同为每单位 100 px。右上角标尺全长 400 px，即一条鲨鱼。该图重新生成后与上版相同。
-- [俯视细览](../assets/renders/top-detail-sheet.png) 为 3960 × 1995，只为放大检查细节。01/02、03/04、05/06、07/08 四组各自共用一个倍率，跨组量尺请用主图。鲲与鹏同组。
-- 侧视交付沿用上版。八张 `stage-*.png` 为 1024 × 1024 独立取景，侧视总览为 4300 × 2200、每单位 100 px，侧视细览为 3580 × 1625。鲲另有 1800 × 1300 的透明斜侧图。可编辑场景、造型、材质与动作均未改动。
-
-## 逐阶改动
-
-旧版 [d60b25b](https://github.com/zhangsscc99/bigfish/tree/rollback-topview-v1) 以侧面造型为主。俯视版将眼眶和高光一起向上转，让眼睛从头顶和侧面都能看见。尾鳍、四肢和羽毛改用沿水平曲线展开的截面，宽度、厚度与高度可分别调整。两套相机使用同一组网格。
-
-| 阶序与单图 | 体长 | 原俯视问题 | 新造型 | 网格件数 / 面数 |
-| --- | ---: | --- | --- | ---: |
-| 01 蝌蚪 [俯视](../assets/renders/top-01-tadpole.png) · [侧视](../assets/renders/stage-01-tadpole.png) | 1.00 × | 尾膜只剩细线 | 加宽湖蓝弯尾，深色尾芯顺弧线转折，圆头两侧加薄荷色斑点。 | 29 / 14,106 |
-| 02 青蛙 [俯视](../assets/renders/top-02-frog.png) · [侧视](../assets/renders/stage-02-frog.png) | 1.41 × | 前肢藏在头下，后趾重叠 | 左右髋部对齐，四肢向外折，分开十二枚黄趾，背部加深绿斑。 | 30 / 26,030 |
-| 03 金鱼 [俯视](../assets/renders/top-03-goldfish.png) · [侧视](../assets/renders/stage-03-goldfish.png) | 2.00 × | 八瓣扇尾叠成窄条 | 尾瓣向两边由内到外错开，金色胸鳍外展，朱红背上点缀奶白鳞斑。 | 42 / 26,748 |
-| 04 鲨鱼 [俯视](../assets/renders/top-04-shark.png) · [侧视](../assets/renders/stage-04-shark.png) | 4.00 × | 头和尾鳍过宽，牙圈抢眼 | 收尖吻部，拉开三角背鳍与后掠胸鳍，做窄尾柄和竖向月牙尾。 | 49 / 83,146 |
-| 05 鲸鱼 [俯视](../assets/renders/top-05-whale.png) · [侧视](../assets/renders/stage-05-whale.png) | 5.66 × | 胸鳍贴身，眼睛被宽额遮挡 | 拉开圆弧胸鳍与鲸尾，抬高眼位，用冰蓝斑点勾勒钴蓝背部。 | 70 / 34,156 |
-| 06 蛟龙 [俯视](../assets/renders/top-06-jiaolong.png) · [侧视](../assets/renders/stage-06-jiaolong.png) | 8.00 × | 固定姿态无法连续游动 | S 形脊柱带动鳞片、鬃毛、四爪和五瓣尾扇。 | 93 / 95,246 |
-| 07 鲲 [俯视](../assets/renders/top-07-kun.png) · [侧视](../assets/renders/stage-07-kun.png) | 11.31 × | 双叶尾重合，翼鳍压在一起 | 展开金边双叶尾与分层翼鳍，青色流线和金色星纹沿背部曲面排列。 | 146 / 82,256 |
-| 08 鹏 [俯视](../assets/renders/top-08-peng.png) · [侧视](../assets/renders/stage-08-peng.png) | 14.70 × | 覆羽拥挤，冠羽轮廓被遮 | 赤金双翼、五支冠羽、金色羽轴和首尾呼应的青碧眼斑。 | 150 / 121,404 |
-
-件数按合并重复斑点等细节后的网格对象计算，面数为含端盖的 Blender 多边形数。每阶一个集合，可移动同名空物体来调整整组。材质预览或渲染模式可查看 `Pigment` 顶点颜色。编辑模式下可用 L 选择单个相连部件。场景保存八阶静态造型。动画由脚本按相位生成网格并逐帧渲染，无需骨骼。
-
 ## 重建
 
-在仓库根目录运行。验证环境为 macOS、Blender 4.5.3 LTS、Cycles、Pillow 11.3.0 和系统字体 Songti SC、Hiragino Sans GB、Avenir Next。排版默认使用 `/usr/bin/python3`，也可用环境变量 `FISH_PYTHON` 指定已安装 Pillow 的解释器。无外部贴图依赖。
+在仓库根目录运行。验证环境为 macOS、Blender 4.5.3 LTS、Cycles、Blender 自带 NumPy、Pillow 11.3.0，以及系统字体 Songti SC、Hiragino Sans GB、Avenir Next。排版默认使用 `/usr/bin/python3`，可用 `FISH_PYTHON` 指定已安装 Pillow 的解释器。模型无外部贴图依赖。
 
-### 从零重建场景、静帧和全部动画
-
-[总览合成脚本](../scripts/blender/plates.py)用同一正交相机渲染两次。左侧七阶取自还原上版光照条件的参考帧，右侧取自新体长的鹏，避免整图降噪改变其他七阶的像素。参考帧只在临时目录生成，场景保存的是 14.70× 的鹏。
-
-[建模脚本](../scripts/blender/build.py)会覆盖同名场景和渲染图，手工修改前请另存副本。脚本生成八阶模型、侧视图及斜侧图，调用 [侧视排版脚本](../scripts/blender/sheets.py)，保存侧视场景，再自动完成俯视渲染和排版。[动画脚本](../scripts/blender/swim.py)独立建模并输出 288 张透明帧、八套 GIF 和帧联系表、单行总览、同步动图与鲲鹏对照图。只需静帧时省略第二条命令。
+[建模入口](../scripts/blender/build.py)写入侧视单图与图鉴、斜侧图、场景和全部俯视图。命令会覆盖同名文件。若需保留原 PNG 字节，请在独立目录重建并选择性取回新产物，Blender 直接输出的 PNG 可能含时间等元数据。
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/blender/build.py
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/blender/swim.py
+B=/Applications/Blender.app/Contents/MacOS/Blender
+"$B" --background --python-exit-code 1 --python scripts/blender/build.py
+FISH_METAL=1 "$B" --background --python-exit-code 1 --python scripts/blender/swim.py
 ```
 
-### 只重渲俯视图
-
-[俯视脚本](../scripts/blender/top.py)从已有场景读取八个集合，校验体长后，在内存中调整相机、光照和位置。建模时在各阶空物体上保存单图渲染坐标 `top_origin`，避免总览重新排位导致单图像素出现舍入差异。此命令仅写入八张俯视单图、俯视总览及俯视细览，不覆盖场景或侧视图。有完整动画帧时再运行排版命令，刷新包含关键帧的对照图和动画总览。
+仅从已保存场景重新输出俯视图时使用以下命令。相机以各阶的 `top_origin` 还原单图取景，场景文件保持原样。第二条命令要求八套动画齐全。
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background assets/blender/bigfish-assets.blend --python-exit-code 1 --python scripts/blender/top.py

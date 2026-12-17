@@ -3,21 +3,19 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stages import STAGES, LENGTHS, PENG_FRAME_SCALE, TOP_PPU as PPU, TOP_SIZE, TOP_SPAN
-from plates import expose_reference, read_plate
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets/renders'
-WIDTH, HEIGHT = 4560, 3540
+WIDTH, HEIGHT = 5960, 2820
 # Centre of each specimen and caption baseline in image coordinates.
 LAYOUT = [
     (254, 520, 760), (674, 520, 760), (1120, 520, 760), (1680, 520, 760),
-    (548, 1320, 1690), (1512, 1320, 1690),
-    (1030, 2600, 3360), (3300, 1780, 3360),
+    (1030, 1110, 1405), (1030, 2070, 2670),
+    (2900, 1420, 2560), (4800, 1420, 2560),
 ]
 
 
@@ -95,23 +93,11 @@ def render_top():
                TOP_SPAN, TOP_SIZE, TOP_SIZE)
         group.hide_render = True
 
-        # Translate whole groups only. Preserve original scale and pose.
-        root = next(obj for obj in group.objects if obj.type == 'EMPTY')
-        target = Vector(((x - WIDTH / 2) / PPU, (HEIGHT / 2 - y) / PPU, 0))
-        root.location += target - center
-
-    for group in groups:
-        group.hide_render = False
-    with tempfile.TemporaryDirectory() as tmp:
-        plate = Path(tmp) / 'plate.png'
-        expose(plate, Vector((0, 0, 0)), WIDTH / PPU, WIDTH, HEIGHT)
-        expose_reference('top', plate)
-        # Pillow lives in the same external Python environment as sheets.py.
-        subprocess.run([os.environ.get('FISH_PYTHON', '/usr/bin/python3'),
-                        __file__, '--typeset', str(plate), *labels], check=True)
+    subprocess.run([os.environ.get('FISH_PYTHON', '/usr/bin/python3'),
+                    __file__, '--typeset', *labels], check=True)
 
 
-def typeset(plate, labels):
+def typeset(labels):
     """Deep water, engraved currents and the two scales of the field guide."""
     from math import cos, exp, pi, sin
     from random import Random
@@ -161,7 +147,7 @@ def typeset(plate, labels):
                     pts.append((x if direction==1 else w-x,y))
                 pen.line(pts,fill=(55,180,214,66 if j%6==0 else 32),width=2)
         if overview:
-            radii = (547, round(1100 * PENG_FRAME_SCALE))
+            radii = (round(1100 * PENG_FRAME_SCALE), 875)
             for (x,y,_),r,color in zip(LAYOUT[-2:],radii,[(109,221,228),(255,202,134)]):
                 for radius,alpha in [(r,55),(r+21,29),(.74*r,26)]:
                     pen.ellipse((x-radius,y-radius,x+radius,y+radius),outline=(*color,alpha),width=2)
@@ -225,10 +211,12 @@ def typeset(plate, labels):
 
     im=water(WIDTH,HEIGHT,True)
     header(im,True)
-    with read_plate(plate, 2000) as layer:
-        place(im,layer)
+    # Compose the actual full-resolution sprites at 1:1, preserving every contour.
+    for i, (x, y, _) in enumerate(LAYOUT):
+        with sprite(OUT / f'top-{i+1:02d}-{STAGES[i][0]}.png', pack=True)[0] as src:
+            place(im, src, x-TOP_SIZE//2, y-TOP_SIZE//2)
     pen=ImageDraw.Draw(im,'RGBA')
-    for y in (920,1860):
+    for y in (840,1510):
         pen.line((94,y,1966,y), fill=(132,223,221,50), width=2)
         star(pen,1030,y,10,(155,223,217,162))
     for i,(x,_,y) in enumerate(LAYOUT):
@@ -243,15 +231,15 @@ def typeset(plate, labels):
     pen.line((94, 1100, 3866, 1100), fill=(132,223,221,75), width=2)
     # Magnify adjacent pairs together. The last pair keeps its 1.30 ratio.
     for i in range(len(labels)):
-        path, = OUT.glob(f'top-{i+1:02d}-*.png')
+        path = OUT / f'top-{i+1:02d}-{STAGES[i][0]}.png'
         x,y=540+960*(i%4),600+835*(i//4)
-        with sprite(path, pack=True)[0] as src:
+        with sprite(path)[0] as src:
             left, _, right, _ = body_bounds(src)
             print(f'{path.name}: {right-left} px', flush=True)
             if abs(right-left - LENGTHS[i]*PPU) > 2:
                 raise ValueError(f'Unexpected projected length for {path}')
             tile=src.crop(src.getchannel('A').getbbox())
-            scale = (4, 1.9, .95, .30)[i//2]
+            scale = (4, 1.9, .52, .30)[i//2]
             tile = tile.resize(tuple(round(d*scale) for d in tile.size), Image.Resampling.LANCZOS)
             place(im,tile,x-tile.width//2,y-tile.height//2)
         label(im,x,y+360,i)
@@ -260,6 +248,6 @@ def typeset(plate, labels):
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--typeset']:
-        typeset(sys.argv[2], sys.argv[3:])
+        typeset(sys.argv[2:])
     else:
         render_top()

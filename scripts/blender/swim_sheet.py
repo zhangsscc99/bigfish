@@ -45,7 +45,8 @@ def proof(slug, count, fps, check):
     height = h + 62
     sheet = Image.new('RGB', (6*w+106, 164+height*((count+5)//6)), OCEAN)
     pen = ImageDraw.Draw(sheet)
-    pen.text((77, 72), TITLES[slug]+('    ·    俯视飞行' if slug == 'peng' else '    ·    俯视游动'), fill='#FFF5D9',
+    action = {'peng': '俯视飞行', 'shenlong': '俯视腾跃'}.get(slug, '俯视游动')
+    pen.text((77, 72), TITLES[slug]+'    ·    '+action, fill='#FFF5D9',
              font=song(58), anchor='lm')
     pen.text((sheet.width-77, 72), f'{count} FRAMES     /     {fps} FPS     /     {count/fps:.2f} S'
              f'     /     {TOP_SIZE} × {TOP_SIZE}', fill=JADE, font=digits(33), anchor='rm')
@@ -90,26 +91,26 @@ def dimension(pen, left, right, y, color):
 
 
 def combined_preview():
-    """One camera scale across three rows, with Kun and Peng on the same baseline."""
-    side = 704
-    base = Image.new('RGB', (1280, 1320), OCEAN)
+    """One camera scale across three rows, with Peng and Shenlong on the same baseline."""
+    side = 640
+    base = Image.new('RGB', (1280, 1440), OCEAN)
     pen = ImageDraw.Draw(base)
     pen.text((48, 56), '扶摇出海    ·    八阶同尺度', fill='#FFF5D9', font=song(46), anchor='lm')
     pen.text((1232, 56), '36 FRAMES    /    20 FPS    /    1.80 S', fill=JADE,
              font=digits(25), anchor='rm')
     pen.line((48, 105, 1232, 105), fill=GOLD, width=2)
-    for y in (302, 558):
+    for y in (302, 730):
         pen.line((48, y, 1232, y), fill='#23506A', width=2)
     places = [(x, 180, 257) for x in (160, 480, 800, 1120)]
-    places += [(320, 402, 513), (960, 402, 513), (320, 902, 1268), (960, 902, 1268)]
+    places += [(320, 492, 685), (960, 492, 685), (300, 1040, 1392), (940, 1040, 1392)]
     for i, (slug, (x, _, baseline)) in enumerate(zip(IDS, places)):
         pen.text((x-5, baseline), TITLES[slug], fill='#FFF5D9', font=song(32), anchor='rm')
         pen.text((x+18, baseline), f'{LENGTHS[i]:.2f}×', fill=JADE if i < 7 else GOLD,
                  font=digits(26), anchor='lm')
-    pen.text((640, 1268), '1.30×', fill=GOLD, font=digits(35), anchor='mm')
-    pen.line((488, 1268, 558, 1268), fill=JADE, width=2)
-    pen.line((722, 1268, 792, 1268), fill=GOLD, width=2)
-    pen.polygon([(792, 1268), (780, 1261), (780, 1275)], fill=GOLD)
+    pen.text((640, 1392), '1.30×', fill=GOLD, font=digits(35), anchor='mm')
+    pen.line((488, 1392, 558, 1392), fill=JADE, width=2)
+    pen.line((722, 1392, 792, 1392), fill=GOLD, width=2)
+    pen.polygon([(792, 1392), (780, 1385), (780, 1399)], fill=GOLD)
     frames = []
     for index in range(1, 37):
         canvas = base.copy()
@@ -118,9 +119,9 @@ def combined_preview():
                 place(canvas, src, x, y, side)
         frames.append(canvas)
     # One palette across all phases prevents color shimmer.
-    sample = Image.new('RGB', (1280, 1320))
+    sample = Image.new('RGB', (1280, 1440))
     for i in range(16):
-        sample.paste(frames[i*len(frames)//16].resize((320, 330)), (i%4*320, i//4*330))
+        sample.paste(frames[i*len(frames)//16].resize((320, 360)), (i%4*320, i//4*360))
     palette = sample.quantize(256)
     gif = [im.quantize(palette=palette, dither=Image.Dither.NONE) for im in frames]
     gif[0].save(OUT / 'anim-preview.gif', save_all=True, append_images=gif[1:],
@@ -151,21 +152,17 @@ def check_lengths():
 
 
 def compare():
-    """Measure the rest pose and the same phase of both loops on their original canvases."""
-    im = Image.new('RGB', (1800, 2140), OCEAN)
+    """Half-size plates. The dimension rules and ratios use full-resolution pixels."""
+    im = Image.new('RGB', (2820, 2490), OCEAN)
     pen = ImageDraw.Draw(im)
     ivory = '#FFF5D9'
-    pen.text((76, 86), '鲲与鹏    ·    同尺度体长对照', font=song(68), fill=ivory, anchor='lm')
-    pen.text((1724, 84), '1.30×', font=digits(90), fill=GOLD, anchor='rm')
-    pen.line((76, 162, 1724, 162), fill=GOLD, width=3)
-    pen.text((900, 223), '正俯视   /   静帧', font=song(40), fill=ivory, anchor='mm')
-    pen.text((900, 1450), '同步动画   /   第 28 帧', font=song(40), fill=ivory, anchor='mm')
-    for y, gap in ((224, 190), (1452, 245)):
-        for x1, x2 in ((76, 900-gap), (900+gap, 1724)):
-            pen.line((x1, y, x2, y), fill='#335570', width=2)
-    for key, cy, rule in ((None, 755, 1260), (28, 1746, 2028)):
+    pen.text((80, 94), '鲲   ·   鹏   ·   神龙     /     正俯视体长对照', font=song(65), fill=ivory, anchor='lm')
+    pen.text((2740, 94), '14.70  ×  1.30  =  19.11',
+             font=digits(51), fill=GOLD, anchor='rm')
+    pen.line((80, 176, 2740, 176), fill=GOLD, width=3)
+    for key, cy, rule, heading in ((None, 792, 1300, '静帧'), (28, 1930, 2348, '第 28 帧')):
         widths = []
-        for i, cx, color in ((6, 460, JADE), (7, 1340, GOLD)):
+        for i, cx, tint in ((5, 406, JADE), (6, 1230, GOLD), (7, 2220, '#FF9B70')):
             slug = IDS[i]
             path = (OUT / f'{slug}-swim-{key:02}.png' if key else
                     OUT.parent / f'top-{i+1:02}-{slug}.png')
@@ -173,21 +170,24 @@ def compare():
             x, _, r, _ = body_bounds(src)
             widths.append(r-x)
             print(f'{path.name}: {r-x} px, margin {margin} px', flush=True)
-            # Both rows are half-size. Labels always refer to source pixels.
             place(im, src, cx, cy, TOP_SIZE//2)
-            dimension(pen, cx+(x-TOP_SIZE//2)/2, cx+(r-TOP_SIZE//2)/2, rule, color)
-            pen.text((cx-31, rule+53), TITLES[slug], font=song(45), fill=ivory, anchor='rm')
-            pen.text((cx, rule+53), f'{r-x} px', font=digits(44), fill=color, anchor='lm')
-        ratio = widths[1]/widths[0]
-        print(f'Peng/Kun = {ratio:.6f}', flush=True)
-        if abs(ratio / 1.30 - 1) > .01:
-            raise ValueError('Overhead Peng/Kun ratio out of range')
+            dimension(pen, cx+(x-TOP_SIZE//2)/2, cx+(r-TOP_SIZE//2)/2, rule, tint)
+            pen.text((cx-20, rule+58), TITLES[slug], font=song(48), fill=ivory, anchor='rm')
+            pen.text((cx, rule+58), f'{r-x} px', font=digits(47), fill=tint, anchor='lm')
+        a,b,c = widths
+        y = 255 if not key else 1490
+        pen.text((80, y), heading+'    /    原图像素', font=song(46), fill=ivory, anchor='lm')
+        ratios = f'{b} ÷ {a} = {b/a:.5f}×       /       {c} ÷ {b} = {c/b:.5f}×'
+        pen.text((2740, y), ratios, font=digits(51), fill=JADE, anchor='rm')
+        print(ratios, flush=True)
+        if any(abs(r/1.3-1) > .01 for r in (b/a,c/b)):
+            raise ValueError('Unexpected projected growth ratio')
     im.save(OUT.parent / 'top-scale-compare.png')
 
 
 def overview():
     # One representative phase per stage. All thumbnails retain their square framing.
-    keys = (6, 15, 9, 19, 9, 5, 10, 10)
+    keys = (6, 15, 9, 19, 9, 10, 10, 5)
     cell = 384
     plate = Image.new('RGB', (len(IDS)*cell+96, 572), OCEAN)
     pen = ImageDraw.Draw(plate)
