@@ -6,7 +6,7 @@ import json
 import tempfile
 from pathlib import Path
 from math import pi, sin, cos, sqrt, atan2, radians
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from functools import lru_cache
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -162,7 +162,7 @@ def facial(surf,coords,c,r=.035,offset=.01,name='Smile'):
 
 def plume(name,rows,c,side=1,finish='Silk',rim=None):
     """Sweep in plan view. Rows give x, lateral distance, height, half-width and thickness."""
-    n=24
+    n=48 if name=='Primary' else 24
     v=[]; colors=[]
     rr=[sample(rows,i/9) for i in range(9*(len(rows)-1)+1)]
     for i,(x,y,z,w,h) in enumerate(rr):
@@ -173,7 +173,14 @@ def plume(name,rows,c,side=1,finish='Silk',rim=None):
             angle=2*pi*j/n
             offset=max(.001,w)*cos(angle)
             v.append((x-offset*sin(theta),side*y+offset*cos(theta),z+max(.001,h)*sin(angle)))
-            colors.append(mix(base,rgb(rim),abs(cos(angle))**6*.82) if rim else base)
+            pigment=mix(base,rgb(rim),abs(cos(angle))**6*.82) if rim else base
+            if name=='Primary':
+                # Fine gold rachis on both faces, widening into a sunlit tip.
+                t=i/(len(rr)-1)
+                edge=min(1,max(0,(t-.855)*9))
+                rachis=abs(sin(angle))**156*max(0,min(1,8*(t-.48)))
+                pigment=mix(pigment,rgb('FFDB55'),.67*max(rachis,edge))
+            colors.append(pigment)
     mesh(name,'平展扫掠',v,colors,n,finish)
 
 def inlay(surf,name,xy,c,s,r=.04):
@@ -316,49 +323,58 @@ def grouper():
                         (9.88,-.32+off,rad,0),(10.056,-.32+off,.015,0)],color,fat=3.9 if name=='Gape' else 1.48)
 
 def shark():
-    steel='387DB7'; blue='244880'
-    fin=[(0,'6EBACF'),(.48,steel),(.74,blue),(.91,'328BC8'),(1,ICE)]
+    steel='255587'; blue='101E44'
+    fin=[(0,'356D99'),(.4,'193668'),(.7,'0C2049'),(.89,'126392'),(1,'78EEFF')]
     for sign in SIDES:
-        k=1 if sign>0 else .8
-        plume('Sickle',[(2.38,0,0,.18,.19),(1.54,.21,.24*sign,.46,.49),
-                        (1.04,1.01,1.31*sign*k,.34,.38),(.05,2.19,2.76*sign*k,.005,.005)],
+        k=1 if sign>0 else .83
+        plume('Sickle',[(2.46,0,0,.22,.2),(1.65,.25,.31*sign,.5,.48),
+                        (1.23,1.15,1.37*sign*k,.31,.33),(.03,2.63,3.04*sign*k,.005,.005)],
               fin,sign,rim='8DE3FF')
-    leaf('Keel',[(6.54,.49,.44),(6.26,1.23,.75),(5.87,1.98,.51),(5.09,2.99,.009)],fin,fat=.52)
-    leaf('Finlet',[(3.65,.4,.17),(3.26,.73,.25),(2.86,1.13,.005)],fin)
+    leaf('Keel',[(6.63,.68,.54),(6.12,1.51,.87),(5.61,2.34,.49),(4.32,3.18,.004)],fin,fat=.57)
+    leaf('Finlet',[(3.65,.4,.17),(3.26,.73,.25),(2.75,1.13,.005)],fin)
     leaf('Finlet',[(4.19,-.53,.15),(3.84,-.87,.25),(3.33,-1.23,.01)],fin)
-    surf=body([(1.2,0,.21,.18),(2.1,0,.39,.44),(3.72,-.06,.76,.68),(5.88,0,1.33,1.18),
-               (7.46,.04,1.39,1.24),(8.99,.01,.94,.96),(9.85,.11,.37,.46),(10,.12,.03,.03)],
-              [(-1,WHITE),(-.28,'E2FFFF'),(-.22,'77D1EA'),(.05,steel),(.59,'234B8E'),(1,'499ED9')])
+    surf=body([(1.2,0,.21,.18),(2.1,0,.37,.4),(3.72,-.06,.81,.77),(5.88,0,1.44,1.38),
+               (7.46,.04,1.56,1.62),(8.74,.04,1.27,1.48),(9.59,.07,.71,.97),
+               (9.95,.14,.31,.45),(10,.15,.03,.03)],
+              [(-1,WHITE),(-.22,'DDFFFF'),(.02,'BCF5FF'),(.08,'41BADA'),(.19,steel),
+               (.55,'122555'),(.87,'20487E'),(1,'3884B9')])
     for s in SIDES:
-        plume('Hydrofoil',[(6.73,.9,-.32,.28,.22),(6.11,1.58,-1,.51,.47),
-                           (5.47,2.2,-1.69,.39,.37),(4.04,2.87,-2.41,.01,.01)],fin,s,rim='86D6FF')
-    for j in range(3):
-        x=6.75+j*.29
-        for s in SIDES:
-            gill=[(x-.12,.63),(x-.21,.861),(x-.25,1.04)]
+        plume('Hydrofoil',[(6.98,1.04,-.32,.33,.27),(6.13,1.88,-.95,.63,.48),
+                           (5.23,2.58,-1.49,.45,.37),(3.18,3.42,-2.42,.006,.006)],fin,s,rim='86D6FF')
+        plume('Pelvic',[(5.05,.72,-.53,.18,.19),(4.54,1.04,-1.07,.25,.228),
+                        (3.46,1.35,-1.47,.005,.005)],fin,s,rim='78CAFF')
+        for j in range(4):
+            x=6.74+j*.32
+            gill=[(x-.31,.48+j*.05),(x-.37,.85),(x-.31,1.18),(x-.23,1.37)]
             coords=[(u,y,surf.dorsal(u,y)) for u,y in gill]
             coords.extend((u,surf(u,z),z) for u,z in
-                          [(x-.24,.54),(x-.19,.28),(x-.13,.05),(x-.07,-.22),(x-.02,-.54+j*.067)])
-            plume('Gill',[(u,y,z,r,r) for (u,y,z),r in zip(coords,[.006,.039,.04,.04,.037,.038,.031,.004])],INK,s)
-    eye(8.42,.96,.74,.48,'FFAD25')
-    facial(surf,[(7.71,.95),(8.21,.82),(8.64,.58)],blue,.078,.12)
+                          [(x-.18,.56),(x-.11,.31),(x-.02,-.02),(x+.04,-.54+j*.067)])
+            plume('Gill',[(u,y,z,r,r) for (u,y,z),r in zip(coords,[.005,.061,.073,.071,.068,.064,.049,.004])],DARK,s)
+        for j in range(3):
+            x=3.2+.67*j
+            d=surf(x,0)
+            inlay(surf,'Tiger stripe',[(x-.22,.18*d),(x,.63*d),(x+.34,.93*d)],blue,s,.1)
+    eye(8.52,1.31,.72,.488,'FF610B',DARK,50)
     for s in SIDES:
-        pts=[(7.88,-.28,.01),(8.28,-.5,.149),(8.78,-.54,.201),(9.23,-.4,.125),(9.69,-.19,.01)]
-        leaf('Grin',[(x,z,r,s*(surf(x,z)+.044)) for x,z,r in pts],'351B39',fat=.34)
-        for j in range(5):
-            x=8.28+.275*j
-            z=-.409+.029*j
-            d=surf(x,z)+.06-.007*j
-            leaf('Fang',[(x,z,.11,s*d),(x+.02,z-.073,.083,s*(d+.012)),
-                         (x+.045,z-.185,.001,s*(d-.027))],WHITE,fat=.27)
-    for s in SIDES:
-        for j in range(4):
-            x=4.15+.58*j
-            leaf('Tiger stripe',[(x,.72+.12*j,.034,s*surf(x,.72+.12*j)),
-                 (x+.09,.53+.09*j,.092,s*surf(x+.09,.53+.09*j)),
-                 (x+.22,.15+.04*j,.002,s*surf(x+.22,.15+.04*j))],blue,fat=.55)
-        leaf('Pelvic',[(5.26,-.66,.11),(4.85,-1.07,.227),(4.33,-1.5,.005)],fin,s*.59)
-    dots(surf,[(9.57,.19,.073)],INK)
+        plume('Brow',[(7.47,1.41,1.07,.005,.009),(7.95,1.21,1.28,.136,.153),
+                      (8.42,1.025,1.27,.194,.18),(8.89,1.32,.97,.127,.149),
+                      (9.17,1.46,.72,.009,.008)],[(0,steel),(.6,blue),(1,DARK)],s,rim='538CC2')
+        # Follow the snout in plan, with a raised dark gum and a pale lower lip.
+        jaw=[(7.92,1.57,.025,.02,.01),(8.49,1.544,-.245,.232,.224),
+             (9.04,1.376,-.256,.26,.269),(9.55,1.02,-.123,.221,.19),
+             (9.89,.498,.048,.083,.071),(9.93,.19,.062,.016,.016)]
+        plume('Grin',jaw,'2F102C',s)
+        plume('Jaw',[(x,y,z-h*.94,w*.93,h*.41) for x,y,z,w,h in jaw],'D7FAFF',s)
+        for j in range(6):
+            t=.87+j*.506
+            x,y,z,w,h=sample(jaw,t)
+            a,b=sample(jaw,t-.01),sample(jaw,t+.01)
+            angle=atan2(a[1]-b[1],b[0]-a[0])
+            def tooth(q,lift,r):
+                return (x+q*w*sin(angle),z+h*lift,r,s*(y+q*w*cos(angle)))
+            leaf('Fang',[tooth(.44,1.02,.114),tooth(.87,.72,.103),
+                         tooth(1.17,.18,.064),tooth(1.5,-.54,.001)],WHITE,fat=.77)
+        inlay(surf,'Naris',[(9.39,.73),(9.56,.64),(9.65,.54)],DARK,s,.062)
 
 def whale():
     cobalt='254B9F'; violet='3850B5'
@@ -394,13 +410,16 @@ def whale():
                (5.09,1.43,.136),(5.72,1.52,.065),(8.77,1.47,.091),(9.17,1.21,.064)],'81DEF5')
 
 
-def jiaolong():
+def jiaolong(phase=0):
+    phase-=1.18  # Rest with an open S and room for the longest tail sweep.
     jade='0EB694'; deep='04607B'
     flame=[(0,'C44326'),(.46,ORANGE),(.78,GOLD),(1,LEMON)]
-    # A moving frame carries the scales through both bends. Keep the muzzle
-    # level so the swept whiskers frame the head without crossing the neck.
+    # Increasing phase moves each bend towards smaller t (the tail).
+    # Shorten the projection where the lateral slope is steepest.
     def spine(t):
-        return Vector((t,1.28*sin((t-3.62)*1.24)*(.5+.5*cos(pi*min(1,max(0,(t-5.68)/2.33)))),
+        wave=(t-3.62)*1.24+phase
+        strength=.5+.5*cos(pi*min(1,max(0,(t-5.42)/2.52)))
+        return Vector((t-.121*sin(2*wave)*strength,1.23*sin(wave)*strength,
                        .81*sin(1.42*(t-1.04))+.13*t-.68+1.32*max(t-7.15,0)**2))
     def radius(t):
         return (.137+.065*t)*min(1,(8.26-t)*2.3)
@@ -420,11 +439,19 @@ def jiaolong():
             verts.append(point(t,sin(angle),cos(angle)))
             colors.append(ramp(bands,sin(angle)))
     mesh('Serpent','躯干放样',verts,colors,48,'Silk')
-    for j in range(5):
-        t=j-2
-        plume('Tail plume',[(1.18,-.14,-.34,.103,.107),(.61,.73,-.86,.24,.21),
-                            (-.09+.18*t,1.29+.27*t,-1.01-.34*t,.217,.2),
-                            (-.97+.28*t,1.28+.55*t,-.71-.57*t,.004,.003)],flame)
+    # Continue the tail tangent into flexible rays. Reduce curvature as the
+    # fan opens so the outside and inside rays stay in the same order.
+    base=spine(1.06)
+    def ray(u,j,width):
+        theta=.99*cos(phase-3.17-1.29*u)
+        mid=.99*cos(phase-3.17-.645*u)
+        spread=.551*j*u**1.53
+        x=base.x-2.34*u*cos(mid)-spread*sin(theta)
+        y=base.y-2.34*u*sin(mid)+spread*cos(theta)
+        return (x,y,base.z-.69*sin(2.49*u)-.57*j*u,width,width*.93)
+    for j in range(-2,3):
+        plume('Tail plume',[ray(u,j,w) for u,w in
+              [(0,.147),(.26,.227),(.54,.247),(.79,.173),(1,.004)]],flame)
     for j in range(28):
         t=1.31+j*.232
         r=radius(t)
@@ -439,11 +466,20 @@ def jiaolong():
     for s in SIDES:
         for k in [2.37,5.09]:
             x,y,z=spine(k)
+            limb_start=set(col.objects)
             plume('Arm',[(x,y+s*.21,z,.21,.19),(x-.32,y+s*.77,z-.42,.16,.147),
                          (x+.033,y+s*1.07,z-.86,.132,.12)],jade)
             for j in range(3):
                 plume('Talon',[(x,y+s*1.06,z-.81,.085,.082),(x+.13+j*.063,y+s*(1.28-.149*j),z-1+.1*j,.075,.07),
                                (x+.31+j*.09,y+s*(1.43-.23*j),z-1.22+.13*j,.004,.004)],GOLD)
+            stroke=.71*cos(phase+(k-3.62)*1.24)+s*.21*sin(phase+k)
+            shoulder=Vector((x,y,z))
+            rotation=Matrix.Rotation(stroke,3,'Z')
+            for limb in set(col.objects)-limb_start:
+                limb.location=shoulder-rotation@shoulder
+                limb.rotation_euler=rotation.to_euler()
+    body_parts=set(col.objects)
+    for s in SIDES:
         for j in range(5):
             plume('Ruff',[(8.56,.43,1.27,.128,.11),(7.97,.75+.071*j,1.55-.19*j,.27,.248),
                           (7.48,.54+.198*j,1.98-.37*j,.227,.21),
@@ -466,8 +502,15 @@ def jiaolong():
         line([(8.87,1.205,s*.72),(9.27,1.11,s*.53),(9.82,1.14,s*.44),(10.03,1.23,s*.25)],INK,.048)
         leaf('Beard',[(9.64,.85,.087),(9.38,.44,.119),(9.04,.28,.081),(8.83,-.02,.006)],flame,.25*s,.86)
         plume('Whisker',[(9.91,.48,1.39,.053,.049),(10.38,.93,1.04,.052,.051),
-                         (10.02,1.51,.43,.045,.042),(9.14,1.79,.15,.038,.037),
-                         (8.34,2.14,.16,.026,.025),(8.09,2.42,.28,.007,.007)],LEMON,s)
+                         (10.02,1.51,.43,.045,.042),(9.14,1.79+s*.136*sin(phase-.6),.15,.038,.037),
+                         (8.34,2.14+s*.29*sin(phase-1.2),.16,.026,.025),
+                         (8.09+.17*cos(phase-1.7),2.42+s*.46*sin(phase-1.7),.28,.007,.007)],LEMON,s)
+    # The antlers move rigidly with the skull, the long whiskers lag behind.
+    pivot=Vector((8.05,0,1))
+    turn=Matrix.Rotation(.087*sin(phase),3,'Z')
+    for obj in set(col.objects)-body_parts:
+        obj.location=pivot+turn@(obj.location-pivot)+Vector((0,.144*sin(phase),0))
+        obj.rotation_euler=(turn@obj.rotation_euler.to_matrix()).to_euler()
 
 def kun():
     lapis='22338A'; purple='673CBB'; cyan='21E6EF'; frost='9DFFEF'
@@ -549,13 +592,25 @@ def peng():
     sun=[(0,amber),(.38,saffron),(.72,'FFDA38'),(1,'FFF69F')]
     copper=[(0,'952146'),(.31,'DC3420'),(.6,ORANGE),(.93,GOLD),(1,LEMON)]
     dusk=[(0,'86234E'),(.68,'DD3327'),(1,'FF8A1B')]
+    ember=[(0,'521947'),(.48,'7F1745'),(.68,'C62633'),(.89,'FF6024'),(1,'FFC134')]
+    blaze=[(0,'941638'),(.53,'EB3524'),(.76,'FF8917'),(.942,'FFDC3C'),(1,'FFFBC2')]
+    def jewel(x,length,width,profile):
+        # The gold bezel, lagoon enamel and star are aligned to the quill.
+        for f,h,c in [(1,0,GOLD),(.77,.046,'053457'),(.54,.078,'08C8C0')]:
+            rows=[]
+            for t,r in [(-1,.01),(-.26,.88),(.24,1),(1,.01)]:
+                u=t*length*f
+                rows.append((x+u,0,profile(u)+h,width*f*r,.081*r))
+            plume('Sun eye',rows,c,1,'Gilt')
+        oval('Sparkle',x+.04,0,profile(.04)+.15,.055,.048,.041,WHITE,finish='Spark',n=16)
     # Fan the train in both planes, longest plumes on the centreline.
     for j in range(-5,6):
         k=abs(j)/5
         plume('Train',[(5.42,0,0,.18,.21),(3.38,.14*j,-.09-.36*k,.403,.405),
-                       (1.21+.64*k,.27*j,.31-1.37*k,.391,.381),
-                       (-.65+1.67*k,.36*j,.94-2.76*k,.009,.013)],
-              sun if abs(j) in (0,4) else copper, rim=GOLD)
+                       (1.21+.87*k,.33*j,.31-1.37*k,.391,.381),
+                       (-.65+2.27*k,.517*j,.94-2.76*k,.009,.013)],
+              sun if not j else (ember if abs(j)%2 else blaze), rim=GOLD)
+    jewel(.82,.733,.254,lambda u:.823-.12*u-.12*u*u)
     for s in SIDES:
         x=4.84
         leaf('Hock',[(x,-.46,.42),(x-.29,-1.07,.36),(x-.67,-1.37,.21)],copper,s*.46,.91)
@@ -569,8 +624,8 @@ def peng():
     # Each pair uses the same curved planform, with a second tier of shorter
     # feathers that overlaps the roots of the primaries.
     for s in SIDES:
-        tips=[(5.24,6.77),(4.25,6.57),(3.35,6.19),(2.61,5.69),(2.16,5.04),
-              (2.02,4.36),(2.07,3.72),(2.28,3.11),(2.56,2.58),(2.91,2.13),
+        tips=[(5.73,7.22),(4.21,6.98),(3.03,6.48),(2.14,5.81),(1.71,5.07),
+              (1.54,4.3),(1.62,3.57),(2.01,2.97),(2.49,2.51),(2.91,2.13),
               (3.23,1.69),(3.64,1.32),(4.18,1.01)]
         for j,(tx,ty) in enumerate(tips):
             k=j/12
@@ -580,25 +635,25 @@ def peng():
             arch=sin(pi*k)
             end=6.05-6.37*k
             plume('Primary',[(6.56,.68,.48,.193,.192),(x,y,z,.519,.497),
-                             (.58*x+.42*tx+.15,.56*y+.44*ty+.41*arch,.59*z+.41*end,.49,.426),
-                             (.27*x+.73*tx,.28*y+.72*ty+.37*arch,.26*z+.74*end,.337,.306),
+                             (.58*x+.42*tx+.19,.56*y+.44*ty+.5*arch,.59*z+.41*end,.56-.11*k,.384),
+                             (.29*x+.71*tx+.16,.28*y+.72*ty+.34*arch,.26*z+.74*end,.381-.112*k,.27),
                              (tx,ty,end,.006,.009)],
-                  copper if j%3 else [(0,ruby),(.52,'F73B15'),(.82,saffron),(1,LEMON)],s,rim='FFB627')
-        for layer,count in enumerate([10,8,6]):
+                  ember if j%3 else blaze,s,rim='FF9A22')
+        for layer,count in enumerate([8,6,5]):
             for j in range(count):
                 k=j/(count-1)
-                x=6.49-2.96*k+.27*layer
-                y=5.13-3.95*k-.84*layer*(1-k)
+                x=6.62-3.12*k+.53*layer
+                y=5.54-3.85*k-.99*layer*(1-k)
                 plume(['Secondary','Greater covert','Shoulder'][layer],
                       [(6.83,.69,.57+.13*layer,.21,.23),
                        (7.22-1.73*k+.11*layer,1.65-.83*k,1.84-.756*k+.44*layer,.45,.4),
                        (.52*x+3.87-.65*k,.56*y+.92-.22*k,.86*(.56*y+.92-.22*k)+.54+.57*layer,.41,.33),
                        (x,y,.86*y+.58+.57*layer,.005,.008)],
-                      [sun,dusk,sun][layer],s,rim=[LEMON,ORANGE,'FFCE26'][layer])
-        for j in range(4):
-            k=j/3
-            plume('Mantle feather',[(7.62,.36,1.14,.154,.17),(6.48-.12*k,.57+.73*k,2.03+1.02*k,.378,.329),
-                                     (4.54+.97*k,.42+1.39*k,2.03+1.59*k,.007,.007)],dusk,s,rim=ORANGE)
+                      [blaze,ember,sun][layer],s,rim=[GOLD,ORANGE,LEMON][layer])
+        for j in range(3):
+            k=j/2
+            plume('Mantle feather',[(7.62,.36,1.14,.154,.17),(6.48-.12*k,.57+.73*k,2.23+1.27*k,.457,.332),
+                                     (4.01+.91*k,.32+1.63*k,2.24+1.81*k,.007,.007)],ember,s,rim=GOLD)
         for j in range(3):
             k=j/2
             plume('Saddle',[(6.38,.23,1.03,.166,.14),(5.13+.33*k,.13+.48*k,1.21+.096*k,.32,.272),
@@ -606,9 +661,9 @@ def peng():
     oval('Crown',8.25,0,1.01,1.19,.967,1.014,[(-1,'F59420'),(.13,'FFDC42'),(.71,'FFF398'),(1,'FFFBDD')],12,n=48)
     for j in range(-2,3):
         k=abs(j)
-        plume('Crest',[(8.56,0,1.68,.107,.107),(7.83,.21*j,2.04-.23*k,.272,.246),
-                       (7.03+.17*k,.29*j,2.09-.29*k,.232,.231),
-                       (5.98+.52*k,.36*j,2.48-.39*k,.008,.008)],sun if j else copper)
+        plume('Crest',[(8.56,0,1.68,.107,.107),(7.83,.27*j,2.52-.17*k,.29,.246),
+                       (6.97+.28*k,.43*j,2.88-.08*k,.273,.231),
+                       (5.21+.71*k,.768*j,3.58-.17*k,.008,.008)],sun if k==1 else blaze,rim=LEMON)
     for s in SIDES:
         for j in range(6):
             leaf('Hackle',[(8.44,.74,.138,s*.75),(7.93,.81-.16*j,.289,s*1.01),
@@ -616,15 +671,19 @@ def peng():
                  [(0,GOLD),(.63,'FFEC80'),(1,'FFFBD0')],fat=.69)
         for j in range(3):
             leaf('Mask',[(8.69,1.12,.075),(8.14,1.13-.15*j,.16),(7.31-.19*j,1.68-.37*j,.003)],dusk,s*.97,.73)
-    eye(8.75,.986,1.37,.382,ORANGE)
+    eye(8.75,.953,1.407,.411,'10D7CD',DARK,56)
     for s in SIDES:
-        plume('Brow',[(9.16,.63,1.54,.047,.047),(8.72,.829,1.71,.154,.162),
-                      (8.26,1.14,1.78,.151,.131),(7.49,1.49,1.84,.007,.007)],[(0,ORANGE),(.44,LEMON),(1,WHITE)],s)
+        plume('Brow',[(9.16,.63,1.54,.047,.047),(8.72,.705,1.81,.154,.162),
+                      (8.26,1.067,1.92,.151,.131),(7.49,1.49,1.84,.007,.007)],[(0,ORANGE),(.44,LEMON),(1,WHITE)],s)
+    jewel(7.62,.62,.251,lambda u:2.845-.55*u-.27*u*u)
+    for s in SIDES:
+        plume('Diadem',[(8.92,.02,1.93,.026,.032),(8.54,.331,2.045,.096,.087),
+                        (8.02,.553,2.26,.079,.072),(7.36,.7,2.62,.005,.008)],sun,s,'Gilt')
     oval('Mandible',9.35,0,.643,.71,.51,.231,amber,-3)
-    leaf('Beak',[(8.94,1.03,.211),(9.61,1.032,.403),(10.23,.85,.245),(10.61,.349,.004)],
-         [(0,ORANGE),(.42,GOLD),(.66,saffron),(1,'983342')],fat=1.29)
+    leaf('Beak',[(8.94,1.03,.211),(9.61,1.032,.46),(10.23,.85,.245),(10.61,.349,.004)],
+         [(0,ORANGE),(.42,GOLD),(.49,saffron),(.63,'7F2536'),(.73,'321E3A'),(1,DARK)],fat=1.37)
     for s in SIDES:
-        oval('Cere',9.55,s*.5,1.14,.111,.052,.058,'8E3431',-19)
+        oval('Cere',9.61,s*.42,1.363,.113,.061,.075,'8E3431',-19)
         line([(9.09,.78,s*.56),(9.47,.694,s*.482),(9.93,.65,s*.349),(10.09,.56,s*.174)],'73292D',.046)
 
 
@@ -735,4 +794,5 @@ def build():
     import runpy
     runpy.run_path(str(Path(__file__).with_name('top.py')),run_name='__main__')
 
-build()
+if __name__=='__main__':
+    build()

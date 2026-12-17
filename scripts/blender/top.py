@@ -12,13 +12,13 @@ PPU = 100
 # Centre of each specimen and caption baseline in image coordinates.
 LAYOUT = [
     (224, 440, 614), (514, 440, 614), (841, 440, 614),
-    (1225, 440, 614), (1682, 440, 614),
+    (1225, 440, 614), (1682, 426, 614),
     (492, 966, 1224), (1420, 966, 1224),
     (1000, 1911, 2518), (2872, 1364, 2518),
 ]
 
 
-def render_top():
+def configure_camera():
     import bpy
     from mathutils import Vector
 
@@ -43,6 +43,15 @@ def render_top():
         lamp.rotation_euler = Vector(direction).to_track_quat('Z', 'Y').to_euler()
         lamp.data.energy = power
         lamp.data.angle = angle
+
+
+def render_top():
+    import bpy
+    from mathutils import Vector
+
+    configure_camera()
+    scene = bpy.context.scene
+    camera = scene.camera
 
     def expose(path, center, span, width, height):
         camera.location = center + Vector((0, 0, 68))
