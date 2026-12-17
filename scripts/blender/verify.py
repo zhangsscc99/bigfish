@@ -61,6 +61,10 @@ def inspect(base):
         with Image.open(side) as im:
             if im.mode != 'RGBA' or im.size != (1024, 1024):
                 raise ValueError(side)
+            if slug == 'shenlong':
+                left, top, right, bottom = im.getchannel('A').getbbox()
+                if min(left, top, im.width-right, im.height-bottom) < 20:
+                    raise ValueError(f'Clipped side view: {side}')
         inspect_gif(preview, (640, 640))
         with Image.open(ANIM / f'{slug}-swim-sheet.png') as sheet:
             if sheet.size != (2794, 3224):
@@ -68,7 +72,12 @@ def inspect(base):
         widths, margins = [], []
         for path in [still, *frames]:
             im, margin = sprite(path)
-            x, _, r, _ = body_bounds(im)
+            x, y, r, b = body_bounds(im)
+            if slug == 'shenlong':
+                if r-x <= b-y:
+                    raise ValueError(f'Expected a horizontal pose: {path}')
+                if path == still and r-x != round(length*TOP_PPU):
+                    raise ValueError(f'Unexpected Shenlong span: {r-x} px')
             widths.append(r-x)
             margins.append(margin)
         if abs(widths[0]-length*TOP_PPU) > 2:

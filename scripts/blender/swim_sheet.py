@@ -45,7 +45,7 @@ def proof(slug, count, fps, check):
     height = h + 62
     sheet = Image.new('RGB', (6*w+106, 164+height*((count+5)//6)), OCEAN)
     pen = ImageDraw.Draw(sheet)
-    action = {'peng': '俯视飞行', 'shenlong': '俯视腾跃'}.get(slug, '俯视游动')
+    action = '俯视飞行' if slug == 'peng' else '俯视游动'
     pen.text((77, 72), TITLES[slug]+'    ·    '+action, fill='#FFF5D9',
              font=song(58), anchor='lm')
     pen.text((sheet.width-77, 72), f'{count} FRAMES     /     {fps} FPS     /     {count/fps:.2f} S'

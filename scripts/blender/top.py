@@ -46,6 +46,14 @@ def configure_camera():
         lamp.data.angle = angle
 
 
+def align_sprite(center, slug):
+    # Align the edges of the odd 1911 px span to pixel boundaries.
+    # Use the identical half-pixel alignment for all frames.
+    if slug == 'shenlong':
+        center.x += .5 / PPU
+    return center
+
+
 def render_top():
     import bpy
     from mathutils import Vector
@@ -71,9 +79,6 @@ def render_top():
         group.hide_render = True
         root = next(obj for obj in group.objects if obj.type == 'EMPTY')
         root.location = root['top_origin']
-        for obj in group.objects:
-            if obj.get("overhead_only"):
-                obj.hide_render = False
     bpy.context.view_layer.update()
 
     labels = []
@@ -84,7 +89,7 @@ def render_top():
                   if obj.type == 'MESH' for v in obj.data.vertices]
         low = Vector([min(axis) for axis in zip(*points)])
         high = Vector([max(axis) for axis in zip(*points)])
-        center = (low + high) / 2
+        center = align_sprite((low + high) / 2, slug)
         length = high.x - low.x
         if abs(length - LENGTHS[i - 1]) > .0001:
             raise ValueError(f'Unexpected body length for {caption}')
