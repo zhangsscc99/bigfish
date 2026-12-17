@@ -8,6 +8,7 @@
     />
     <title>大鱼吞噬进化 · 扶摇出海</title>
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/ui/cover.css" />
   </head>
   <body>
     <div id="app">
@@ -92,22 +93,24 @@
       </header>
 
       <!-- Start Overlay -->
-      <section id="overlay-title" class="overlay">
-        <div class="card">
-          <div class="eyebrow">扶摇出海 · 俯视无限海面</div>
-          <h1 class="title">大鱼吞噬进化</h1>
-          <div class="chain-strip" aria-label="八阶进化链">
-            <span>蝌蚪</span><i>→</i><span>青蛙</span><i>→</i><span>金鱼</span><i>→</i>
-            <span>鲨鱼</span><i>→</i><span>鲸鱼</span><i>→</i><span>蛟龙</span><i>→</i>
-            <span>鲲</span><i>→</i><span class="gold">鹏</span>
-          </div>
-          <p class="desc">
-            拖动左下角<strong>虚拟摇杆</strong>自由游动 · 只能看到当前海面<br />
-            吞噬<strong>同阶与低阶</strong>积累经验，初始 <strong>3 条命</strong>，遇<strong>高阶</strong>扣 1 命，终化大鹏
-          </p>
-          <p class="hint-sub">海面边缘出现红色暗涌警报时，表示有高阶生物正从该方向游来</p>
-          <button id="btn-start" class="btn-primary" type="button">开始游戏</button>
-          <div class="key-hint">支持触屏与鼠标拖拽虚拟摇杆，轻推慢游、推满满速、松手即停</div>
+      <section id="overlay-title" class="cover" aria-labelledby="cover-title">
+        <h1 id="cover-title" class="cover-title" aria-label="大鱼吞噬进化 · 扶摇出海">
+          <img src="./cover/title.svg" alt="大鱼吞噬进化" width="460" height="248" />
+          <span>扶摇出海</span>
+        </h1>
+
+        <div class="cover-scene" aria-hidden="true">
+          <img class="cover-kun" src="./cover/kun.webp" alt="" fetchpriority="high" />
+          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
+          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
+          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
+        </div>
+
+        <div class="cover-actions">
+          <img class="cover-chain" src="./cover/evolution.webp" width="1280" height="128"
+            alt="八阶进化，从蝌蚪到青蛙、金鱼、鲨鱼、鲸鱼、蛟龙、鲲，最终化鹏" />
+          <button id="btn-start" type="button">开始游戏</button>
+          <p>拖动摇杆游动 · 吞噬同阶或低阶生物</p>
         </div>
       </section>
 

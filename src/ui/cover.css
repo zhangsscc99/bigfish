@@ -1,0 +1,206 @@
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  grid-template-rows: 32% 43% 25%;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: linear-gradient(#04225633, transparent 52%, #00143288 78%, #001432cf),
+    url("/cover/reef.webp") center / 100% 100% #05214a;
+}
+
+.cover-title {
+  position: relative;
+  z-index: 1;
+  width: min(84vw, 40vh);
+  text-align: center;
+  filter: drop-shadow(0 5px 8px #04224988);
+}
+
+.cover-title img,
+.cover-chain {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cover-title span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  color: #ffe195;
+  font-family: "Songti SC", STSong, serif;
+  font-size: min(5.5vw, 2.7vh);
+  font-weight: 900;
+  letter-spacing: .45em;
+  text-shadow: 0 2px 2px #04224a;
+}
+
+.cover-title span::before,
+.cover-title span::after {
+  content: "";
+  width: 3em;
+  height: .34em;
+  background: linear-gradient(90deg, transparent, #ffe298);
+  clip-path: polygon(0 43%, 84% 36%, 92% 0, 100% 50%, 92% 100%, 84% 64%, 0 57%);
+}
+
+.cover-title span::after {
+  transform: rotate(180deg);
+  margin-left: -.45em;
+}
+
+.cover-scene {
+  width: min(100vw, 49vh);
+  aspect-ratio: 1.2;
+  position: relative;
+  pointer-events: none;
+}
+
+.cover-scene img {
+  position: absolute;
+}
+
+.cover-kun {
+  width: 90%;
+  top: 6%;
+  left: -6%;
+  transform: rotate(-19deg);
+  filter: drop-shadow(0 15px 13px #05164366);
+}
+
+.cover-fish {
+  right: 3%;
+  width: 16%;
+  top: 20%;
+  transform: rotate(-19deg);
+}
+
+.cover-fish:nth-child(3) {
+  right: 18%;
+  top: 7%;
+  width: 10%;
+}
+.cover-fish:nth-child(4) {
+  right: 3%;
+  top: 3%;
+  width: 8%;
+}
+
+.cover-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(91vw, 47vh);
+  gap: 2.1vh;
+}
+
+.cover-chain {
+  filter: drop-shadow(0 3px 3px #001638);
+}
+
+#btn-start {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .48em;
+  width: 81%;
+  aspect-ratio: 4.2;
+  min-height: 48px;
+  background: url("/cover/start.svg") center / 100% 100% no-repeat;
+  border: none;
+  color: #48210b;
+  font: 900 clamp(16px, min(5.8vw, 3.3vh), 40px)/1 "PingFang SC", "Microsoft YaHei", sans-serif;
+  letter-spacing: .14em;
+  padding-bottom: 1.5%;
+  text-shadow: 0 1px #fff6bb;
+  filter: drop-shadow(0 4px 10px #fd89274d);
+  cursor: pointer;
+}
+
+#btn-start::before {
+  content: "";
+  width: .72em;
+  height: .85em;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  background: currentColor;
+}
+
+#btn-start:hover { filter: brightness(1.12) drop-shadow(0 0 16px #ffb24388); }
+#btn-start:active { transform: translateY(2px) scale(.97); }
+#btn-start:focus-visible { outline: 3px solid white; outline-offset: 4px; }
+
+.cover-actions p {
+  font-size: clamp(12px, 1.8vh, 17px);
+  letter-spacing: .06em;
+  color: #daf8ff;
+  text-shadow: 0 1px 3px #001525, 0 1px 7px #001630;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .cover {
+    grid-template: 55% 45% / 45% 55%;
+    background: radial-gradient(ellipse at 23% 82%, #001333ad, transparent 33%),
+      linear-gradient(100deg, #001339aa, transparent 59%),
+      url("/cover/sea.webp") center / 100% 100% #05214a;
+  }
+
+  .cover-title {
+    align-self: end;
+    width: min(37vw, 61vh);
+  }
+
+  .cover-title span { font-size: min(2.3vw, 3.8vh); }
+
+  .cover-scene {
+    grid-area: 1 / 2 / 3 / 3;
+    width: min(55vw, 96vh);
+  }
+
+  .cover-actions {
+    width: min(37vw, 60vh);
+    gap: 2.7vh;
+  }
+}
+
+.cover-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/cover/current.svg") center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cover-kun { animation: cover-swim 4.8s ease-in-out infinite alternate; }
+  .cover-fish { animation: cover-dart 2.3s ease-in-out infinite alternate; }
+  .cover-fish:nth-child(3) { animation-delay: -1.5s; }
+  .cover-fish:nth-child(4) { animation-delay: -.7s; }
+  .cover-scene::before { animation: cover-drift 4s ease-in-out infinite alternate; }
+}
+
+@keyframes cover-swim {
+  from { translate: 0 2%; rotate: -1deg; }
+  to { translate: 1% -1%; rotate: 1deg; }
+}
+
+@keyframes cover-dart {
+  from { translate: 0 10%; rotate: 4deg; }
+  to { translate: -6% -10%; rotate: -6deg; }
+}
+
+@keyframes cover-drift {
+  from { translate: 0 2%; opacity: .72; }
+  to { translate: 0 -3%; }
+}
+
+@media (min-aspect-ratio: 1/1) and (max-width: 740px) {
+  .cover-actions { width: 41vw; gap: 1.5vh; }
+  .cover-actions p { font-size: 12px; letter-spacing: 0; }
+  #btn-start { width: 93%; }
+}
