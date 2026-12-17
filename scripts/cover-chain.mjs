@@ -2,7 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const stages = ['tadpole', 'frog', 'goldfish', 'shark', 'whale', 'jiaolong', 'kun', 'peng'];
+const stages = ['tadpole', 'frog', 'goldfish', 'shark', 'whale', 'kun', 'peng', 'shenlong'];
 const sources = await Promise.all(stages.map(async (stage, i) => {
   const file = new URL(`../assets/renders/stage-0${i + 1}-${stage}.png`, import.meta.url);
   return 'data:image/png;base64,' + await readFile(file, 'base64');
@@ -23,9 +23,11 @@ try {
       const image = new Image();
       image.src = src;
       await image.decode();
-      // The side views use independent framing. The bird has much wider margins.
+      // The side views use independent framing. Peng has wider transparent margins in its 1024² PNG,
+      // while Shenlong (final stage) fills ~90% of its frame and gets a subtle golden glow.
       const last = i === sources.length - 1;
-      const size = widths[i] * (last ? 1.48 : 1.05);
+      const isPeng = i === 6;
+      const size = widths[i] * (isPeng ? 1.6 : last ? 1.08 : 1.05);
       if (last) {
         ctx.shadowColor = '#ffb338';
         ctx.shadowBlur = 18;

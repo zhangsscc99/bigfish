@@ -261,8 +261,80 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const totalInitialBytes = initialRequests.reduce((s, r) => s + r.bytes, 0);
   const loadedUrls = initialRequests.map((r) => r.url);
   check(
-    !loadedUrls.some((u) => u.includes('peng-sheet') || u.includes('kun-sheet') || u.includes('shark-sheet')),
-    'High-stage sprite sheets (shark/kun/peng) must be lazy-loaded, not fetched on initial screen'
+    !loadedUrls.some(
+      (u) =>
+        u.includes('shenlong-sheet') ||
+        u.includes('peng-sheet') ||
+        u.includes('kun-sheet') ||
+        u.includes('shark-sheet')
+    ),
+    'High-stage sprite sheets (shark/kun/peng/shenlong) must be lazy-loaded, not fetched on initial screen'
+  );
+
+  // Verify cover 8-stage evolution illustration is loaded, complete (8 slots), and ends with Shenlong
+  const coverChainCheck = await page.evaluate(async () => {
+    const img = document.querySelector('.cover-chain');
+    if (!img) return { exists: false };
+    if (!img.complete) {
+      await new Promise((r) => {
+        img.onload = r;
+        img.onerror = r;
+      });
+    }
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    const widths = [88, 94, 100, 108, 118, 134, 142, 176];
+    let left = 6;
+    const slotOpaqueCounts = [];
+    let lastSlotCrimsonPixels = 0;
+    for (let i = 0; i < widths.length; i++) {
+      const x0 = left;
+      const x1 = left + widths[i];
+      let opaque = 0;
+      for (let y = 0; y < c.height; y++) {
+        for (let x = x0; x < x1; x++) {
+          const idx = (y * c.width + x) * 4;
+          if (data[idx + 3] >= 128) {
+            opaque++;
+            if (i === 7 && data[idx] > 140 && data[idx] > data[idx + 1] + 40 && data[idx] > data[idx + 2] + 40) {
+              lastSlotCrimsonPixels++;
+            }
+          }
+        }
+      }
+      slotOpaqueCounts.push(opaque);
+      left += widths[i] + 44;
+    }
+    return {
+      exists: true,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+      alt: img.getAttribute('alt') || '',
+      slotOpaqueCounts,
+      lastSlotCrimsonPixels,
+    };
+  });
+  check(
+    coverChainCheck.exists && coverChainCheck.naturalWidth === 1280 && coverChainCheck.naturalHeight === 128,
+    `Cover evolution.webp must load at 1280x128, got ${coverChainCheck.naturalWidth}x${coverChainCheck.naturalHeight}`
+  );
+  checkEq(
+    coverChainCheck.alt,
+    '八阶进化，从蝌蚪到青蛙、金鱼、鲨鱼、鲸鱼、鲲、鹏，最终化为神龙',
+    `Cover evolution alt text must reflect new 8-stage chain ending in 神龙, got: ${coverChainCheck.alt}`
+  );
+  check(
+    coverChainCheck.slotOpaqueCounts.length === 8 &&
+      coverChainCheck.slotOpaqueCounts.every((n) => n >= 300),
+    `All 8 slots in cover evolution.webp must contain opaque creature art, got: ${JSON.stringify(coverChainCheck.slotOpaqueCounts)}`
+  );
+  check(
+    coverChainCheck.lastSlotCrimsonPixels >= 40,
+    `8th slot of cover evolution.webp must depict crimson-maned Shenlong, got ${coverChainCheck.lastSlotCrimsonPixels} crimson pixels`
   );
 
   // Start game via button
@@ -537,7 +609,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const currCount = stagesCfg[i].xpToNext / stagesCfg[i].preyXp;
     check(currCount > prevCount, `Same-tier prey count required must strictly increase: ${prevCount} -> ${currCount}`);
   }
-  checkEq(stagesCfg[7].xpToNext, null, 'Stage 8 (鹏) should be the final stage');
+  const expectedSlugs = ['tadpole', 'frog', 'goldfish', 'shark', 'whale', 'kun', 'peng', 'shenlong'];
+  const expectedNames = ['蝌蚪', '青蛙', '金鱼', '鲨鱼', '鲸鱼', '鲲', '鹏', '神龙'];
+  for (let i = 0; i < 8; i++) {
+    checkEq(stagesCfg[i].slug, expectedSlugs[i], `Stage ${i + 1} slug must be ${expectedSlugs[i]}`);
+    checkEq(stagesCfg[i].name, expectedNames[i], `Stage ${i + 1} name must be ${expectedNames[i]}`);
+  }
+  checkEq(stagesCfg[7].xpToNext, null, 'Stage 8 (神龙) should be the final stage');
   console.log('[PASS 6] Progression & Lives Config: 8 stages strictly increasing, maxLives=3, invuln=1.8s');
 
   // 7. Infinite Ocean: 30s straight travel with zero boundary & continuous spawning
@@ -672,10 +750,18 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     });
     await waitForMode(page, 'victory', 3000);
     const vicVisible = await page.locator('#overlay-victory').isVisible();
-    check(vicVisible, 'Victory overlay should appear upon reaching Stage 8 (鹏)');
+    const vicText = await page.locator('#overlay-victory').textContent();
+    check(vicVisible, 'Victory overlay should appear upon reaching Stage 8 (神龙)');
+    checkEq(vicCheck.finalState.player.stage, 8, 'Final victory stage must be 8');
+    checkEq(vicCheck.finalState.player.slug, 'shenlong', 'Final victory slug must be shenlong');
+    checkEq(vicCheck.finalState.player.name, '神龙', 'Final victory name must be 神龙');
+    check(
+      Boolean(vicText && vicText.includes('神龙通关') && vicText.includes('第 8 阶 · 神龙')),
+      `Victory overlay copy should celebrate 神龙通关 and 第 8 阶 · 神龙, got: ${vicText?.trim()}`
+    );
     checkEq(vicCheck.livesAfterHit, 2, 'Should have 2 lives after 1 hit before evolving');
     checkEq(vicCheck.finalState.player.lives, 2, 'Evolution should maintain lives (2 -> 2) without healing');
-    console.log('[PASS 10] Full 1->8 Evolution Victory: reached 第 8 阶 · 鹏, lives maintained (2/3), victory overlay visible');
+    console.log('[PASS 10] Full 1->8 Evolution Victory: reached 第 8 阶 · 神龙, lives maintained (2/3), victory overlay visible');
   }
 
   // 11. Steering Feel & Responsiveness: 360° heading accuracy, 90° turn, 180° reversal, overshoot leash, outer-ring tap, release stop
@@ -824,8 +910,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     `[PASS 11] Steering Feel (${isMobile ? 'Touch' : 'Mouse'}): 360° err<=${maxVisualErrDeg.toFixed(1)}°, 90°=${t90AlignMs}ms, 180° flip=${t180SignMs}ms/85%=${t180FullMs}ms, overshoot-pullback vx=${overshootCheck.vx.toFixed(2)}, stop=${tStop5PctMs}ms (drift ${stopDriftUnits.toFixed(3)}u)`
   );
 
-  // 12. Subject Enlargement & Uniform 8-Stage Scale Integrity (1.00..14.70 & Kun->Peng 1.30x preserved)
-  const expectedLengths = [1.0, 1.41, 2.0, 4.0, 5.66, 8.0, 11.31, 14.7];
+  // 12. Subject Enlargement & Uniform 8-Stage Scale Integrity (1.00..19.11 & Kun->Peng->Shenlong 1.30x preserved)
+  const expectedLengths = [1.0, 1.41, 2.0, 4.0, 5.66, 11.31, 14.7, 19.11];
   for (let i = 0; i < 8; i++) {
     checkEq(
       stagesCfg[i].length,
@@ -833,10 +919,15 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       `Stage ${i + 1} length must remain ${expectedLengths[i]}u, got ${stagesCfg[i].length}`
     );
   }
-  const kunPengRatio = stagesCfg[7].length / stagesCfg[6].length;
+  const kunPengRatio = stagesCfg[6].length / stagesCfg[5].length;
   check(
     kunPengRatio >= 1.29 && kunPengRatio <= 1.31,
     `Peng / Kun length ratio must stay ~1.30x, got ${kunPengRatio.toFixed(4)}`
+  );
+  const pengShenlongRatio = stagesCfg[7].length / stagesCfg[6].length;
+  check(
+    pengShenlongRatio >= 1.29 && pengShenlongRatio <= 1.31,
+    `Shenlong / Peng length ratio must be ~1.30x, got ${pengShenlongRatio.toFixed(4)}`
   );
 
   const shortSide = Math.min(viewport.width, viewport.height);
@@ -865,13 +956,101 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     distCenterToJoy > s8HalfSpanPx + joyRect.width * 0.5 + 30,
     `Enlarged Stage 8 subject must stay clear of joystick (dist=${distCenterToJoy.toFixed(0)}px vs needed=${(s8HalfSpanPx + joyRect.width * 0.5 + 30).toFixed(0)}px)`
   );
+
+  // Live Stage 8 Shenlong verification: real measured ratio, animation playing, unclipped & clear of HUD/joystick
+  await page.evaluate(() => {
+    const dbg = window.__BIGFISH_DEBUG__;
+    dbg.startGame(612);
+    dbg.clearCreatures();
+    dbg.setInvuln(120);
+    const plan = [
+      [1, 4],
+      [2, 5],
+      [3, 6],
+      [4, 7],
+      [5, 8],
+      [6, 9],
+      [7, 10],
+    ];
+    for (const [st, count] of plan) {
+      dbg.clearCreatures();
+      for (let i = 0; i < count; i++) {
+        dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
+        dbg.stepSeconds(0.12, { x: 1, y: 0 });
+      }
+    }
+    if (dbg.getState().mode === 'victory') {
+      document.getElementById('btn-vic-continue')?.click();
+    }
+    dbg.clearCreatures();
+    dbg.stepSeconds(2.5, { x: 0, y: 0 });
+  });
+  await page.waitForFunction(
+    () => window.__BIGFISH_DEBUG__.getState().loadedSprites.some((s) => s.slug === 'shenlong' && s.animated),
+    null,
+    { timeout: 15000 }
+  );
+  const frameA = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.animFrame);
+  await page.waitForTimeout(220);
+  const shenlongLive = await page.evaluate(async () => {
+    const st = window.__BIGFISH_DEBUG__.getState();
+    const manifest = await fetch('./sprites/manifest.json').then((r) => r.json());
+    const sMeta = manifest.stages.shenlong;
+    const pMeta = manifest.stages.peng;
+    const ppu = st.camera.ppu;
+    const bodyLenPx = st.player.length * ppu;
+    const pengLenPx = st.stagesConfig[6].length * ppu;
+    const cellDrawPx = sMeta.worldSpan * ppu;
+    const halfCell = cellDrawPx * 0.5;
+    const cx = window.innerWidth * 0.5;
+    const cy = window.innerHeight * 0.5;
+    const hud = document.getElementById('hud').getBoundingClientRect();
+    const joy = document.getElementById('joystick-base').getBoundingClientRect();
+    return {
+      stage: st.player.stage,
+      slug: st.player.slug,
+      name: st.player.name,
+      animFrame: st.player.animFrame,
+      animatedLoaded: st.loadedSprites.some((s) => s.slug === 'shenlong' && s.animated),
+      measuredRatio: sMeta.measuredLengthUnits / pMeta.measuredLengthUnits,
+      bodyLenPx,
+      screenRatio: bodyLenPx / pengLenPx,
+      pctWidth: (bodyLenPx / window.innerWidth) * 100,
+      insideViewport:
+        cx - halfCell >= 0 &&
+        cx + halfCell <= window.innerWidth &&
+        cy - halfCell >= 0 &&
+        cy + halfCell <= window.innerHeight,
+      clearOfHud: cy - halfCell > hud.y + hud.height + 10,
+      clearOfJoystick:
+        Math.hypot(cx - (joy.x + joy.width * 0.5), cy - (joy.y + joy.height * 0.5)) >
+        halfCell + joy.width * 0.5 + 30,
+    };
+  });
+  const animDelta = (shenlongLive.animFrame - frameA + 36) % 36;
+  checkEq(shenlongLive.stage, 8, 'Live Stage 8 check should be at stage 8');
+  checkEq(shenlongLive.slug, 'shenlong', 'Live Stage 8 slug must be shenlong');
+  checkEq(shenlongLive.name, '神龙', 'Live Stage 8 name must be 神龙');
+  check(shenlongLive.animatedLoaded, 'Shenlong 36-frame animated sprite atlas must be loaded');
+  check(animDelta >= 1.5, `Shenlong animation must be actively advancing, delta=${animDelta.toFixed(2)} frames`);
+  check(
+    shenlongLive.measuredRatio >= 1.29 && shenlongLive.measuredRatio <= 1.31,
+    `Packed Shenlong/Peng measured length ratio must be ~1.30x, got ${shenlongLive.measuredRatio.toFixed(4)}`
+  );
+  check(
+    shenlongLive.screenRatio >= 1.29 && shenlongLive.screenRatio <= 1.31,
+    `On-screen Shenlong/Peng pixel length ratio must be ~1.30x, got ${shenlongLive.screenRatio.toFixed(4)}`
+  );
+  check(shenlongLive.insideViewport, `Shenlong sprite must not clip outside ${label} viewport`);
+  check(shenlongLive.clearOfHud, `Shenlong sprite must not overlap top HUD on ${label}`);
+  check(shenlongLive.clearOfJoystick, `Shenlong sprite must not overlap joystick on ${label}`);
   console.log(
-    `[PASS 12] Subject Scale (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7=${s7PctW.toFixed(2)}%W, S8=${s8PctShort.toFixed(2)}%short, Peng/Kun=${kunPengRatio.toFixed(3)}x`
+    `[PASS 12] Subject Scale & Shenlong (${label}): S1=${s1PctW.toFixed(2)}%W, S4=${s4PctW.toFixed(2)}%W, S7(鹏)=${s7PctW.toFixed(2)}%W, S8(神龙)=${shenlongLive.bodyLenPx.toFixed(1)}px (${shenlongLive.pctWidth.toFixed(2)}%W / ${s8PctShort.toFixed(2)}%short), Peng/Kun=${kunPengRatio.toFixed(3)}x, Shenlong/Peng=${pengShenlongRatio.toFixed(3)}x (measured ${shenlongLive.measuredRatio.toFixed(3)}x), anim=+${animDelta.toFixed(1)}f`
   );
 
   // 13. Mobile Late-Game Performance & Lossless Quality Verification (390x844 DPR2 @ CDP CPU 4x)
   // Measurement methodology:
-  //  - Evolves through real physics to Stage 7 (鲲) and Stage 8 (鹏, freeroam) so the exact
+  //  - Evolves through real physics to Stage 7 (鹏) and Stage 8 (神龙, freeroam) so the exact
   //    production sprite loader, mip atlas pipeline, and renderer run end-to-end.
   //  - Waits for active stage animated atlases to finish baking, populates full 16-creature
   //    ecosystem around the player, enables CDP Emulation.setCPUThrottlingRate({ rate: 4 })
@@ -919,7 +1098,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       await page.waitForFunction(
         () => {
           const st = window.__BIGFISH_DEBUG__.getState();
-          return ['whale', 'jiaolong', 'kun', 'peng'].every((slug) =>
+          return ['whale', 'kun', 'peng', 'shenlong'].every((slug) =>
             st.loadedSprites.some((s) => s.slug === slug && s.animated)
           );
         },
@@ -988,8 +1167,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const s8Perf = await measureThrottledStage(8);
 
     for (const [tag, perf] of [
-      ['S7 鲲', s7Perf],
-      ['S8 鹏', s8Perf],
+      ['S7 鹏', s7Perf],
+      ['S8 神龙', s8Perf],
     ]) {
       checkEq(
         perf.canvasWidth,
@@ -1039,8 +1218,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     };
     console.log(
       `[PASS 13] Mobile CPU4x Late-Game Perf & Lossless Quality: ` +
-        `S7(鲲)=${s7Perf.fps}fps p50=${s7Perf.p50}ms p95=${s7Perf.p95}ms >33ms=${s7Perf.long33Pct}% RAM=${s7Perf.mem.totalRgbaMB}MB | ` +
-        `S8(鹏)=${s8Perf.fps}fps p50=${s8Perf.p50}ms p95=${s8Perf.p95}ms >33ms=${s8Perf.long33Pct}% RAM=${s8Perf.mem.totalRgbaMB}MB`
+        `S7(鹏)=${s7Perf.fps}fps p50=${s7Perf.p50}ms p95=${s7Perf.p95}ms >33ms=${s7Perf.long33Pct}% RAM=${s7Perf.mem.totalRgbaMB}MB | ` +
+        `S8(神龙)=${s8Perf.fps}fps p50=${s8Perf.p50}ms p95=${s8Perf.p95}ms >33ms=${s8Perf.long33Pct}% RAM=${s8Perf.mem.totalRgbaMB}MB`
     );
   }
 

@@ -367,10 +367,11 @@ body,
 }
 
 .stat-value {
-  font-size: 14px;
+  font-size: clamp(12.5px, 3.4vw, 14px);
   font-weight: 700;
   color: var(--ivory);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .btn-row {
@@ -577,6 +578,8 @@ body,
     min-width: 58px;
     text-align: right;
     font-size: 10.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .stage-name {

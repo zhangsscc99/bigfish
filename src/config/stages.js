@@ -7,7 +7,7 @@ export const MAX_STAGE = 8;
 
 /**
  * Uniform display magnification applied across all 8 stages relative to the initial MVP framing
- * (1.75× larger on screen while preserving exact 1.00..14.70 relative lengths & 1.30× Kun->Peng ratio).
+ * (1.75× larger on screen while preserving exact 1.00..19.11 relative lengths & 1.30× Kun->Peng->Shenlong ratios).
  */
 export const WORLD_ZOOM_FACTOR = 1.75;
 
@@ -74,39 +74,39 @@ export const STAGES = [
   },
   {
     stage: 6,
-    slug: 'jiaolong',
-    name: '蛟龙',
-    length: 8.0,
-    hitRadius: 2.35,
-    preyXp: 200,
-    xpToNext: 1800, // 9 same-tier prey
-    playerSpeed: 18.5,
-    viewShortUnits: 35.43, // 62.0 / 1.75
-    accentColor: '#67e0c2',
-  },
-  {
-    stage: 7,
     slug: 'kun',
     name: '鲲',
     length: 11.31,
     hitRadius: 3.35,
-    preyXp: 360,
-    xpToNext: 3600, // 10 same-tier prey
+    preyXp: 200,
+    xpToNext: 1800, // 9 same-tier prey
     playerSpeed: 24.5,
     viewShortUnits: 48.57, // 85.0 / 1.75
     accentColor: '#87dfd6',
   },
   {
-    stage: 8,
+    stage: 7,
     slug: 'peng',
     name: '鹏',
     length: 14.7,
     hitRadius: 4.2,
-    preyXp: 600,
-    xpToNext: null, // Final victory stage
+    preyXp: 360,
+    xpToNext: 3600, // 10 same-tier prey
     playerSpeed: 29.4,
     viewShortUnits: 61.71, // 108.0 / 1.75
     accentColor: '#ffcf80',
+  },
+  {
+    stage: 8,
+    slug: 'shenlong',
+    name: '神龙',
+    length: 19.11,
+    hitRadius: 5.25,
+    preyXp: 600,
+    xpToNext: null, // Final victory stage
+    playerSpeed: 35.0,
+    viewShortUnits: 77.71, // 136.0 / 1.75
+    accentColor: '#ff9a52',
   },
 ];
 

@@ -90,25 +90,8 @@
       "frameCount": 36,
       "fps": 20
     },
-    "jiaolong": {
-      "stage": 6,
-      "slug": "jiaolong",
-      "name": "蛟龙",
-      "cellSize": 424,
-      "worldSpan": 8.48,
-      "measuredLengthUnits": 7.98,
-      "still": "sprites/jiaolong-still.webp",
-      "sheets": [
-        "sprites/jiaolong-sheet-0.webp"
-      ],
-      "cols": 6,
-      "rows": 6,
-      "framesPerSheet": 36,
-      "frameCount": 36,
-      "fps": 20
-    },
     "kun": {
-      "stage": 7,
+      "stage": 6,
       "slug": "kun",
       "name": "鲲",
       "cellSize": 608,
@@ -125,7 +108,7 @@
       "fps": 20
     },
     "peng": {
-      "stage": 8,
+      "stage": 7,
       "slug": "peng",
       "name": "鹏",
       "cellSize": 984,
@@ -137,6 +120,26 @@
         "sprites/peng-sheet-1.webp",
         "sprites/peng-sheet-2.webp",
         "sprites/peng-sheet-3.webp"
+      ],
+      "cols": 3,
+      "rows": 3,
+      "framesPerSheet": 9,
+      "frameCount": 36,
+      "fps": 20
+    },
+    "shenlong": {
+      "stage": 8,
+      "slug": "shenlong",
+      "name": "神龙",
+      "cellSize": 992,
+      "worldSpan": 19.84,
+      "measuredLengthUnits": 19.12,
+      "still": "sprites/shenlong-still.webp",
+      "sheets": [
+        "sprites/shenlong-sheet-0.webp",
+        "sprites/shenlong-sheet-1.webp",
+        "sprites/shenlong-sheet-2.webp",
+        "sprites/shenlong-sheet-3.webp"
       ],
       "cols": 3,
       "rows": 3,
