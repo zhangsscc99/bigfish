@@ -113,9 +113,11 @@ export class GameEngine {
         this._fps = avgMs > 0 ? Math.round(1000 / avgMs) : 60;
       }
 
-      const inputVec = this.input.getVector();
-      this.sim.step(rawDt, inputVec);
-      this.renderer.render(this.sim);
+      // The full-screen victory scene owns rendering until restart or free roam.
+      if (this.sim.mode !== 'victory') {
+        this.sim.step(rawDt, this.input.getVector());
+        this.renderer.render(this.sim);
+      }
 
       this._hudSyncAccum += rawDt;
       if (this._hudSyncAccum >= 0.08) {

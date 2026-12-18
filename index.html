@@ -6,9 +6,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <link rel="icon" type="image/webp" href="./cover/goldfish.webp" />
     <title>大鱼吞噬进化 · 扶摇出海</title>
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/ui/cover.css" />
+    <link rel="stylesheet" href="./src/ui/victory.css" />
   </head>
   <body>
     <div id="app">
@@ -138,29 +140,47 @@
         </div>
       </section>
 
-      <!-- Victory Overlay -->
-      <section id="overlay-victory" class="overlay hidden" role="dialog" aria-modal="true">
-        <div class="card card-gold">
-          <div class="eyebrow gold-text">腾海化龙 · 纵横沧溟</div>
-          <h2 class="title-sm">神龙通关</h2>
-          <p class="desc">你已从一尾小蝌蚪历经八阶蜕变，越鲲凌鹏，终成傲啸沧溟的神龙！</p>
-          <div class="stats-grid">
-            <div class="stat-box">
-              <div class="stat-label">终阶形态</div>
-              <div class="stat-value gold-text">第 8 阶 · 神龙</div>
+      <!-- Victory stays in the simulation's frozen 'victory' mode throughout. -->
+      <section id="overlay-victory" class="hidden" role="dialog" aria-modal="true" aria-label="化龙 · 神龙通关">
+        <div class="vic-sky"></div>
+        <div class="vic-scene">
+          <div class="vic-sun"></div>
+          <img id="vic-dragon" alt="朱鬃金角的神龙腾云而起" decoding="async" />
+        </div>
+        <div class="vic-clouds"></div>
+        <div class="vic-sparks"></div>
+        <div class="vic-flare"></div>
+        <button id="btn-vic-skip" type="button" aria-label="跳过演出">
+          <span>跳过  〉〉</span>
+          <strong>扶摇直上</strong>
+        </button>
+        <div class="vic-results">
+          <div class="vic-rank">第 8 阶 · 神龙</div>
+          <h2 class="vic-title">化龙<span>神龙通关</span></h2>
+          <p>始于一尾蝌蚪，今已龙腾九天</p>
+          <dl class="vic-stats">
+            <div>
+              <dt>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5"/><path d="M10 1h4m-2 0v3m6 2 2-2m-8 4v5l3 2"/></svg>
+                通关用时
+              </dt>
+              <dd id="vic-time"></dd>
             </div>
-            <div class="stat-box">
-              <div class="stat-label">通关耗时</div>
-              <div id="vic-time" class="stat-value">00:00</div>
+            <div>
+              <dt>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q9 1 18 11l4-4v10l-4-4Q9 23 2 12ZM10 7q4 5 0 10"/><circle cx="7" cy="11.5" r=".6"/></svg>
+                吞噬数量
+              </dt>
+              <dd id="vic-eaten"></dd>
             </div>
-            <div class="stat-box">
-              <div class="stat-label">吞噬数量</div>
-              <div id="vic-eaten" class="stat-value">0 只</div>
-            </div>
+          </dl>
+          <div class="vic-record">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12c0 10-3 12-6 12S6 13 6 3ZM6 5H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-4 1h8"/></svg>
+            本机最快 <span id="vic-best"></span><b id="vic-new">新纪录</b>
           </div>
-          <div class="btn-row">
-            <button id="btn-vic-restart" class="btn-primary" type="button">再来一局</button>
-            <button id="btn-vic-continue" class="btn-secondary" type="button">继续遨游</button>
+          <div class="vic-actions">
+            <button id="btn-vic-restart" type="button">再来一局</button>
+            <button id="btn-vic-continue" type="button">继续遨游</button>
           </div>
         </div>
       </section>

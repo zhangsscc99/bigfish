@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-48 -48 96 96">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#fffacf"/><stop offset=".18" stop-color="#ffbe3f" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#ff7a15" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle r="48" fill="url(#light)"/>
+  <path d="M0-46Q1-2 32 0Q1 2 0 46Q-1 2-32 0Q-1-2 0-46Z" fill="#fffad5"/>
+</svg>

@@ -58,6 +58,21 @@ export class SoundFX {
     try {
       const now = this.ctx.currentTime;
       const notes = isVictory ? [392, 493.88, 587.33, 783.99, 987.77] : [330, 440, 554.37, 659.25];
+      // Land the final ascent on a sustained G chord as the dragon appears.
+      if (isVictory) {
+        [98, 196, 293.66, 392, 493.88].forEach((freq, idx) => {
+          const tone = this.ctx.createOscillator();
+          const level = this.ctx.createGain();
+          const strike = now + .36 + idx * .045;
+          tone.frequency.value = freq;
+          level.gain.setValueAtTime(.001, strike);
+          level.gain.exponentialRampToValueAtTime(.13 - idx * .02, strike + .06);
+          level.gain.exponentialRampToValueAtTime(.001, strike + 1.4);
+          tone.connect(level).connect(this.ctx.destination);
+          tone.start(strike);
+          tone.stop(strike + 1.42);
+        });
+      }
       notes.forEach((freq, idx) => {
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
