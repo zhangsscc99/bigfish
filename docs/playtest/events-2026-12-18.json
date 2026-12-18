@@ -1,0 +1,531 @@
+{
+  "url": "https://openfolio.uk/bigfish/",
+  "W": 390,
+  "H": 844,
+  "DSF": 2,
+  "won": true,
+  "attempts": [
+    {
+      "attempt": 1,
+      "startMs": 5053,
+      "stageUp": {
+        "1": 0,
+        "2": 2.213,
+        "3": 8.636,
+        "4": 12.335,
+        "5": 24.613,
+        "6": 36.471,
+        "7": 46.941,
+        "8": 68.911
+      },
+      "hits": [],
+      "endMs": 73964,
+      "result": "victory",
+      "eaten": 72,
+      "minGap": 1.2218261191206774,
+      "ticks": 1147,
+      "dangerTicks": 87
+    }
+  ],
+  "events": [
+    {
+      "t": 4259,
+      "type": "title"
+    },
+    {
+      "t": 5053,
+      "type": "mode",
+      "from": "title",
+      "to": "playing"
+    },
+    {
+      "t": 5053,
+      "type": "attempt_start",
+      "attempt": 1
+    },
+    {
+      "t": 5144,
+      "type": "sample",
+      "stage": 1,
+      "xp": 0,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 55
+    },
+    {
+      "t": 7266,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 2,
+      "name": "青蛙",
+      "lives": 3,
+      "sec": 2.2
+    },
+    {
+      "t": 10155,
+      "type": "sample",
+      "stage": 2,
+      "xp": 56,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 59
+    },
+    {
+      "t": 13689,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 3,
+      "name": "金鱼",
+      "lives": 3,
+      "sec": 8.6
+    },
+    {
+      "t": 15197,
+      "type": "sample",
+      "stage": 3,
+      "xp": 74,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 59
+    },
+    {
+      "t": 17388,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 4,
+      "name": "鲨鱼",
+      "lives": 3,
+      "sec": 12.3
+    },
+    {
+      "t": 20202,
+      "type": "sample",
+      "stage": 4,
+      "xp": 108,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 59
+    },
+    {
+      "t": 25219,
+      "type": "sample",
+      "stage": 4,
+      "xp": 338,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 29666,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 5,
+      "name": "鲸鱼",
+      "lives": 3,
+      "sec": 24.6
+    },
+    {
+      "t": 30255,
+      "type": "sample",
+      "stage": 5,
+      "xp": 0,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 59
+    },
+    {
+      "t": 35283,
+      "type": "sample",
+      "stage": 5,
+      "xp": 642,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 40317,
+      "type": "sample",
+      "stage": 5,
+      "xp": 862,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 41524,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 6,
+      "name": "鲲",
+      "lives": 3,
+      "sec": 36.5
+    },
+    {
+      "t": 45325,
+      "type": "sample",
+      "stage": 6,
+      "xp": 764,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 50379,
+      "type": "sample",
+      "stage": 6,
+      "xp": 1674,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 51994,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 7,
+      "name": "鹏",
+      "lives": 3,
+      "sec": 46.9
+    },
+    {
+      "t": 55430,
+      "type": "sample",
+      "stage": 7,
+      "xp": 714,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 60469,
+      "type": "sample",
+      "stage": 7,
+      "xp": 1784,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 65485,
+      "type": "sample",
+      "stage": 7,
+      "xp": 1894,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 70550,
+      "type": "sample",
+      "stage": 7,
+      "xp": 2814,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60
+    },
+    {
+      "t": 73932,
+      "type": "mode",
+      "from": "playing",
+      "to": "victory"
+    },
+    {
+      "t": 73964,
+      "type": "victory",
+      "attempt": 1,
+      "sec": 68.9,
+      "stats": {
+        "eatenCount": 73,
+        "totalXp": 7266,
+        "killedByStage": null,
+        "killedByName": null,
+        "eatenByStage": {
+          "1": 13,
+          "2": 8,
+          "3": 11,
+          "4": 9,
+          "5": 14,
+          "6": 12,
+          "7": 6
+        }
+      }
+    },
+    {
+      "t": 82397,
+      "type": "ceremony_done",
+      "cer": {
+        "renderer": "canvas-webp-sequence",
+        "resolution": "720x1280",
+        "targetFps": 24,
+        "totalFrames": 132,
+        "uniqueFrames": 127,
+        "prefetchStartedAt": 56388.89999985695,
+        "prefetchReadyAt": 57733,
+        "prefetchDurationMs": 1344,
+        "playRequestedAt": 73911.79999995232,
+        "playStartedAt": 73920.19999980927,
+        "startupLatencyMs": 8,
+        "mergeStartedAt": 78434,
+        "endedReason": "ended",
+        "lastError": null,
+        "playing": false,
+        "hasDrawnFirst": true,
+        "merging": false,
+        "currentFrame": 131,
+        "drawnFrames": 125,
+        "currentTime": 5.5,
+        "duration": 5.5,
+        "progress": 1,
+        "fetchedFrames": 127,
+        "decodedTotal": 127,
+        "failedFrames": 0,
+        "activeDecodedFrames": 0,
+        "peakDecodedFrames": 12,
+        "activeRgbaMB": 0,
+        "peakRgbaMB": 42.19,
+        "prefetchActive": false,
+        "prefetchDone": true,
+        "phase": "result",
+        "hasVideoElement": false,
+        "canvasWidth": 720,
+        "canvasHeight": 1280
+      }
+    },
+    {
+      "t": 84132,
+      "type": "settlement_shown",
+      "afterVictoryMs": 10168
+    },
+    {
+      "t": 89133,
+      "type": "end",
+      "won": true,
+      "attempts": 1
+    }
+  ],
+  "perf": [
+    {
+      "attempt": 1,
+      "stage": 1,
+      "game": {
+        "samples": 133,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 11.73,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 133,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "over33": 0,
+        "over50": 0,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 2,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 26.19,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 382,
+        "fps": 59.5,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 50,
+        "over33": 1,
+        "over50": 0,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 3,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 78.36,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 218,
+        "fps": 58.9,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 83.4,
+        "over33": 1,
+        "over50": 1,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 4,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 127.79,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 734,
+        "fps": 59.8,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.6,
+        "over33": 1,
+        "over50": 1,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 5,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 150.36,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 707,
+        "fps": 59.7,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.6,
+        "over33": 1,
+        "over50": 1,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 6,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 52.34,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 623,
+        "fps": 59.5,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 100,
+        "over33": 1,
+        "over50": 1,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 7,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 52.34,
+        "canvasSize": "780x1688",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 1316,
+        "fps": 59.9,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.7,
+        "over33": 1,
+        "over50": 1,
+        "longtasks": 1
+      }
+    }
+  ],
+  "consoleIssues": [],
+  "modeCount": {
+    "title": 1,
+    "playing": 1147,
+    "victory": 1
+  }
+}
