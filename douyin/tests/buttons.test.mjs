@@ -78,6 +78,11 @@ function checkFeedLayout(name, box, dpc) {
   assert.ok(L.chainLabelSize >= 19, 'legible chain size ' + msg);
   const face = buttonFace(L.tapBtn, FEED_CTA);
   assert.ok(estimateTextWidth(FEED_CTA, 30) + 1.25 * 30 <= face.w - face.h, 'cta ' + msg);
+  // 实测 NotoSansSC-Subset.otf 全角字宽（含中文弯引号“”），验证 drawButton 的字号与图标+文字总宽严格落在两侧金菱卷草以内
+  const innerW = face.w - (face.w >= 315 ? 148 : 64);
+  const drawSize = Math.min(36, innerW / (FEED_CTA.length + 1.35));
+  const drawnGroupW = (38 + 14 + FEED_CTA.length * 36) * (drawSize / 36);
+  assert.ok(drawnGroupW <= face.w - 126 + 1e-6, 'cta fits inside gilt swirls ' + drawnGroupW + ' ' + msg);
   return L;
 }
 
@@ -118,12 +123,14 @@ test('Feed matches web cover without the old HUD card and all text fits on 390/3
     assert.equal(L.titleRect.w / L.titleRect.h, aspect);
     // 副题、进化链标签与底部提示在 Feed 上保持可读，按钮使用朱红釉且文案一致
     assert.ok(L.subSize >= 22 && L.hintSize >= 20, name + ' subtitle/hint size');
+    assert.equal(FEED_CTA, '点击“进入详情”吞噬试玩');
     assert.equal(FEED_SUBTITLE, COVER_SUBTITLE);
     assert.equal(FEED_HINT, COVER_HINT);
     assert.deepEqual(STAGE_LABELS, COVER_STAGE_LABELS);
   }
   const feedSrc = readFileSync(new URL('../scenes/feed.js', import.meta.url), 'utf8');
   assert.ok(feedSrc.includes("'vermilion'"), 'Feed CTA keeps vermilion enamel style');
+  assert.ok(!feedSrc.includes('轻点吞噬试玩'), 'No old Feed CTA residue in feed.js');
   assert.ok(!/大鱼吞噬进化|扶摇出海|小鱼吞噬进化神龙/.test(feedSrc), 'No old title residue in Feed');
   // 390×844 实测快照：试玩热区 181 设计单位 = 88.3 CSS px
   assert.equal(computeFeedLayout(FEED_HOSTS['390x844'].box, FEED_HOSTS['390x844'].designPerCss).tapBtn.h, 181);

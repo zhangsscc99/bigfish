@@ -190,21 +190,27 @@ export function drawButton(ctx, font, rect, label, symbol, style, state = 'norma
     ctx.stroke();
   }
 
-  const size = Math.min(36, (w - (w >= 315 ? 132 : 64)) / (label.length + 1.35));
+  const innerW = w - (w >= 315 ? 148 : 64);
+  const size = Math.min(36, innerW / (label.length + 1.35));
   ctx.translate(0, -2);
   if (!badge) {
     ctx.scale(size / 36, size / 36);
     ctx.font = '700 36px ' + font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const textW = ctx.measureText ? ctx.measureText(label).width : label.length * 36;
+    const iconW = 38;
+    const iconGap = 14;
+    const totalW = iconW + iconGap + textW;
+    const textCx = -totalW / 2 + iconW + iconGap + textW / 2;
     ctx.fillStyle = style === 'vermilion' ? '#6c110a' : '#031524';
     ctx.strokeStyle = ctx.fillStyle;
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
-    ctx.strokeText(label, 24, 2);
+    ctx.strokeText(label, textCx, 2);
     ctx.fillStyle = '#fff8df';
-    ctx.fillText(label, 24, 0);
-    ctx.translate(-label.length * 18, 0);
+    ctx.fillText(label, textCx, 0);
+    ctx.translate(-totalW / 2 + iconW / 2, 0);
   } else {
     ctx.scale(1.16, 1.16);
   }

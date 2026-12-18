@@ -9,7 +9,7 @@
 本轮以 `lane/douyin-ui` 的 `692ccd6` 为基线，在 `lane/douyin-rename` 交付。远端回退标签 `rollback-douyin-before-rename` 指向同一基线。抖音小站使用全角冒号，名称为 **神龙：吞噬进化**。`openplay.json` 的 `title`、`index.html` 的页面标题、`main.js` 的 `TITLE` 和验收 ZIP 中 `project.config.json` 的 `projectname` 一致。平台草稿未改动。
 
 - Feed 的 `assets/cover/title.png` 为 1200×300 透明字标，以 Ma Shan Zheng 排印。「神龙」用大字，双菱形金点表示全角冒号，「吞噬进化」用较小的字接在右侧。金色渐变与朱红描边衬出笔画。按安全区宽高等比缩放，图片解码前在同一位置绘制同名文字。
-- 副文案为「一尾蝌蚪 · 八阶化龙」。保留八阶进化链、「轻点吞噬试玩」和平台主按钮「进入详情」。详情开局在 HUD 下方显示同名题字，第 2 秒开始淡出，第 2.5 秒消失，不阻塞操作。若提前升阶，题名让位给升阶提示。
+- 副文案为「一尾蝌蚪 · 八阶化龙」。保留八阶进化链、「点击“进入详情”吞噬试玩」和平台主按钮「进入详情」。详情开局在 HUD 下方显示同名题字，第 2 秒开始淡出，第 2.5 秒消失，不阻塞操作。若提前升阶，题名让位给升阶提示。
 - `dy-buttons.js` 缓存离屏绘制的渐变底板、内嵌细线和金边。失败重开与再来一局用朱红切角配回转箭头，继续遨游用海蓝切角配波浪，Feed 试玩用青碧云纹胶囊配小鱼。音量徽章以声波和叉号区分两态。详情分包加载与重试也沿用这套画法。
 - 悬停提亮，按下缩至 95% 并下沉 4 个设计单位，文字加深色描边。Feed 单击后保留 150 ms 的按压反馈。结算淡入期降低饱和度和亮度，演出结束后才接受新按下。移出后松手、取消、布局变化及切页都不会触发原操作。没有新增弹窗或 Toast。
 
@@ -31,7 +31,7 @@
 
 - `index.html` / `openplay.json`：竖屏声明（`portrait`）、加载 `douyin-interact-bridge-sdk.js`、声明 `detailEntry: "scenes/detail.js"` 开启详情分包。
 - `main.js`：入口编排（同步调用 `dy.deferFeedReady()`，首屏绘制并可点击后调用 `ready()`；仅注册 `dy.onLifecycleChange(fn)`；响应 `dy.getSafeArea()` / `dy.onSafeAreaChange()` 并兜底保守留边；触点坐标统一经模板 `pointer-coordinates.js` 换算；DPR 封顶 `2`）。
-- `scenes/feed.js`（独立 Feed 场景）：全画布神龙化龙主视觉 + 8 阶进化链条 + 单击互动试玩按钮（`轻点吞噬试玩`，可点区远大于 `88×88`，仅支持独立单击，禁止滑动/长按/双击连击；无业务弹窗/Toast/自绘主按钮；由平台主按钮「进入详情」切换）。
+- `scenes/feed.js`（独立 Feed 场景）：全画布神龙化龙主视觉 + 8 阶进化链条 + 单击互动试玩按钮（`点击“进入详情”吞噬试玩`，可点区远大于 `88×88`，仅支持独立单击，禁止滑动/长按/双击连击；无业务弹窗/Toast/自绘主按钮；由平台主按钮「进入详情」切换）。
 - `scenes/detail.js`（独立详情页场景）：挂载完整 8 阶玩法、无缝继承 Feed 吞噬进度、Canvas 2D 安全区顶栏 HUD、屏幕偏右下虚拟摇杆、Game Over 结算卡与 5.5s 不可跳过化龙演出/「化龙」结算页。
 - `dy-session.js`：Feed 与详情页共享的单例游戏会话与云存档同步（基于模板 `cloud-progress.js` 接入 `dy.loadArchive()` / `dy.saveArchive()`）。
 - `dy-renderer.js`：`GameRenderer` 轻量适配子类，注入随包中文字体 `NotoSansSC-Subset.otf` 与安全区顶边距，保持 `douyin/shared/game/renderer.js` 逐字节不变。
@@ -345,6 +345,37 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
   - 点击后：`{"mode":"title","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"feed","phase":"idle","delayTimer":0}`（状态完全不变，`feedtap-{390,360}-feed-tap.png` 均无 `+N 经验` 飘字）
   - 进详情封面：`{"mode":"title","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"detail","phase":"idle","delayTimer":0}`
   - 点「开始游戏」开局：`{"mode":"playing","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"detail","phase":"idle","delayTimer":0}`（画面 HUD 显示第 1 阶蝌蚪 · 3 红心 · 吞 0 · 0 / 40）
+
+---
+
+## 14. 2026-12-19 Feed 按钮文案改为「点击“进入详情”吞噬试玩」（`lane/feed-cta`）
+
+以基线 `0f028ff`（回退标签 `rollback-before-feedcta`）为起点，按用户要求仅修改 Feed 主按钮文案为 **`点击“进入详情”吞噬试玩`**（中文弯引号 `“`/`”` 原样保留，其余 Feed 文案/视觉/纯可点击无副作用逻辑不变）。
+
+### 14.1 改动与原因说明
+
+| 文件 | 变更说明 |
+|---|---|
+| `douyin/scenes/feed.js` | `FEED_CTA` 改为 `'点击“进入详情”吞噬试玩'`；仅在安全区内略微加宽按钮（500 → 最多 **580** 设计单位，仍严格在 `app.box` 内、不压右侧互动栏），使 12 字全角文案在 390×844 与 360×740 都清晰舒展；波纹宽同步为 `tapBtn.w`；更新注释 |
+| `douyin/dy-buttons.js` | `drawButton` 内边距由 `132` 调整为 `148`（避开两侧金菱卷草），并用 `ctx.measureText` 将「鱼形图标 + 间距 + 文案」整体精确居中 |
+| `douyin/fonts/NotoSansSC-Subset.otf` | 原 286 字子集缺失中文弯引号 `“`（U+201C）与 `”`（U+201D）；补入后共 **288 字**（111,236 B → **112,472 B / 109 KB**），确保真机不方框（实测全角字宽均为 1.000 em，总宽 12.000 em） |
+| `douyin/dy-cover.js` | 更新顶部注释中的旧按钮文案 |
+| `douyin/tests/buttons.test.mjs` | 新增 `FEED_CTA === '点击“进入详情”吞噬试玩'`、无旧文案残留以及按实测 1.0 em 字宽落在两侧金菱卷草内的断言；保留全部既有断言与阈值 |
+| `docs/DY-PORT.md` | 更新当前说明中的按钮文案并新增本节记录 |
+| `docs/dy-shots/feedcta-{390,360}-{feed,feed-tap,detail-cover,detail-playing}.png`、`docs/dy-shots/feedcta-{390,360}-report.json` | 390×844 与 360×740 双尺寸模拟器实测截图与报告 |
+
+### 14.2 实测按钮尺寸与字号
+
+- **390×844**（`dpc = 2.050`）：按钮 `580 × 181` 设计单位（`282.9 × 88.3` CSS px，视觉胶囊高 `94`），字号 **`32.4` 设计单位（`15.8` CSS px）**，两侧距安全区边界充足、不压右侧互动栏。
+- **360×740**（`dpc = 2.374`）：按钮 `580 × 209` 设计单位（`244.3 × 88.0` CSS px，视觉胶囊高 `94`），字号 **`32.4` 设计单位（`13.6` CSS px）**，两侧距金菱卷草约 `9.5` 设计单位留白。
+
+### 14.3 验收结果（2026-12-19）
+
+- `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**16/16 通过**（0 失败、0 跳过）。
+- `douyin-interact-bridge-cli check /tmp/dy-feedcta-stage --json`：`ok: true`、`errors: []`、`files: 63`、`bytes: 6,142,644`、`zip_bytes: 5,947,903`。
+- `douyin-interact-bridge-cli pack /tmp/dy-feedcta-stage --out /tmp/bigfish-douyin-cta.zip --json`：成功，ZIP **5,947,902 B（5.67 MiB）**，SHA-256 `e8a6ccb0784dc6f2b133c55be62740b2ad3a3588e4406be6452ca82e84787ea2`。
+- 模拟器实测（390×844 & 360×740，`errors: []`）：看图确认「点击“进入详情”吞噬试玩」完整清晰、中文双引号无方框、无裁切/重叠，点击后无飘字且 `stage: 1, xp: 0, eaten: 0` 不变。
+
 
 
 

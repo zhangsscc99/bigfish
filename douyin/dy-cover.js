@@ -1,7 +1,7 @@
 // 封面/标题页公共渲染模块（Feed 场景与详情页首屏共用），对齐网页版 index.html + src/ui/cover.css 竖屏构图：
 // 顶部红金主标题「神龙：吞噬进化」+ 副题「一尾蝌蚪 · 八阶化龙」
 // 中部化龙主视觉（深红霞光底 + 祥云 + 星轨环 + 羽化神龙日轮 + 上升金芒）
-// 底部八阶进化链（蝌蚪→…→神龙）+ 主操作按钮（Feed 朱红「轻点吞噬试玩」/ 详情金色「开始游戏」）+ 提示文案
+// 底部八阶进化链（蝌蚪→…→神龙）+ 主操作按钮（Feed 朱红「点击“进入详情”吞噬试玩」/ 详情金色「开始游戏」）+ 提示文案
 
 import { estimateTextWidth, fitSize, minHit, roundRectPath, setFitFont } from './dy-panels.js';
 
