@@ -142,16 +142,13 @@
 
       <!-- Victory stays in the simulation's frozen 'victory' mode throughout. -->
       <section id="overlay-victory" class="hidden" role="dialog" aria-modal="true" aria-label="化龙 · 神龙通关">
-        <div class="vic-sky"></div>
-        <div class="vic-scene">
-          <div class="vic-sun"></div>
-          <img id="vic-dragon" alt="朱鬃金角的神龙腾云而起" decoding="async" />
+        <div class="vic-ceremony">
+          <canvas id="vic-canvas" aria-hidden="true"></canvas>
+          <img id="vic-dragon" alt="俯视朱鬃金角的神龙，龙身蜿蜒于朱红日轮之上" decoding="async" />
         </div>
+        <div class="vic-sky"></div>
         <div class="vic-clouds"></div>
         <div class="vic-sparks"></div>
-        <div class="vic-ceremony" aria-hidden="true">
-          <canvas id="vic-canvas" aria-hidden="true"></canvas>
-        </div>
         <button id="btn-vic-skip" type="button" aria-label="跳过演出">跳过 〉〉</button>
         <div class="vic-results">
           <div class="vic-rank">第 8 阶 · 神龙</div>
