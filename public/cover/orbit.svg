@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-360 -360 720 720">
+  <defs>
+    <linearGradient id="light" x2=".2" y2="1">
+      <stop stop-color="#ffc15a" stop-opacity=".08"/><stop offset=".47" stop-color="#ffcf77"/>
+      <stop offset="1" stop-color="#ef843a" stop-opacity=".12"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fffa9a"/><stop offset=".2" stop-color="#ffb442" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ff6b2a" stop-opacity="0"/>
+    </radialGradient>
+    <g id="star">
+      <circle r="26" fill="url(#glow)"/>
+      <path d="M0-22Q1-1 13 0Q1 1 0 22Q-1 1-13 0Q-1-1 0-22" fill="#fff0aa"/>
+    </g>
+    <g id="ray" fill="none" stroke="#ffd57c" stroke-width=".8">
+      <path d="M-38-234Q-9-244 0-291Q9-244 38-234L0-250Z M-8-275L0-307L8-275L0-262Z"/>
+      <path d="M0-332V-256M-14-276L0-270L14-276"/>
+      <path fill="#ffcb62" d="M0-288L4-276L0-270L-4-276Z"/>
+      <circle cy="-335" r="2"/>
+    </g>
+    <g id="pair">
+      <use href="#ray"/><use href="#ray" transform="rotate(30)"/>
+    </g>
+  </defs>
+  <g stroke="url(#light)" fill="none" opacity=".58">
+    <circle r="257"/><circle r="264" stroke-width="3" stroke-dasharray="1 5"/>
+    <circle r="275" stroke-width=".65"/>
+    <circle r="303" stroke-dasharray="1 16" stroke-width="2"/>
+    <circle r="314" stroke-width=".6"/>
+  </g>
+  <g opacity=".52" transform="rotate(12)">
+    <use href="#pair"/><use href="#pair" transform="rotate(60)"/>
+    <use href="#pair" transform="rotate(120)"/><use href="#pair" transform="rotate(180)"/>
+    <use href="#pair" transform="rotate(240)"/><use href="#pair" transform="rotate(300)"/>
+  </g>
+  <use href="#star" transform="translate(-250 58) scale(1.1)"/>
+  <use href="#star" transform="translate(211 -146) scale(.85)"/>
+  <use href="#star" transform="translate(-167 -225) scale(.55)"/>
+  <use href="#star" transform="translate(175 191) scale(.59)"/>
+  <use href="#star" transform="translate(276 -28) scale(.48)"/>
+</svg>

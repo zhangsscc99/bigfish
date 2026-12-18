@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 248">
   <defs>
-    <linearGradient id="pearl" x2="0" y2="1">
-      <stop stop-color="#fff9db"/><stop offset=".58" stop-color="#fffef3"/>
-      <stop offset=".89" stop-color="#ecfffe"/><stop offset="1" stop-color="#8aeafc"/>
+    <linearGradient id="gold" x2=".12" y2="1">
+      <stop stop-color="#ffbf50"/><stop offset=".21" stop-color="#fffbdc"/>
+      <stop offset=".41" stop-color="#ffd371"/><stop offset=".52" stop-color="#e9953b"/>
+      <stop offset=".61" stop-color="#fff6bd"/><stop offset=".76" stop-color="#ffeb98"/>
+      <stop offset=".94" stop-color="#f8a642"/><stop offset="1" stop-color="#ffdf83"/>
     </linearGradient>
     <g id="letters" transform="translate(22 9) skewX(-9) rotate(-3 220 110)">
       <!-- 大 -->
@@ -43,14 +45,13 @@
     </g>
   </defs>
   <g transform="translate(4 0) scale(.932 .98)">
-    <use href="#letters" fill="#083458" stroke="#083458" stroke-width="7" stroke-linejoin="round" y="5"/>
-    <use href="#letters" fill="#2797ae" y="4"/>
-    <use href="#letters" fill="url(#pearl)"/>
+    <use href="#letters" fill="#4e0c09" stroke="#4e0c09" stroke-width="7" stroke-linejoin="round" y="5"/>
+    <use href="#letters" fill="#a73c14" y="4"/>
+    <use href="#letters" fill="url(#gold)" stroke="#ffdf88" stroke-width=".9"/>
   </g>
-  <!-- Spray, fins and glints -->
-  <g fill="#a3f5ff">
-    <path d="M90 91C75 85 47 65 41 78S67 87 90 91M86 84Q67 64 77 63T86 84M351 75C375 70 407 39 413 53S375 65 351 75M358 66Q373 45 367 44T358 66"/>
-    <circle cx="32" cy="67" r="4"/><circle cx="429" cy="37" r="4"/>
+  <!-- A pair of flame wisps, framing the first line -->
+  <g fill="url(#gold)">
+    <path id="flame" d="M94 87Q44 87 29 57Q43 66 54 65Q32 44 51 24Q45 45 71 57L66 46Q82 54 81 68Q76 60 64 59Q69 74 94 87M38 39Q32 29 42 17Q40 31 38 39M34 77L66 87Q46 88 34 77"/>
+    <use href="#flame" transform="translate(450 -14) scale(-1 1)"/>
   </g>
-  <path fill="#ffdf82" d="M383 12Q384 32 400 33Q385 36 383 53Q381 36 366 33Q381 32 383 12M60 32Q61 47 74 49Q61 50 60 65Q59 50 46 49Q59 47 60 32"/>
 </svg>

@@ -317,6 +317,57 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     'High-stage sprite sheets (shark/kun/peng/shenlong) must be lazy-loaded, not fetched on initial screen'
   );
 
+  const coverAssets = initialRequests.filter(r => r.url.includes('cover/'));
+  const coverBytes = coverAssets.reduce((sum, r) => sum + r.bytes, 0);
+  for (const file of ['ascension.webp', 'title.svg', 'start.svg', 'clouds.svg', 'orbit.svg', 'evolution.webp']) {
+    checkEq(coverAssets.filter(r => r.url.endsWith('cover/' + file) && r.status === 200).length, 1,
+      'Expected one successful cover request for ' + file);
+  }
+  check(coverBytes <= 218 * 1024, 'Cover art exceeds 218 KiB: ' + coverBytes);
+  check(initialRequests.length <= 17 && totalInitialBytes <= 600 * 1024,
+    'Initial load exceeds 17 requests or 600 KiB: ' + JSON.stringify(initialRequests));
+
+  const cover = page.locator('#overlay-title');
+  const coverAnimations = () => cover.evaluate(el => el.getAnimations({ subtree: true }).length);
+  check(await cover.isVisible() && await coverAnimations() > 0, 'Expected a visible animated title screen');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  checkEq(await coverAnimations(), 0, 'Reduced motion must stop all cover animations');
+  const titleScreen = await cover.evaluate(el => {
+    const title = el.querySelector('h1');
+    const dragon = el.querySelector('.cover-scene img');
+    const hero = dragon.getBoundingClientRect();
+    const start = el.querySelector('#btn-start');
+    const rect = start.getBoundingClientRect();
+    const hint = el.querySelector('p');
+    const chain = el.querySelector('.cover-evolution').getBoundingClientRect();
+    return {
+      brand: title.getAttribute('aria-label'),
+      lettering: title.querySelector('img').alt + ' · ' + title.querySelector('span').innerText,
+      stages: [...el.querySelectorAll('.cover-labels span')].map(s => s.innerText).join('→'),
+      hint: hint.innerText,
+      singleLine: hint.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(hint).lineHeight)),
+      art: dragon.currentSrc.endsWith('/cover/ascension.webp') &&
+        dragon.naturalWidth === 1080 && dragon.naturalHeight === 1920,
+      // In the source still, the whiskers start at y=80 and the tail ends at y=1425.
+      fits: hero.width > 0 && hero.left >= 0 && hero.right <= innerWidth &&
+        hero.top + hero.height * 80 / 1920 >= 0 && hero.top + hero.height * 1425 / 1920 <= innerHeight &&
+        chain.bottom <= rect.top && rect.bottom <= hint.getBoundingClientRect().top &&
+        hint.getBoundingClientRect().bottom <= innerHeight,
+      button: start.innerText,
+      tappable: !start.disabled && rect.height >= 44 && rect.width >= 44 && rect.left >= 0 &&
+        rect.right <= innerWidth && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === start,
+    };
+  });
+  checkEq(titleScreen.brand, '大鱼吞噬进化 · 扶摇出海', 'Accessible cover title');
+  checkEq(titleScreen.lettering, titleScreen.brand, 'Visible brand must match the accessible title');
+  checkEq(titleScreen.stages, '蝌蚪→青蛙→金鱼→鲨鱼→鲸鱼→鲲→鹏→神龙', 'Visible evolution labels');
+  check(titleScreen.singleLine && titleScreen.hint.includes('虚拟摇杆') && !/方向键|WASD/i.test(titleScreen.hint),
+    'Expected one line of virtual joystick instructions');
+  check(titleScreen.art && titleScreen.fits, 'Static dragon and controls must fit the viewport');
+  check(titleScreen.button === '开始游戏' && titleScreen.tappable, 'Start button must be at least 44px and unobstructed');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  check(await coverAnimations() > 0, 'Cover motion must resume when permitted');
+
   // Verify cover 8-stage evolution illustration is loaded, complete (8 slots), and ends with Shenlong
   const coverChainCheck = await page.evaluate(async () => {
     const img = document.querySelector('.cover-chain');
@@ -411,8 +462,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   );
 
   // Start game via button
+  checkEq(ceremonyRequests.length, 0, 'No ceremony requests through motion changes and until start');
   await page.click('#btn-start');
   await waitForMode(page, 'playing');
+  check(await cover.isHidden() && await coverAnimations() === 0, 'Cover must stop animating during play');
 
   const joyVisible = await page.locator('#virtual-joystick').isVisible();
   check(joyVisible, `Virtual joystick must be visible on ${label}`);
@@ -2452,6 +2505,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     label,
     assertions: assertionCount,
     initialRequests: initialRequests.length,
+    initialBytes: totalInitialBytes,
+    coverBytes,
     initialKB: Number((totalInitialBytes / 1024).toFixed(1)),
     fps: fpsSamples.measuredFps,
     ...(latePerfSummary ? { latePerfSummary } : {}),

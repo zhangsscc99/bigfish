@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 420">
+  <defs>
+    <linearGradient id="glaze" x2=".15" y2="1">
+      <stop stop-color="#ce441e"/><stop offset=".27" stop-color="#8c1718"/>
+      <stop offset=".72" stop-color="#3b0a16"/><stop offset="1" stop-color="#1e0914"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".1" y2=".95">
+      <stop stop-color="#ffdf89"/><stop offset=".33" stop-color="#d86e2c"/>
+      <stop offset="1" stop-color="#8b2413"/>
+    </linearGradient>
+    <g id="curl" stroke="url(#gold)" stroke-width="1.2">
+      <path fill="url(#glaze)" d="M-10 220V8Q40-9 61 33C121 5 173 53 151 103C132 148 63 129 79 86C86 65 126 67 113 92C107 73 85 95 103 105C135 122 162 56 108 54C43 50 47 147 120 145C190 143 156 79 229 93Q195 93 186 133C215 89 264 186 365 96Q340 147 253 164Q187 169 153 195L200 180Q160 217 94 220Z"/>
+      <path fill="none" d="M-10 27Q35 4 57 49C99 14 166 50 146 99M-10 61C32 24 39 81 16 79S18 47 21 65M-10 105Q33 129 50 87Q49 158 121 152M-10 117C83 116 48 214 178 164Q229 135 260 148T333 128M66 144Q122 189 181 136M56 55Q14 122 106 150"/>
+    </g>
+  </defs>
+  <use href="#curl" transform="translate(-110 6) rotate(10)"/>
+  <use href="#curl" transform="translate(-12 160) scale(1.1)"/>
+  <use href="#curl" transform="translate(-134 92) scale(1.65)"/>
+  <use href="#curl" transform="translate(-18 275) scale(1.35)"/>
+</svg>
