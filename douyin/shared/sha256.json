@@ -1,0 +1,30 @@
+{
+  "generatedBy": "scripts/sync-shared-dy.mjs",
+  "files": {
+    "douyin/shared/config/stages.js": {
+      "source": "src/config/stages.js",
+      "bytes": 7846,
+      "sha256": "af0e7e217167537386c54501b36942f2903c12ef1d0a0d0f8f68cbe83479234d"
+    },
+    "douyin/shared/game/simulation.js": {
+      "source": "src/game/simulation.js",
+      "bytes": 35439,
+      "sha256": "c6236245f82e1a12a531fd4d13d6ceeac4012267f842561f7ff6c04dd1cd557a"
+    },
+    "douyin/shared/game/oceanBg.js": {
+      "source": "src/game/oceanBg.js",
+      "bytes": 7747,
+      "sha256": "745e40ebc15899d573d37341100ab40fe3fb0e38511698d7d994db1010fe4e96"
+    },
+    "douyin/shared/game/renderer.js": {
+      "source": "src/game/renderer.js",
+      "bytes": 16996,
+      "sha256": "bcde3a37e13a9c95bcdf38bcc99ce6c11838b10b56be6a9fdbad845abba8558f"
+    },
+    "douyin/shared/game/input.js": {
+      "source": "src/game/input.js",
+      "bytes": 1672,
+      "sha256": "98101f2d922712b759d18904882c6ed04064978fad4aec4c15ca28fc9166478f"
+    }
+  }
+}
