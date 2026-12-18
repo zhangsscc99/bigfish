@@ -482,7 +482,7 @@ export function createScene() {
       const recent = ripples[ripples.length - 1];
       const down = (press && !press.moved) || (recent && recent.t < 0.15);
       const state = down ? 'pressed' : hovered ? 'hover' : 'normal';
-      drawButton(ctx, font, tapBtn, FEED_CTA, 'fish', 'jade', state);
+      drawButton(ctx, font, tapBtn, FEED_CTA, 'fish', 'vermilion', state);
 
       if (recent) {
         ctx.globalAlpha = Math.min(1, (0.55 - recent.t) * 6);
