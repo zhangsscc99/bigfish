@@ -168,11 +168,15 @@ try {
   log('feed box', JSON.stringify(g.box), 'dpc', g.designPerCss.toFixed(3));
   const feed = computeFeedLayout(g.box, g.designPerCss);
   report.feedTapCss = g.rectCss(feed.tapBtn);
+  const s0 = await st();
+  report.steps.push({ feedBeforeTap: s0 });
+  log('before feed tap', JSON.stringify(s0));
   await shot('feed');
 
-  // 单击 Feed 试玩一次
+  // 单击 Feed 试玩一次（验证只保留点击反馈，无 +N 经验 飘字、不改写任何进度）
   await tapRect(g.rectCss(feed.tapBtn), 60);
-  await page.waitForTimeout(120);
+  await page.waitForTimeout(80);
+  await shot('feed-tap');
   const s1 = await st();
   report.steps.push({ feedTap: s1 });
   log('after feed tap', JSON.stringify(s1));

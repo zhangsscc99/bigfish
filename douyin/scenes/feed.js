@@ -5,7 +5,7 @@
 // - 去掉旧版中间「墨玉谍 HUD 卡」与压到标题/顶栏的大图背景
 // - 保留平台必需交互外壳：朱红釉「轻点吞噬试玩」胶囊按钮（热区 >= 88x88 CSS px，仅支持独立单击）
 // - 无业务弹窗、无 Toast、无二级面板、无自绘「进入详情」按钮（由平台主按钮进详情）
-// - Feed 内单点吞噬获得的阶数与吞噬数通过共享 dy-session.js 无缝衔接至详情页
+// - 「轻点吞噬试玩」按钮仅保留可点击与按下/波纹/振动反馈，不触发吞噬仿真、不加经验、不改写共享进度
 
 import {
   COVER_HINT,
@@ -16,7 +16,7 @@ import {
   ensureDetailCoverAssets,
 } from '../dy-cover.js';
 import { drawButton } from '../dy-buttons.js';
-import { UI, insideRect, roundRectPath } from '../dy-panels.js';
+import { insideRect, roundRectPath } from '../dy-panels.js';
 
 const TAP_SLOP = 22;
 const TAP_TIME = 750;
@@ -42,7 +42,6 @@ export function createScene() {
   let app = null;
   let press = null;
   let ripples = [];
-  let lastGain = 0;
   let hovered = false;
   let time = 0;
   let cachedBox = null;
@@ -66,7 +65,6 @@ export function createScene() {
       app = hostApp;
       press = null;
       ripples.length = 0;
-      lastGain = 0;
       hovered = false;
       cachedBox = null;
       cachedLayout = null;
@@ -77,7 +75,6 @@ export function createScene() {
     unmount() {
       press = null;
       ripples.length = 0;
-      lastGain = 0;
       hovered = false;
       cachedBox = null;
       cachedLayout = null;
@@ -147,7 +144,6 @@ export function createScene() {
         e.timeStamp - press.time <= TAP_TIME &&
         insideRect(p, press.rect)
       ) {
-        lastGain = app.session.feedSingleTapChomp(app.cssW, app.cssH);
         pushRipple(press.rect.x + press.rect.w * 0.5, press.rect.y + press.rect.h * 0.5);
         app.vibrate();
       }
@@ -161,7 +157,7 @@ export function createScene() {
     render(ctx) {
       if (!app || !app.box) return;
       const L = computeLayout();
-      const { cx, tapBtn } = L;
+      const { tapBtn } = L;
       const font = app.font;
 
       // 1. 网页版同款封面背景、红日盘龙、标题、副题、八阶进化链与底部提示
@@ -191,24 +187,6 @@ export function createScene() {
       const down = (press && !press.moved) || (recent && recent.t < 0.15);
       const state = down ? 'pressed' : hovered ? 'hover' : 'normal';
       drawButton(ctx, font, tapBtn, FEED_CTA, 'fish', 'vermilion', state);
-
-      // 4. 点击后瞬态飘字「+N 经验」（静置态无 HUD 卡）
-      if (recent) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (0.55 - recent.t) * 6);
-        const text = '+' + lastGain + ' 经验';
-        const y = tapBtn.y + tapBtn.h * 0.5 - 64 - recent.t * 48;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 32px ' + font;
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(40, 14, 6, 0.85)';
-        ctx.strokeText(text, cx, y);
-        ctx.fillStyle = UI.goldHi;
-        ctx.fillText(text, cx, y);
-        ctx.restore();
-      }
     },
   };
 }
