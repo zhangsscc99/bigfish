@@ -1,0 +1,109 @@
+{
+  "steps": [
+    {
+      "id": "feed-tap-chomp",
+      "name": "Feed single-tap interact button",
+      "scene": "feed",
+      "canvas_point": {
+        "x": 0.44,
+        "y": 0.745
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.18,
+          "y": 0.575,
+          "width": 0.53,
+          "height": 0.04,
+          "min_fraction": 0.01
+        }
+      }
+    },
+    {
+      "id": "detail-mute",
+      "name": "Detail sound mute",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.774,
+        "y": 0.18
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.735,
+          "y": 0.164,
+          "width": 0.08,
+          "height": 0.032,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "detail-unmute",
+      "name": "Detail sound unmute",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.774,
+        "y": 0.18
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.735,
+          "y": 0.164,
+          "width": 0.08,
+          "height": 0.032,
+          "min_fraction": 0.12
+        }
+      }
+    },
+    {
+      "id": "detail-wait-alive",
+      "name": "Detail ocean and creatures animate smoothly",
+      "scene": "detail",
+      "gesture": {
+        "type": "wait",
+        "duration_ms": 1200
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.05,
+          "y": 0.15,
+          "width": 0.9,
+          "height": 0.7,
+          "min_fraction": 0.01
+        }
+      }
+    },
+    {
+      "id": "detail-joystick-drag",
+      "name": "Detail lower-right virtual joystick drag steers player",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.66,
+        "y": 0.84
+      },
+      "gesture": {
+        "type": "drag",
+        "dx": 52,
+        "dy": -36,
+        "duration_ms": 700
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.05,
+          "y": 0.15,
+          "width": 0.9,
+          "height": 0.7,
+          "min_fraction": 0.02
+        }
+      }
+    }
+  ]
+}

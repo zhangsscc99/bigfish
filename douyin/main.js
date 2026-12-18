@@ -1,11 +1,12 @@
 /// <reference path="./.dy/dy.d.ts" />
-// 大鱼吞噬进化 · 抖音小站入口（Canvas 2D 双场景架构）：
+// 小鱼吞噬进化神龙 · 抖音小站入口（Canvas 2D 双场景架构）：
 // - Feed（scenes/feed.js）与详情页（scenes/detail.js）拆成两个独立文件，共享 dy-session.js
 // - 同步初始化取 dy.deferFeedReady()，首屏出画且点按可用后调用 ready()
 // - 生命周期仅注册 dy.onLifecycleChange(fn)
 // - 布局严格遵循 dy.getSafeArea() / dy.onSafeAreaChange()（无快照时使用保守留边）
 // - 坐标统一通过模板 pointer-coordinates.js（clientX/Y + getBoundingClientRect）换算
 
+import { drawButton, insideRect, minHit, retryRect } from './dy-buttons.js';
 import { DyRendererBridge } from './dy-renderer-bridge.js';
 import { createGameSession } from './dy-session.js';
 import { pointerToCanvasUV } from './pointer-coordinates.js';
@@ -13,10 +14,9 @@ import { createScene as createFeedScene } from './scenes/feed.js';
 
 const ready = dy.deferFeedReady();
 
-const TITLE = '大鱼吞噬进化';
+const TITLE = '小鱼吞噬进化神龙';
 const W = 720;
 const H = 1560;
-const MIN_HIT = 88;
 const FALLBACK = { left: 56, top: 196, right: W * 0.8, bottom: H * 0.75 };
 
 // ---------------- 画布与坐标 ----------------
@@ -65,7 +65,8 @@ function designRect(rect) {
 }
 
 function usable(rect) {
-  return rect.right - rect.left >= MIN_HIT * 2 && rect.bottom - rect.top >= MIN_HIT * 3;
+  const hit = minHit(view.dpr / view.scale);
+  return rect.right - rect.left >= hit && rect.bottom - rect.top >= hit * 3;
 }
 
 function layoutBox() {
@@ -78,7 +79,7 @@ function layoutBox() {
       right: Math.min(W, safe.right),
       bottom: Math.min(H, safe.bottom),
     },
-  ];
+  ].filter(usable);
   snapshot.avoidAreas.forEach(function (raw) {
     const avoid = designRect(raw);
     candidates = candidates
@@ -174,6 +175,8 @@ let activeName = '';
 let wanted = '';
 let switching = null;
 let loadFailed = false;
+let retryPress = null;
+let retryState = 'normal';
 let readyCalled = false;
 let detailPreloaded = false;
 
@@ -197,17 +200,9 @@ function render() {
   }
   if (wanted !== 'detail' || activeName === wanted || !box) return;
   app.applyDesignTransform(ctx);
-  ctx.fillStyle = 'rgba(4, 17, 32, 0.88)';
-  ctx.fillRect(box.left, box.bottom - MIN_HIT, box.right - box.left, MIN_HIT);
-  ctx.fillStyle = '#fff5d9';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '28px ' + font;
-  ctx.fillText(
-    loadFailed ? '详情加载失败，点此重试' : '正在加载详情…',
-    (box.left + box.right) / 2,
-    box.bottom - MIN_HIT / 2
-  );
+  const rect = retryRect(box, app.designPerCss);
+  drawButton(ctx, font, rect, loadFailed ? '详情加载失败，点此重试' : '正在加载详情…',
+    'restart', 'sea', loadFailed ? retryState : 'disabled');
 }
 
 function markReady() {
@@ -228,6 +223,8 @@ function switchScene(name) {
   if (name !== wanted) {
     active?.cancelPress?.();
     loadFailed = false;
+    retryPress = null;
+    retryState = 'normal';
     invalidate();
   }
   wanted = name;
@@ -278,6 +275,8 @@ function relayout(sizeChanged) {
       nextBox.right === box.right &&
       nextBox.bottom === box.bottom);
   if (!sizeChanged && sameBox) return;
+  retryPress = null;
+  retryState = 'normal';
   box = nextBox;
   if (box) {
     renderer.setSafeTopCss(app.designToCssY(box.top + 136));
@@ -298,18 +297,19 @@ function resize() {
   canvas.addEventListener(type, function (e) {
     const point = pointerToDesign(e);
     if (paused || !point) return;
-    if (
-      loadFailed &&
-      wanted === 'detail' &&
-      box &&
-      type === 'pointerup' &&
-      point.x >= box.left &&
-      point.x <= box.right &&
-      point.y >= box.bottom - MIN_HIT &&
-      point.y <= box.bottom
-    ) {
-      loadFailed = false;
-      switchScene(wanted);
+    if (loadFailed && wanted === 'detail' && box) {
+      const hit = insideRect(point, retryRect(box, app.designPerCss));
+      if (type === 'pointerdown' && hit) retryPress = e.pointerId;
+      if (type === 'pointerup' || type === 'pointercancel') {
+        if (retryPress === e.pointerId && type === 'pointerup' && hit) {
+          loadFailed = false;
+          switchScene(wanted);
+        }
+        retryPress = null;
+        retryState = 'normal';
+      } else {
+        retryState = hit ? (retryPress === e.pointerId ? 'pressed' : 'hover') : 'normal';
+      }
       invalidate();
     } else if (active && activeName === wanted) {
       active.onPointer(type, point, e);
@@ -356,6 +356,8 @@ dy.onLifecycleChange(function (state) {
   paused = !state.visible;
   if (paused) {
     active?.cancelPress?.();
+    retryPress = null;
+    retryState = 'normal';
     session.audio.pauseAll();
     session.ceremony.setPaused(true);
     if (frameId !== null) cancelAnimationFrame(frameId);
