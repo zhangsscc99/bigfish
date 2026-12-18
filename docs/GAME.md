@@ -28,29 +28,28 @@
 
 ### 化龙结算
 
-鹏吃到最后一口、经验达到 3,600 时，模拟立即切到 `victory`。这一刻的用时、吞噬数量和剩余生命随即锁定。摇杆归零并隐藏，海面停止更新和重绘。玩家松开原先按住摇杆的手指，不会误触跳过或重开。
+鹏吃到最后一口、经验达到 3,600 进化为第 8 阶「神龙」的瞬间，模拟立即切到 `victory`。这一刻的用时、吞噬数量和剩余生命随即锁定，摇杆归零并隐藏，海面停止更新和重绘（不扣命、不卡逻辑）。玩家松开原先按住摇杆的手指，不会误触跳过或重开。
 
-- **演出**　金光从海面升起，日轮展开，盘龙伴随和弦腾起，出现「扶摇直上」。1.9 秒后神龙移到横屏左侧或竖屏上方，「化龙」和成绩在约 0.56 秒内显现。音效遵循原有静音设置。
-- **跳过**　演出中点按任意位置或使用右上角「跳过」即可直接查看成绩。启用 `prefers-reduced-motion: reduce` 时直接显示完整静态结算，保留巨龙和全部操作。
-- **成绩与纪录**　显示第 8 阶神龙、通关用时和吞噬数量。用时向下取整到秒，与 HUD 一致。首次通关或严格快于本机最快时间时显示「新纪录」，同秒不刷新。数据保存在当前浏览器的 `localStorage` 键 `bigfish.victory.bestSeconds`。存储受限时隐藏纪录行。
-- **去向**　「再来一局」从三条命的蝌蚪重新开始。「继续遨游」保留通关位置、神龙形态和剩余生命，恢复摇杆控制，通关用时保持不变。
+- **主演出（Blender 化龙视频，已替代旧版 1.9 s 自绘 CSS 盘龙演出）**：全屏播放 `dragon-ascension-portrait.mp4`（`muted`、`playsinline`、`autoplay`、`object-fit: cover` 满屏覆盖全部 HUD，不显示原生控制条；播放期间底层余烬动画暂停，确保解码与合成稳定 60 fps；进化和弦音效遵循原有静音设置）。视频播完收到 `ended` 事件后，视频层经 0.34 s 平滑淡出并撤掉，直接呈现「化龙」巨龙结算页主画面（保留巨龙主视觉、`化龙` 标题、成绩、本机纪录与操作按钮，不再重复播放旧版「扶摇直上」自绘演出）。
+- **跳过**：视频播放期间右上角提供独立「跳过 〉〉」按钮（热区 `≥ 92×44 px`，同样受松手防误触保护），点击后立即暂停并撤掉视频，直接切至静态结算页（`data-phase="instant"`）。
+- **兜底、超时与减弱动效**：
+  - 启用 `prefers-reduced-motion: reduce` 时跳过预取与视频播放，直接显示完整静态结算页（保留巨龙与全部按钮）。
+  - 视频加载失败（`error`）、解码不支持或 `play()` 被浏览器拒绝时，立即无卡顿回退至结算页。
+  - 提供双层超时保护：起播停滞 `3.2 s`（未进入播放态且 `currentTime` 未推进）自动回退；总播放硬超时 `6.5 s`（`5.5 s` 成片 + `1.0 s` 保护）未收到 `ended` 自动切入结算页。
+- **成绩与纪录**：显示第 8 阶神龙、通关用时和吞噬数量。用时向下取整到秒，与 HUD 一致。首次通关或严格快于本机最快时间时显示「新纪录」，同秒不刷新。数据保存在当前浏览器的 `localStorage` 键 `bigfish.victory.bestSeconds`。存储受限时隐藏纪录行。
+- **去向与状态复位**：「再来一局」从三条命的蝌蚪重新开始；「继续遨游」保留通关位置、神龙形态和剩余生命，恢复摇杆控制，通关用时保持不变。离开 `victory` 时自动清理定时器/监听器、暂停并复位视频至 `0 s`，再次通关可正常重新触发化龙视频。
 
-| 视口 | 演出 | 结算 |
+| 视口 | 化龙主演出 | 结算页 |
 |---|---|---|
-| 桌面 1280×720 | [扶摇直上](dragon-victory/desktop-reveal.png) | [化龙](dragon-victory/desktop-result.png) |
-| 手机 390×844 | [扶摇直上](dragon-victory/mobile-reveal.png) | [化龙](dragon-victory/mobile-result.png) |
+| 桌面 1280×720 | 全屏视频 [dragon-ascension-portrait.mp4](../assets/fx/dragon-ascension/dragon-ascension-portrait.mp4)（`cover`） | [化龙](dragon-victory/desktop-result.png) |
+| 手机 390×844 | 全屏视频 [dragon-ascension-portrait.mp4](../assets/fx/dragon-ascension/dragon-ascension-portrait.mp4)（`cover`） | [化龙](dragon-victory/mobile-result.png) |
 
-#### 美术与加载
+#### 美术、视频规格与懒加载
 
-[渲染脚本](../scripts/blender/victory.py) 读取仓库内神龙模型的绑定坐标与权重，沿新脊线盘曲龙身，调整须角、四肢和灯光。只修改内存中的场景，原模型和游戏精灵保持不变。以下命令可在仓库根目录用 Blender 4.5.3 重新渲染。
-
-```sh
-blender -b assets/blender/bigfish-assets.blend -P scripts/blender/victory.py
-```
-
-[结算素材目录](../public/dragon-victory/) 共 248,068 字节。透明主图 `shenlong.webp` 为 1440×1440、242,120 字节，鹏距升阶还差至多一只同阶猎物时开始请求（3,240 XP）。如一次吞噬直接通关，进入结算时补载。日轮、祥云、星光和手绘「化龙」字样均为 SVG，共 5,948 字节，随对应画面显示而加载。首屏不请求这些素材。相对 `ce3b4e5`，生产构建的 HTML、CSS、JS 合计增加 11,273 字节，逐文件 gzip 后增加 3,272 字节。
-
-`node e2e/verify-game.mjs` 的 9b 用例用真实碰撞把鹏喂至 3,240 XP，保持摇杆输入完成最后一口。两种视口均检查松手、自动演出、巨龙解码与屏内尺寸、成绩和纪录、冻结、重开、主动跳过、继续遨游及减弱动效。演出与结算分别采样浏览器动画帧，要求各至少 45 个样本且达到 50 fps。
+- **化龙视频**：发布路径 `public/fx/dragon-ascension/dragon-ascension-portrait.mp4`（相对路径 `./fx/dragon-ascension/dragon-ascension-portrait.mp4`，原始归档保留于 `assets/fx/dragon-ascension/`，制作与验收详见 [FX.md](FX.md)）。规格：`1080×1920`、恒定 `24 fps`（132 帧，`5.50 s`）、无音轨、`7,333,550` 字节（`7.33 MB`）、H.264 High 4.0 `yuv420p` + `faststart`。
+- **懒加载与预取时机**：首屏、1–6 阶及刚升至第 7 阶（`0 XP`）均**不请求** MP4，避免影响首屏体积及与 S6→S7 升阶同帧抢带宽。玩家在第 7 阶「鹏」经验达到 `≥ 30%`（`1,080 / 3,600 XP`，约吞噬 3 只同阶鹏、距通关仍有 ~49 s 且 S5–S8 精灵已加载完成）后，延迟 `80 ms` 避开吞噬帧，在后台设置 `<video preload="auto">` 静默预取（保持暂停、不自动播放；若开启 `prefers-reduced-motion: reduce` 或 `navigator.connection.saveData` 则跳过预取）。若触发化龙时预取尚未完成，依托 `faststart` 立即边下边播。
+- **结算页素材**：[渲染脚本](../scripts/blender/victory.py) 读取仓库内神龙模型的绑定坐标与权重渲染盘龙静图，原模型和游戏精灵保持不变。命令：`blender -b assets/blender/bigfish-assets.blend -P scripts/blender/victory.py`。[结算素材目录](../public/dragon-victory/) 共 248,068 字节，透明主图 `shenlong.webp`（1440×1440、242,120 字节）在鹏距升阶差至多一只同阶猎物时（3,240 XP）开始预取并提前解码，SVG 随结算页加载，首屏均不请求。
+- **E2E 验收（`node e2e/verify-game.mjs` PASS 9b）**：桌面 1280×720 与手机 390×844 均校验首屏及 1–6 阶、S7 `0 XP` 零 MP4 请求；S7 `≥ 30% XP` 在终阶一口前触发预取且保持暂停；真实最后一口触发全屏视频播放（`src`、`muted`、`playsinline`、无控制条、`object-fit: cover`、覆盖 HUD、`≥ 44px` 跳过热区、`currentTime` 推进与 ≥ 50 fps 解码帧率，及无 H.264/加载失败兜底路径）；`ended` 后呈现完整结算页；点「跳过」500 ms 内直达结算页；重开复位再触发、继续遨游及 `prefers-reduced-motion: reduce` 均全覆盖。
 
 ---
 

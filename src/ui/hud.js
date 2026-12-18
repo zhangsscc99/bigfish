@@ -8,7 +8,15 @@ function formatTime(seconds) {
 }
 
 const BEST_KEY = 'bigfish.victory.bestSeconds';
-const REVEAL_MS = 1900;
+const CEREMONY_VIDEO_URL = './fx/dragon-ascension/dragon-ascension-portrait.mp4';
+const CEREMONY_PREFETCH_XP_RATIO = 0.3; // Stage 7 (Peng) >= 1,080/3,600 XP (~49s left; avoids S6->S7 evolution frame)
+const CEREMONY_PREFETCH_DELAY_MS = 80;
+const CEREMONY_START_TIMEOUT_MS = 3200;
+const CEREMONY_HARD_TIMEOUT_MS = 6500; // 5.5s video + 1.0s safety margin
+
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+}
 
 function saveBest(seconds) {
   try {
@@ -48,6 +56,7 @@ export class HudController {
     this.elGoEaten = document.getElementById('go-eaten');
 
     this.vicDragon = document.getElementById('vic-dragon');
+    this.vicVideo = document.getElementById('vic-video');
     this.vicBest = document.getElementById('vic-best');
     this.vicNew = document.getElementById('vic-new');
     this.btnVicSkip = document.getElementById('btn-vic-skip');
@@ -70,6 +79,21 @@ export class HudController {
     this._originY = 0;
     this._onJoystickVector = null;
     this._hurtTimerId = null;
+
+    this._ceremonyPrefetchTimer = null;
+    this._ceremonyVideoLoaded = false;
+    this._ceremonyStartTimer = null;
+    this._ceremonyHardTimer = null;
+    this._ceremonyListeners = null;
+    this._ceremonyStats = {
+      prefetchStartedAt: null,
+      prefetchReadyAt: null,
+      prefetchDurationMs: null,
+      playRequestedAt: null,
+      playStartedAt: null,
+      startupLatencyMs: null,
+      endedReason: null,
+    };
 
     // Dirty-checking cache so unchanged HUD ticks trigger ZERO DOM writes / Layout / Paint
     this._prev = {
@@ -101,7 +125,7 @@ export class HudController {
         if (activate) action?.();
       });
     };
-    bindVictoryButton(this.btnVicSkip, () => this._finishReveal(true));
+    bindVictoryButton(this.btnVicSkip, () => this._finishCeremony({ instant: true, reason: 'skipped' }));
     bindVictoryButton(this.btnVicRestart, onRestart);
     bindVictoryButton(this.btnVicContinue, onContinue);
 
@@ -114,11 +138,109 @@ export class HudController {
   }
 
   _loadDragon() {
-    if (!this.vicDragon.src) this.vicDragon.src = './dragon-victory/shenlong.webp';
+    if (!this.vicDragon.src) {
+      this.vicDragon.src = './dragon-victory/shenlong.webp';
+      this.vicDragon.decode?.().catch(() => {});
+    }
+  }
+
+  _cancelCeremonyPrefetchTimer() {
+    if (this._ceremonyPrefetchTimer !== null) {
+      clearTimeout(this._ceremonyPrefetchTimer);
+      this._ceremonyPrefetchTimer = null;
+    }
+  }
+
+  _scheduleCeremonyPrefetch() {
+    if (
+      this._ceremonyVideoLoaded ||
+      this._ceremonyPrefetchTimer !== null ||
+      !this.vicVideo ||
+      prefersReducedMotion() ||
+      navigator.connection?.saveData
+    ) {
+      return;
+    }
+    this._ceremonyPrefetchTimer = setTimeout(() => {
+      this._ceremonyPrefetchTimer = null;
+      this._prefetchCeremonyVideo();
+    }, CEREMONY_PREFETCH_DELAY_MS);
+  }
+
+  _prefetchCeremonyVideo() {
+    if (this._ceremonyVideoLoaded || !this.vicVideo) return;
+    const video = this.vicVideo;
+    this._ceremonyVideoLoaded = true;
+    const startedAt = performance.now();
+    this._ceremonyStats.prefetchStartedAt = startedAt;
+    const onReady = () => {
+      video.removeEventListener('canplaythrough', onReady);
+      video.removeEventListener('canplay', onReady);
+      if (this._ceremonyStats.prefetchReadyAt === null) {
+        const now = performance.now();
+        this._ceremonyStats.prefetchReadyAt = now;
+        this._ceremonyStats.prefetchDurationMs = Math.round(now - startedAt);
+      }
+    };
+    video.addEventListener('canplaythrough', onReady);
+    video.addEventListener('canplay', onReady);
+    video.muted = true;
+    video.playsInline = true;
+    video.autoplay = false;
+    video.preload = 'auto';
+    video.setAttribute('src', CEREMONY_VIDEO_URL);
+    video.load();
+  }
+
+  _cleanupCeremonyPlayback({ resetTime = false } = {}) {
+    clearTimeout(this._ceremonyStartTimer);
+    clearTimeout(this._ceremonyHardTimer);
+    this._ceremonyStartTimer = null;
+    this._ceremonyHardTimer = null;
+
+    const video = this.vicVideo;
+    if (video && this._ceremonyListeners) {
+      for (const [evt, fn] of this._ceremonyListeners) {
+        video.removeEventListener(evt, fn);
+      }
+      this._ceremonyListeners = null;
+    }
+    if (video) {
+      video.autoplay = false;
+      try {
+        video.pause();
+      } catch {
+        // ignore
+      }
+      if (resetTime && video.readyState > 0) {
+        try {
+          video.currentTime = 0;
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  getCeremonyStats() {
+    const video = this.vicVideo;
+    return {
+      ...this._ceremonyStats,
+      phase: this.overlayVictory.dataset.phase || null,
+      videoSrc: video?.getAttribute('src') || null,
+      readyState: video?.readyState ?? 0,
+      paused: video?.paused ?? true,
+      ended: video?.ended ?? false,
+      currentTime: Number((video?.currentTime || 0).toFixed(3)),
+      duration: Number.isFinite(video?.duration) ? Number(video.duration.toFixed(3)) : null,
+      errorCode: video?.error?.code ?? null,
+    };
   }
 
   _showVictory(seconds, eaten) {
     this._pressedVictoryButton = null;
+    this._cancelCeremonyPrefetchTimer();
+    this._cleanupCeremonyPlayback();
     this._loadDragon();
     this.elVicTime.textContent = formatTime(seconds);
     this.elVicEaten.textContent = eaten;
@@ -128,18 +250,103 @@ export class HudController {
       this.vicBest.textContent = formatTime(record.best);
       this.vicNew.hidden = !record.improved;
     }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this._finishReveal(true);
+
+    const video = this.vicVideo;
+    if (prefersReducedMotion() || !video) {
+      this._ceremonyStats.endedReason = 'reduced-motion';
+      this._finishCeremony({ instant: true, reason: 'reduced-motion' });
       return;
     }
-    this.overlayVictory.dataset.phase = 'reveal';
+
+    this.overlayVictory.dataset.phase = 'video';
     this.btnVicSkip.focus({ preventScroll: true });
-    this.revealTimer = setTimeout(() => this._finishReveal(false), REVEAL_MS);
+
+    video.muted = true;
+    video.playsInline = true;
+    video.autoplay = true;
+    video.loop = false;
+    video.controls = false;
+    video.preload = 'auto';
+
+    if (!video.getAttribute('src') || video.error) {
+      this._ceremonyVideoLoaded = true;
+      video.setAttribute('src', CEREMONY_VIDEO_URL);
+      video.load();
+    } else if (video.readyState > 0) {
+      try {
+        video.currentTime = 0;
+      } catch {
+        // ignore seek error before metadata ready
+      }
+    }
+
+    const requestedAt = performance.now();
+    this._ceremonyStats.playRequestedAt = requestedAt;
+    this._ceremonyStats.playStartedAt = null;
+    this._ceremonyStats.startupLatencyMs = null;
+    this._ceremonyStats.endedReason = null;
+
+    let started = false;
+    const markStarted = () => {
+      if (started) return;
+      if (video.currentTime > 0.01 || (!video.paused && video.readyState >= 2)) {
+        started = true;
+        clearTimeout(this._ceremonyStartTimer);
+        this._ceremonyStartTimer = null;
+        const now = performance.now();
+        this._ceremonyStats.playStartedAt = now;
+        this._ceremonyStats.startupLatencyMs = Math.round(now - requestedAt);
+      }
+    };
+    const onEnded = () => this._finishCeremony({ instant: false, reason: 'ended' });
+    const onError = () => this._finishCeremony({ instant: false, reason: 'error' });
+
+    this._ceremonyListeners = [
+      ['playing', markStarted],
+      ['timeupdate', markStarted],
+      ['ended', onEnded],
+      ['error', onError],
+    ];
+    for (const [evt, fn] of this._ceremonyListeners) {
+      video.addEventListener(evt, fn);
+    }
+
+    this._ceremonyStartTimer = setTimeout(() => {
+      if (!started && this.overlayVictory.dataset.phase === 'video') {
+        this._finishCeremony({ instant: false, reason: 'start-timeout' });
+      }
+    }, CEREMONY_START_TIMEOUT_MS);
+
+    this._ceremonyHardTimer = setTimeout(() => {
+      if (this.overlayVictory.dataset.phase === 'video') {
+        this._finishCeremony({ instant: false, reason: 'hard-timeout' });
+      }
+    }, CEREMONY_HARD_TIMEOUT_MS);
+
+    try {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          if (this.overlayVictory.dataset.phase === 'video') {
+            this._finishCeremony({ instant: false, reason: 'play-rejected' });
+          }
+        });
+      }
+    } catch {
+      this._finishCeremony({ instant: false, reason: 'play-rejected' });
+    }
   }
 
-  _finishReveal(skip) {
-    clearTimeout(this.revealTimer);
-    this.overlayVictory.dataset.phase = skip ? 'instant' : 'result';
+  _finishCeremony({ instant = false, reason = 'ended' } = {}) {
+    if (
+      this.overlayVictory.dataset.phase === 'result' ||
+      this.overlayVictory.dataset.phase === 'instant'
+    ) {
+      return;
+    }
+    this._cleanupCeremonyPlayback();
+    this._ceremonyStats.endedReason = reason;
+    this.overlayVictory.dataset.phase = instant ? 'instant' : 'result';
     this.btnVicRestart.focus({ preventScroll: true });
   }
 
@@ -319,8 +526,11 @@ export class HudController {
 
     if (prev.mode !== mode) {
       if (prev.mode === 'victory') {
-        clearTimeout(this.revealTimer);
+        this._cleanupCeremonyPlayback({ resetTime: true });
         delete this.overlayVictory.dataset.phase;
+      }
+      if (mode !== 'playing') {
+        this._cancelCeremonyPrefetchTimer();
       }
       prev.mode = mode;
       this.elHud.classList.toggle('hidden', !showHud);
@@ -362,6 +572,16 @@ export class HudController {
         prev.xpToNext = xpToNext;
         if (player.stage < MAX_STAGE && player.xpToNext) {
           const pct = Math.min(100, Math.max(0, (player.xp / player.xpToNext) * 100));
+          // Stage 7 (Peng) >= 30% XP (1,080/3,600): schedule background MP4 prefetch well after S6->S7 evolution.
+          if (
+            mode === 'playing' &&
+            player.stage === MAX_STAGE - 1 &&
+            player.xp >= player.xpToNext * CEREMONY_PREFETCH_XP_RATIO
+          ) {
+            this._scheduleCeremonyPrefetch();
+          } else if (player.stage < MAX_STAGE - 1) {
+            this._cancelCeremonyPrefetchTimer();
+          }
           // Give the transparent portrait a head start when one Peng can finish the run.
           if (player.stage === MAX_STAGE - 1 && player.xpToNext - player.xp <= getStageConfig(player.stage).preyXp) {
             this._loadDragon();
