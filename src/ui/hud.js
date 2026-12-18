@@ -58,7 +58,6 @@ export class HudController {
     this.ceremonyPlayer = this.vicCanvas ? new CeremonyPlayer(this.vicCanvas) : null;
     this.vicBest = document.getElementById('vic-best');
     this.vicNew = document.getElementById('vic-new');
-    this.btnVicSkip = document.getElementById('btn-vic-skip');
     this.elVicTime = document.getElementById('vic-time');
     this.elVicEaten = document.getElementById('vic-eaten');
 
@@ -103,17 +102,24 @@ export class HudController {
     this.btnStart.addEventListener('click', () => onStart?.());
     this.btnRestart.addEventListener('click', () => onRestart?.());
 
-    // A touch that started on the joystick can produce a click on the newly
-    // exposed overlay at release. Only accept fresh presses or keyboard/AT clicks.
+    // A touch that started on the joystick or during ceremony playback can produce
+    // a click on the newly exposed overlay at release. Only accept fresh presses
+    // (or keyboard/AT clicks) once the ceremony has finished (data-phase="result").
     const bindVictoryButton = (button, action) => {
-      button.addEventListener('pointerdown', () => { this._pressedVictoryButton = button; });
+      button.addEventListener('pointerdown', () => {
+        if (this.overlayVictory.dataset.phase !== 'result' || button.disabled) return;
+        this._pressedVictoryButton = button;
+      });
       button.addEventListener('click', (event) => {
+        if (this.overlayVictory.dataset.phase !== 'result' || button.disabled) {
+          this._pressedVictoryButton = null;
+          return;
+        }
         const activate = event.detail === 0 || this._pressedVictoryButton === button;
         this._pressedVictoryButton = null;
         if (activate) action?.();
       });
     };
-    bindVictoryButton(this.btnVicSkip, () => this._finishCeremony({ instant: true, reason: 'skipped' }));
     bindVictoryButton(this.btnVicRestart, onRestart);
     bindVictoryButton(this.btnVicContinue, onContinue);
 
@@ -146,7 +152,6 @@ export class HudController {
     if (
       !this.ceremonyPlayer ||
       this._ceremonyPrefetchTimer !== null ||
-      prefersReducedMotion() ||
       navigator.connection?.saveData
     ) {
       return;
@@ -202,10 +207,20 @@ export class HudController {
     };
   }
 
+  _setVictoryActionsEnabled(enabled) {
+    const disabled = !enabled;
+    this.btnVicRestart.disabled = disabled;
+    this.btnVicContinue.disabled = disabled;
+  }
+
   _showVictory(seconds, eaten) {
     this._pressedVictoryButton = null;
     this._ceremonyEndedReasonOverride = null;
     this._finalVictoryEaten = eaten;
+    this._setVictoryActionsEnabled(false);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     this._cancelCeremonyPrefetchTimer();
     this._loadDragon();
     this.elVicTime.textContent = formatTime(seconds);
@@ -217,25 +232,30 @@ export class HudController {
       this.vicNew.hidden = !record.improved;
     }
 
-    if (prefersReducedMotion() || !this.ceremonyPlayer) {
-      this._ceremonyEndedReasonOverride = 'reduced-motion';
-      this._finishCeremony({ instant: true, reason: 'reduced-motion' });
+    if (!this.ceremonyPlayer) {
+      this._finishCeremony({ reason: 'error' });
       return;
     }
 
+    const reducedMotion = prefersReducedMotion();
     this.overlayVictory.dataset.phase = 'ceremony';
-    this.btnVicSkip.focus({ preventScroll: true });
 
     let lastRolled = -1;
     this.ceremonyPlayer.play({
+      reducedMotion,
       onMergeStart: () => {
         if (this.overlayVictory.dataset.phase !== 'ceremony') return;
         this.overlayVictory.dataset.phase = 'merging';
-        this.elVicEaten.textContent = '0';
-        lastRolled = 0;
+        if (reducedMotion) {
+          this.elVicEaten.textContent = String(this._finalVictoryEaten);
+          lastRolled = this._finalVictoryEaten;
+        } else {
+          this.elVicEaten.textContent = '0';
+          lastRolled = 0;
+        }
       },
       onMergeProgress: (p) => {
-        if (this.overlayVictory.dataset.phase !== 'merging') return;
+        if (this.overlayVictory.dataset.phase !== 'merging' || reducedMotion) return;
         // Smooth ease-out count-up during 4.76s..5.34s (merge p = 0.26..0.84)
         const rollT = Math.min(1, Math.max(0, (p - 0.26) / 0.58));
         const eased = 1 - Math.pow(1 - rollT, 3);
@@ -246,22 +266,21 @@ export class HudController {
         }
       },
       onComplete: (reason) => {
-        this._finishCeremony({ instant: false, reason });
+        this._finishCeremony({ reason });
       },
     });
   }
 
-  _finishCeremony({ instant = false, reason = 'ended' } = {}) {
-    if (
-      this.overlayVictory.dataset.phase === 'result' ||
-      this.overlayVictory.dataset.phase === 'instant'
-    ) {
+  _finishCeremony({ reason = 'ended' } = {}) {
+    if (this.overlayVictory.dataset.phase === 'result') {
       return;
     }
     this._cleanupCeremonyPlayback({ releaseBlobs: false });
     this._ceremonyEndedReasonOverride = reason;
+    this._pressedVictoryButton = null;
     this.elVicEaten.textContent = String(this._finalVictoryEaten);
-    this.overlayVictory.dataset.phase = instant ? 'instant' : 'result';
+    this.overlayVictory.dataset.phase = 'result';
+    this._setVictoryActionsEnabled(true);
     this.btnVicRestart.focus({ preventScroll: true });
   }
 
@@ -442,6 +461,8 @@ export class HudController {
     if (prev.mode !== mode) {
       if (prev.mode === 'victory') {
         this._cleanupCeremonyPlayback({ releaseBlobs: true });
+        this._setVictoryActionsEnabled(false);
+        this._pressedVictoryButton = null;
         delete this.overlayVictory.dataset.phase;
       }
       if (mode !== 'playing') {

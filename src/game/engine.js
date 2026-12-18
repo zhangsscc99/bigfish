@@ -251,6 +251,10 @@ export class GameEngine {
       startGame: (seed = 42) => {
         this.startNewGame(seed);
       },
+      continueFreeRoam: () => {
+        this.sim.continueFreeRoam();
+        this.hud.sync(this.sim.getHudState());
+      },
       clearCreatures: () => {
         this.sim.clearCreatures();
       },

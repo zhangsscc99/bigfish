@@ -63,8 +63,8 @@ function scheduleIdle(fn, timeout = 180) {
  * - Timestamp-driven requestAnimationFrame clock renders strictly at 24 fps with a
  *   bounded sliding ImageBitmap lookahead window (evicting past frames via `.close()`).
  * - Supports progressive cold start (starts at F000 as soon as F000 decodes even if
- *   prefetch hasn't completed), graceful error/timeout fallback, instant skip, and
- *   a synchronized 1.0s (4.50s..5.50s) UI reveal over the final pose.
+ *   prefetch hasn't completed), graceful error/timeout fallback, and a synchronized
+ *   1.0s (4.50s..5.50s) UI reveal over the final pose.
  */
 export class CeremonyPlayer {
   constructor(canvas) {
@@ -74,6 +74,7 @@ export class CeremonyPlayer {
     this.meta = { ...DEFAULT_META };
 
     this._warmBackdrop = false;
+    this._reducedMotion = false;
 
     // Asset & decode state
     this._manifestLoaded = false;
@@ -439,7 +440,7 @@ export class CeremonyPlayer {
    *  - onMergeProgress(p) on every rAF during 4.50s..5.50s (p in 0..1)
    *  - onComplete(reason) at 5.50s (or on error/timeout fallback)
    */
-  play({ onMergeStart, onMergeProgress, onComplete } = {}) {
+  play({ reducedMotion = false, onMergeStart, onMergeProgress, onComplete } = {}) {
     this.stop({ releaseBitmaps: false });
     this.resize();
     if (!this.canvas || !this.ctx) {
@@ -449,6 +450,7 @@ export class CeremonyPlayer {
 
     const playGen = ++this._playGen;
     this._playing = true;
+    this._reducedMotion = Boolean(reducedMotion);
     this._hasDrawnFirst = false;
     this._mergeTriggered = false;
     this._currentTimelineFrame = 0;
@@ -634,12 +636,16 @@ export class CeremonyPlayer {
       stage.dataset.mood = isWarm ? 'crimson' : 'night';
     }
 
-    const remaining = this.meta.mergeStartSec - elapsedSec;
-    if (remaining > 0 && remaining < 2) {
-      stage.style.setProperty('--framing', easeInOutCubic(1 - remaining / 2).toFixed(5));
-    } else if (remaining <= 0) {
-      // The merging and result layouts both default to the final framing.
+    if (this._reducedMotion) {
       stage.style.removeProperty('--framing');
+    } else {
+      const remaining = this.meta.mergeStartSec - elapsedSec;
+      if (remaining > 0 && remaining < 2) {
+        stage.style.setProperty('--framing', easeInOutCubic(1 - remaining / 2).toFixed(5));
+      } else if (remaining <= 0) {
+        // The merging and result layouts both default to the final framing.
+        stage.style.removeProperty('--framing');
+      }
     }
     if (assetIdx === this.meta.uniqueFrames - 1 && !stage.dataset.hold) {
       stage.dataset.hold = 'true';
@@ -675,6 +681,7 @@ export class CeremonyPlayer {
       this._disposeAllBitmaps();
       this._lastDrawnAssetIdx = -1;
       this._warmBackdrop = false;
+      this._reducedMotion = false;
       // Keep the last blit behind the poster until the overlay closes, even on a slow image decode.
       if (releaseBlobs && this.ctx && this.canvas) {
         this.ctx.fillStyle = '#0c0612';

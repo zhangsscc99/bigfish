@@ -151,6 +151,22 @@ async function ptrUp(page, cdp, useTouch) {
   }
 }
 
+async function tapPoint(page, cdp, useTouch, x, y) {
+  if (useTouch) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: Math.round(x), y: Math.round(y), id: 2 }],
+    });
+    await page.waitForTimeout(30);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+  } else {
+    await page.mouse.click(x, y);
+  }
+}
+
 function angleDiffDeg(aRad, bRad) {
   let d = ((aRad - bRad) * 180) / Math.PI;
   while (d > 180) d -= 360;
@@ -955,8 +971,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   //     - Verify Stages 1-6 and Stage 7 (0 XP) make ZERO ceremony frame requests
   //     - Verify Stage 7 (>=30% XP) prefetches ceremony manifest + WebP frames in background (stays idle/not playing)
   //     - Verify final bite triggers native Canvas 2D 24fps WebP playback -> seamless 1.0s merging -> result screen
-  //     - Verify bounded sliding ImageBitmap window & GPU cleanup on end/skip
-  //     - Verify skip (<500ms), restart, re-trigger, continue freeroam, error fallback, and reduced-motion.
+  //     - Verify bounded sliding ImageBitmap window & GPU cleanup on completion
+  //     - Verify non-skippable playback (zero skip controls/copy, clicks/taps/keys mid-animation & merging cannot skip,
+  //       result actions stay hidden/disabled until ~5.5s completion), restart, re-trigger, continue freeroam,
+  //       full playback under reduced-motion, and network error fallback.
   const feedToPreVictory = async ({ verifyLazyPrefetch = false } = {}) => {
     await page.evaluate(() => window.__BIGFISH_DEBUG__.startGame(274));
     if (verifyLazyPrefetch) {
@@ -1080,16 +1098,33 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       dbg.stepSeconds(0.12);
       return dbg.getState();
     }, minFloorSeconds);
-    return { ...pre, won };
+    return { ...pre, won, wonAt: Date.now() };
+  };
+
+  const assertNoSkipControls = async (targetPage, ctxLabel) => {
+    const skipAudit = await targetPage.evaluate(() => {
+      const bySelector = document.querySelectorAll(
+        '#btn-vic-skip, #btn-skip, [data-skip], [aria-label*="跳过"], [title*="跳过"]'
+      ).length;
+      let byText = 0;
+      for (const el of document.querySelectorAll('button, a, [role="button"], #overlay-victory *')) {
+        if (el.children.length === 0 && (el.textContent || '').includes('跳过')) byText++;
+      }
+      const bodyTextHasSkip = (document.body?.innerText || '').includes('跳过');
+      return { bySelector, byText, bodyTextHasSkip };
+    });
+    checkEq(skipAudit.bySelector, 0, `${ctxLabel}: page must not contain any skip button or [data-skip] element`);
+    checkEq(skipAudit.byText, 0, `${ctxLabel}: page must not contain any element with "跳过" copy`);
+    checkEq(skipAudit.bodyTextHasSkip, false, `${ctxLabel}: visible page text must not contain "跳过"`);
   };
 
   const victory = page.locator('#overlay-victory');
   const hero = page.locator('#vic-dragon');
-  const skip = page.locator('#btn-vic-skip');
   const restart = page.locator('#btn-vic-restart');
+  const continueBtn = page.locator('#btn-vic-continue');
   const tap = (button) => (isMobile ? button.tap() : button.click());
 
-  const { before, portraitSrc, won, ceremonyStats: preStats } = await winDragon({
+  const { before, portraitSrc, won, wonAt, ceremonyStats: preStats } = await winDragon({
     steer: true,
     verifyLazyPrefetch: true,
   });
@@ -1101,17 +1136,16 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(won.mode, 'victory', 'Real final bite should immediately freeze the game');
   check(await victory.isVisible(), 'Victory overlay must be visible upon ascending to Shenlong');
   check(!await page.locator('#virtual-joystick').isVisible(), 'Joystick must hide during victory');
+  await assertNoSkipControls(page, 'ceremony');
 
-  // Verify native Canvas 2D ceremony stage, zero <video> elements, viewport fill, z-index above HUD, and skip button >=44px
+  // Verify native Canvas 2D ceremony stage, zero <video> elements, viewport fill, z-index above HUD, and NO skip controls
   const canvasInspect = await page.evaluate(() => {
     const c = document.getElementById('vic-canvas');
     const stage = c?.parentElement || null;
     const ov = document.getElementById('overlay-victory');
     const hud = document.getElementById('hud');
-    const skipBtn = document.getElementById('btn-vic-skip');
     const stageRect = stage ? stage.getBoundingClientRect() : null;
     const cRect = c ? c.getBoundingClientRect() : null;
-    const sRect = skipBtn ? skipBtn.getBoundingClientRect() : null;
     return {
       exists: Boolean(c && c.tagName === 'CANVAS'),
       videoCount: document.querySelectorAll('video').length,
@@ -1120,14 +1154,16 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       hudZ: hud ? Number(getComputedStyle(hud).zIndex) || 0 : 0,
       stageRect: stageRect ? { w: stageRect.width, h: stageRect.height } : null,
       cRect: cRect ? { w: cRect.width, h: cRect.height } : null,
-      sRect: sRect ? { w: sRect.width, h: sRect.height } : null,
     };
   });
   check(canvasInspect.exists, 'Ceremony canvas element #vic-canvas must exist');
   checkEq(canvasInspect.videoCount, 0, 'Ceremony must NOT render any <video> element');
   checkEq(canvasInspect.phase, 'ceremony', `Victory should start in data-phase="ceremony", got "${canvasInspect.phase}"`);
   check(canvasInspect.overlayZ > canvasInspect.hudZ, `Victory overlay z-index (${canvasInspect.overlayZ}) must sit above HUD (${canvasInspect.hudZ})`);
-  check(await skip.isVisible() && !await restart.isVisible(), 'Skip must be the only active victory action during main ceremony');
+  check(
+    !await restart.isVisible() && await restart.isDisabled() && !await continueBtn.isVisible() && await continueBtn.isDisabled(),
+    'Victory action buttons must stay hidden and disabled during main ceremony'
+  );
   check(
     canvasInspect.stageRect &&
       canvasInspect.stageRect.w >= viewport.width - 2 &&
@@ -1136,10 +1172,6 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       canvasInspect.cRect.w >= (isMobile ? viewport.width - 2 : 360) &&
       canvasInspect.cRect.h >= viewport.height - 2,
     `Ceremony stage must fill viewport (${viewport.width}x${viewport.height}) with full-height canvas, got stage=${JSON.stringify(canvasInspect.stageRect)} canvas=${JSON.stringify(canvasInspect.cRect)}`
-  );
-  check(
-    canvasInspect.sRect && canvasInspect.sRect.w >= 44 && canvasInspect.sRect.h >= 44,
-    `Skip button touch target must be >=44x44px, got ${JSON.stringify(canvasInspect.sRect)}`
   );
 
   // Verify Canvas 2D is actively painting non-blank WebP frames at 24fps reference timeline & >=50fps rAF
@@ -1165,6 +1197,30 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(
     t1Sample.stats.hasDrawnFirst && t1Sample.nonZeroAlpha > 100 && t1Sample.meanLuma > 10,
     `Ceremony canvas must draw visible non-blank imagery, got ${JSON.stringify(t1Sample)}`
+  );
+
+  // Attempt to interrupt playback via clicks/taps at arbitrary viewport points and keyboard keys -> must NOT skip
+  await tapPoint(page, cdp, isMobile, viewport.width - 52, 38);
+  await tapPoint(page, cdp, isMobile, viewport.width * 0.5, viewport.height * 0.5);
+  await tapPoint(page, cdp, isMobile, viewport.width * 0.72, viewport.height * 0.8);
+  for (const key of ['Escape', 'Space', 'Enter']) {
+    await page.keyboard.press(key);
+  }
+  await page.waitForTimeout(100);
+  const afterTapAttempt = await page.evaluate(() => ({
+    mode: window.__BIGFISH_DEBUG__.getState().mode,
+    phase: document.getElementById('overlay-victory')?.dataset.phase || null,
+    stats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+  }));
+  checkEq(afterTapAttempt.mode, 'victory', 'Clicks/taps/keys during ceremony must NOT exit victory mode');
+  checkEq(afterTapAttempt.phase, 'ceremony', `Clicks/taps/keys during ceremony must NOT end animation early, got phase="${afterTapAttempt.phase}"`);
+  check(
+    afterTapAttempt.stats.playing && afterTapAttempt.stats.currentFrame < afterTapAttempt.stats.totalFrames - 1,
+    `Ceremony must remain actively playing after mid-playback taps, got ${JSON.stringify(afterTapAttempt.stats)}`
+  );
+  check(
+    !await restart.isVisible() && await restart.isDisabled() && !await continueBtn.isVisible() && await continueBtn.isDisabled(),
+    'Victory action buttons must remain hidden and disabled after mid-ceremony taps'
   );
 
   await page.evaluate(() => window.__BIGFISH_DEBUG__.resetPerfStats());
@@ -1193,22 +1249,44 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const st = window.__BIGFISH_DEBUG__.getCeremonyStats();
     const resEl = document.querySelector('.vic-results');
     const cEl = document.getElementById('vic-canvas');
+    const actEl = document.querySelector('.vic-actions');
+    const actRect = actEl ? actEl.getBoundingClientRect() : null;
     return {
       stats: st,
       frameRect: cEl.getBoundingClientRect().toJSON(),
       resultsDisplayed: resEl ? getComputedStyle(resEl).display !== 'none' : false,
       canvasDisplayed: cEl ? getComputedStyle(cEl.parentElement).display !== 'none' : false,
+      actCenter: actRect ? { x: actRect.x + actRect.width * 0.5, y: actRect.y + actRect.height * 0.5 } : null,
     };
   });
   check(
     mergeState.resultsDisplayed && mergeState.canvasDisplayed && mergeState.stats.currentFrame >= 108,
     `Seamless merging phase must overlap canvas and settlement UI starting at F108, got ${JSON.stringify(mergeState)}`
   );
+  check(
+    !await restart.isVisible() && await restart.isDisabled() && !await continueBtn.isVisible() && await continueBtn.isDisabled(),
+    'Victory action buttons must stay hidden and disabled during merging phase to prevent premature click-through'
+  );
+  if (mergeState.actCenter) {
+    await tapPoint(page, cdp, isMobile, mergeState.actCenter.x, mergeState.actCenter.y);
+    const mergeAfterTap = await page.evaluate(() => ({
+      mode: window.__BIGFISH_DEBUG__.getState().mode,
+      phase: document.getElementById('overlay-victory')?.dataset.phase || null,
+    }));
+    checkEq(mergeAfterTap.mode, 'victory', 'Tapping button region during merging must NOT trigger restart/continue early');
+    checkEq(mergeAfterTap.phase, 'merging', 'Tapping button region during merging must NOT skip remaining ceremony');
+  }
 
-  // Wait for natural animation completion -> result screen + deterministic bitmap release
+  // Wait for natural animation completion (~5.5s) -> result screen + deterministic bitmap release
   await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 3500 });
+  const ceremonyElapsedMs = Date.now() - wonAt;
   const endStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  check(
+    ceremonyElapsedMs >= 5000,
+    `Ceremony must play full ~5.5s before entering result screen, elapsed=${ceremonyElapsedMs}ms`
+  );
   checkEq(endStats.endedReason, 'ended', `Expected natural canvas ceremony completion, got endedReason=${endStats.endedReason}`);
+  checkEq(endStats.currentFrame, endStats.totalFrames - 1, `Expected final frame ${endStats.totalFrames - 1}, got ${endStats.currentFrame}`);
   checkEq(endStats.activeDecodedFrames, 0, `Decoded ImageBitmaps must be released on completion, got ${endStats.activeDecodedFrames}`);
   checkEq(endStats.activeRgbaMB, 0, `Ceremony GPU RGBA memory must drop to 0 MB after completion, got ${endStats.activeRgbaMB}`);
   checkEq(mp4Requests.length, 0, 'Session must make zero .mp4 requests');
@@ -1309,6 +1387,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(frozen.player.lives, won.player.lives, 'Victory must preserve lives');
   checkEq(frozen.player.x, won.player.x, 'Victory must block movement');
   check(await restart.isVisible() && await restart.isEnabled() && (await restart.innerText()) === '再来一局', 'Restart must be available');
+  check(await continueBtn.isVisible() && await continueBtn.isEnabled() && (await continueBtn.innerText()) === '继续遨游', 'Continue must be available');
   await tap(restart);
   await waitForMode(page, 'playing');
   const fresh = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
@@ -1316,33 +1395,62 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(fresh.player.lives, 3, 'Restart with three lives');
   check(fresh.survivedSeconds < 1 && !await victory.isVisible(), 'Restart resets the clock and closes victory');
 
-  // Re-trigger victory after restart and verify skip transitions to result within 500ms
-  await winDragon({ minFloorSeconds: Math.floor(won.survivedSeconds) });
+  // Re-trigger victory after restart: verify ceremony is still non-skippable and runs full ~5.5s before entering result
+  const { wonAt: replayWonAt } = await winDragon({ minFloorSeconds: Math.floor(won.survivedSeconds) });
   const phaseAfterRestart = await victory.getAttribute('data-phase');
   checkEq(phaseAfterRestart, 'ceremony', 'Restarting and winning again must re-trigger native ceremony');
-  const tSkipStart = Date.now();
-  await tap(skip);
-  await page.locator('#overlay-victory[data-phase="instant"]').waitFor({ timeout: 500 });
-  const skipMs = Date.now() - tSkipStart;
-  check(skipMs <= 500, `Skip must show result screen within 500ms, took ${skipMs}ms`);
-  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Skip bypasses ceremony immediately');
-  const afterSkipStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-  check(!afterSkipStats.playing && afterSkipStats.activeDecodedFrames === 0, 'Skipping must stop playback and release decoded bitmaps');
-  check(await restart.isVisible(), 'Result actions must be visible after skip');
-  await inspectDragon('skip');
+  await page.waitForTimeout(450);
+  await tapPoint(page, cdp, isMobile, viewport.width - 52, 38);
+  await tapPoint(page, cdp, isMobile, viewport.width * 0.5, viewport.height * 0.5);
+  await page.waitForTimeout(100);
+  const replayMidStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  checkEq(await victory.getAttribute('data-phase'), 'ceremony', 'Re-triggered ceremony must not skip on tap/click');
+  check(
+    replayMidStats.playing && replayMidStats.currentFrame < replayMidStats.totalFrames - 1,
+    `Re-triggered ceremony must stay in progress mid-animation, got ${JSON.stringify(replayMidStats)}`
+  );
+  check(!await restart.isVisible() && await restart.isDisabled(), 'Result buttons must stay unavailable during re-triggered ceremony');
+  await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 7000 });
+  const replayElapsedMs = Date.now() - replayWonAt;
+  check(replayElapsedMs >= 5000, `Re-triggered ceremony must play full ~5.5s, elapsed=${replayElapsedMs}ms`);
+  const replayEndStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  checkEq(replayEndStats.endedReason, 'ended', `Re-triggered ceremony should end naturally, got ${replayEndStats.endedReason}`);
+  check(!replayEndStats.playing && replayEndStats.activeDecodedFrames === 0, 'Completed replay must stop playback and release decoded bitmaps');
+  check(await restart.isVisible() && await restart.isEnabled(), 'Result actions must be visible and enabled after replay completion');
+  await inspectDragon('replay');
   check(!await page.locator('#vic-new').isVisible(), 'Tied record should not trigger a new record');
-  await tap(page.locator('#btn-vic-continue'));
+  await tap(continueBtn);
   await waitForMode(page, 'freeroam');
   checkEq(await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.stage), 8, 'Continue as Shenlong');
   check(await page.locator('#virtual-joystick').isVisible(), 'Restore steering after victory');
 
-  // Verify reduced-motion bypasses ceremony and opens static result screen directly
+  // Verify reduced-motion still plays the full ~5.5s ending animation (never skips) while disabling extra CSS animations
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await winDragon();
-  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Reduced motion bypasses ceremony animation');
-  check(!await skip.isVisible() && await restart.isVisible(), 'Reduced motion shows immediate actions');
-  const rmStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-  check(!rmStats.playing && rmStats.drawnFrames === 0, 'Reduced motion must not run ceremony canvas playback');
+  const { wonAt: rmWonAt } = await winDragon();
+  checkEq(await victory.getAttribute('data-phase'), 'ceremony', 'Reduced motion must still play full ceremony animation');
+  check(!await restart.isVisible() && await restart.isDisabled(), 'Reduced motion must not expose result actions prematurely');
+  await page.waitForTimeout(500);
+  await tapPoint(page, cdp, isMobile, viewport.width - 52, 38);
+  await tapPoint(page, cdp, isMobile, viewport.width * 0.5, viewport.height * 0.5);
+  await page.waitForTimeout(100);
+  const rmMidCheck = await page.evaluate(() => ({
+    phase: document.getElementById('overlay-victory')?.dataset.phase || null,
+    cssAnimations: document.getElementById('overlay-victory')?.getAnimations({ subtree: true }).length ?? -1,
+    stats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+  }));
+  checkEq(rmMidCheck.phase, 'ceremony', 'Reduced-motion ceremony must remain unskippable on tap/click');
+  checkEq(rmMidCheck.cssAnimations, 0, 'Reduced motion must disable auxiliary CSS animations on victory overlay');
+  check(
+    rmMidCheck.stats.playing && rmMidCheck.stats.hasDrawnFirst && rmMidCheck.stats.drawnFrames > 0 && rmMidCheck.stats.currentFrame < rmMidCheck.stats.totalFrames - 1,
+    `Reduced motion must actively render ceremony frames, got ${JSON.stringify(rmMidCheck.stats)}`
+  );
+  await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 7000 });
+  const rmElapsedMs = Date.now() - rmWonAt;
+  const rmEndStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  check(rmElapsedMs >= 5000, `Reduced-motion ceremony must play full ~5.5s, elapsed=${rmElapsedMs}ms`);
+  checkEq(rmEndStats.endedReason, 'ended', `Reduced-motion ceremony should complete naturally, got ${rmEndStats.endedReason}`);
+  check(rmEndStats.drawnFrames >= 40 && rmEndStats.activeDecodedFrames === 0, `Reduced motion should render full sequence and release bitmaps, got ${JSON.stringify(rmEndStats)}`);
+  check(await restart.isVisible() && await restart.isEnabled(), 'Reduced motion must enable actions after full animation completes');
   await inspectDragon('reduced motion');
   await tap(restart);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -1373,7 +1481,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       }
     });
     await fbPage.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 4000 });
+    await assertNoSkipControls(fbPage, 'fallback');
     const fbVisible = await fbPage.locator('#btn-vic-restart').isVisible();
+    const fbEnabled = await fbPage.locator('#btn-vic-restart').isEnabled();
     const fbDragonOk = await fbPage.locator('#vic-dragon').evaluate(async (img) => {
       try {
         await img.decode();
@@ -1383,7 +1493,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       return img.naturalWidth >= 1024;
     });
     const fbStats = await fbPage.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    check(fbVisible && fbDragonOk, 'Ceremony frame load failure must fall back directly to usable result screen with dragon');
+    check(fbVisible && fbEnabled && fbDragonOk, 'Ceremony frame load failure must fall back directly to usable result screen with dragon');
     check(
       ['error', 'start-timeout', 'hard-timeout'].includes(fbStats.endedReason),
       `Expected fallback endedReason on aborted ceremony frames, got ${fbStats.endedReason}`
@@ -1392,12 +1502,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   }
 
   console.log(
-    `[PASS 9b] Dragon ceremony (${playbackSummary.mode}/${playbackSummary.endedReason}, 0 <video>): ` +
+    `[PASS 9b] Dragon ceremony (${playbackSummary.mode}/${playbackSummary.endedReason}, 0 <video>, non-skippable): ` +
       `prefetch=${preStats?.prefetchDurationMs ?? 'n/a'}ms, startup=${playbackSummary.startupLatencyMs ?? 'n/a'}ms, ` +
       `frames=${playbackSummary.f1}->${playbackSummary.f2} (${playbackSummary.t1.toFixed(2)}->${playbackSummary.t2.toFixed(2)}s), ` +
+      `elapsed=${ceremonyElapsedMs}ms (replay=${replayElapsedMs}ms, reducedMotion=${rmElapsedMs}ms), ` +
       `peakMem=${playbackSummary.peakDecodedFrames}f/${playbackSummary.peakRgbaMB}MB->0MB, ` +
       `canvasPerf=${ceremonyPerf.fps}fps (p95 ${ceremonyPerf.p95Ms}ms, max ${ceremonyPerf.maxMs}ms, >33ms=${ceremonyPerf.longFrames33}), ` +
-      `result=${resultPerf.fps}fps, skip=${skipMs}ms, hero=${heroWidth}px, F126 RGB error=${canvasError.toFixed(2)}/${posterError.toFixed(2)}, merge/lazy/skip/fallback/reduced-motion OK`
+      `result=${resultPerf.fps}fps, hero=${heroWidth}px, F126 RGB error=${canvasError.toFixed(2)}/${posterError.toFixed(2)}, merge/lazy/noskip/fallback/reduced-motion OK`
   );
 
   // 10. Full 1->8 Evolution Victory (Desktop) + verify lives maintained across evolution
@@ -1676,7 +1787,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       }
     }
     if (dbg.getState().mode === 'victory') {
-      document.getElementById('btn-vic-continue')?.click();
+      dbg.continueFreeRoam();
     }
     dbg.clearCreatures();
     dbg.stepSeconds(2.5, { x: 0, y: 0 });
@@ -2114,7 +2225,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
           }
         }
         if (dbg.getState().mode === 'victory') {
-          document.getElementById('btn-vic-continue')?.click();
+          dbg.continueFreeRoam();
         }
         dbg.clearCreatures();
         dbg.setInvuln(120);
@@ -2417,7 +2528,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
               dbg.stepSeconds(0.12, { x: 1, y: 0 });
             }
           }
-          if (dbg.getState().mode === 'victory') document.getElementById('btn-vic-continue')?.click();
+          if (dbg.getState().mode === 'victory') dbg.continueFreeRoam();
           dbg.setInvuln(180);
         }, targetStage);
         await ptrDown(pPage, pCdp, true, pcx, pcy);

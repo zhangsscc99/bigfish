@@ -189,7 +189,6 @@
 }
 .vic-actions button:hover { filter: brightness(1.09); }
 .vic-actions button:focus-visible::before { border-width: 2px; opacity: .85; }
-#btn-vic-skip:focus-visible { border-color: #ffe6a5; box-shadow: 0 0 0 2px #ffe6a566; }
 .vic-actions button:active { transform: scale(.97); }
 
 /* One camera and one feathered edge for the 24fps canvas and the HD still.
@@ -222,46 +221,28 @@
 }
 #vic-dragon { opacity: 0; }
 [data-poster-ready][data-phase="merging"] [data-hold] #vic-dragon,
-[data-poster-ready][data-phase="result"] #vic-dragon,
-[data-poster-ready][data-phase="instant"] #vic-dragon { opacity: 1; }
+[data-poster-ready][data-phase="result"] #vic-dragon { opacity: 1; }
 [data-phase="merging"] #vic-dragon { transition: opacity .16s linear; }
-[data-phase="result"][data-poster-ready] #vic-canvas,
-[data-phase="instant"] #vic-canvas { display: none; }
+[data-phase="result"][data-poster-ready] #vic-canvas { display: none; }
 
-/* Dedicated top-right skip button (>=44px touch target). Results stay hidden during main ceremony. */
-#btn-vic-skip {
-  position: absolute;
-  top: max(18px, env(safe-area-inset-top));
-  right: max(18px, env(safe-area-inset-right));
-  z-index: 10;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 92px;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 1px solid #ffe6a58c;
-  border-radius: 999px;
-  background: #1d0711b8;
-  color: #fff1be;
-  font: 600 14px/1 -apple-system, "PingFang SC", sans-serif;
-  letter-spacing: .06em;
-  box-shadow: 0 4px 16px #00000066;
+/* Non-skippable ceremony: results stay hidden during main ceremony, and action buttons
+   stay hidden & non-interactive until the full animation finishes (data-phase="result"). */
+#overlay-victory[data-phase="ceremony"],
+#overlay-victory[data-phase="merging"] {
+  user-select: none;
+  touch-action: none;
 }
-#btn-vic-skip:hover { background: #330c1dd4; border-color: #ffe6a5cc; }
-#btn-vic-skip:active { transform: scale(.96); }
-
-[data-phase="ceremony"] #btn-vic-skip { display: inline-flex; }
 [data-phase="ceremony"] .vic-results,
 [data-phase="ceremony"] .vic-clouds,
 [data-phase="ceremony"] .vic-sparks { display: none; }
-
-/* Share animation names across merging and result so nothing restarts. */
-[data-phase="merging"] #btn-vic-skip {
-  display: inline-flex;
-  animation: vic-skip-out .48s ease-out both;
+[data-phase="merging"] .vic-results { pointer-events: none; }
+[data-phase="merging"] .vic-actions {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
+/* Share animation names across merging and result so nothing restarts. */
 [data-phase="merging"] .vic-clouds,
 [data-phase="result"] .vic-clouds {
   animation: vic-fade-in .74s .12s ease-out both;
@@ -286,15 +267,12 @@
 [data-phase="result"] .vic-record {
   animation: vic-rise .44s .44s cubic-bezier(.22, 1, .36, 1) both;
 }
-[data-phase="merging"] .vic-actions,
 [data-phase="result"] .vic-actions {
-  animation: vic-rise .46s .50s cubic-bezier(.22, 1, .36, 1) both;
+  visibility: visible;
+  pointer-events: auto;
+  animation: vic-rise .36s cubic-bezier(.22, 1, .36, 1) both;
 }
 
-@keyframes vic-skip-out {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
-}
 @keyframes vic-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -349,5 +327,9 @@
   .vic-actions button { font-size: max(13px, 2em); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #overlay-victory, #overlay-victory * { animation: none !important; }
+  #overlay-victory, #overlay-victory * {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-phase="ceremony"] .vic-ceremony { --framing: 1; }
 }
