@@ -198,11 +198,19 @@ export function createGameSession(onInvalidate) {
     return gain;
   }
 
+  function prepareDetailAssets() {
+    sprites.enableDetailAssets();
+    if (sim.mode !== 'title') {
+      void sprites.loadForPlayerStage(sim.player.stage, { prefetchNext: false });
+    }
+  }
+
   /**
    * Starts or resumes a full Detail gameplay run.
    * If the user already chomped fish in Feed before entering Detail, carry that stage/XP/eatenCount over!
    */
   function enterDetailGameplay() {
+    audio.unlock();
     sprites.enableDetailAssets();
     if (!hasStartedDetailRun || sim.mode === 'title') {
       const carryStage = sim.player.stage;
@@ -225,6 +233,7 @@ export function createGameSession(onInvalidate) {
     } else {
       void sprites.loadForPlayerStage(sim.player.stage, { prefetchNext: false });
     }
+    onInvalidate?.();
   }
 
   function restartRun() {
@@ -279,6 +288,7 @@ export function createGameSession(onInvalidate) {
       return BALANCE.maxLives;
     },
     preloadMainSprites,
+    prepareDetailAssets,
     feedSingleTapChomp,
     enterDetailGameplay,
     restartRun,

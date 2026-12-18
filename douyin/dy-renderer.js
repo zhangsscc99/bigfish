@@ -67,21 +67,21 @@ export class DyGameRenderer extends GameRenderer {
     tctx.textAlign = 'center';
     tctx.textBaseline = 'middle';
 
-    // 与 HUD 面板同一套墨底 + 细金线，阶色只用于标题字
-    tctx.fillStyle = 'rgba(8, 12, 21, 0.86)';
-    tctx.strokeStyle = 'rgba(243, 201, 115, 0.5)';
-    tctx.lineWidth = 1;
-    roundRectPath(tctx, pad, pad, pillW, pillH, pillH / 2);
+    // 对齐网页版 GameRenderer 升阶提示条样式（深海半透明底 + 阶色边框 + 圆角 14）
+    tctx.fillStyle = 'rgba(6, 22, 40, 0.82)';
+    tctx.strokeStyle = toast.color;
+    tctx.lineWidth = 1.4;
+    roundRectPath(tctx, pad, pad, pillW, pillH, 14);
     tctx.fill();
     tctx.stroke();
 
     const cx = cssW * 0.5;
     const cy = cssH * 0.5;
     tctx.fillStyle = toast.color;
-    tctx.font = '700 17px ' + this.fontFamily;
-    tctx.fillText(toast.text, cx, cy - 10, pillW - 20);
+    tctx.font = '700 18px ' + this.fontFamily;
+    tctx.fillText(toast.text, cx, cy - 9, pillW - 20);
 
-    tctx.fillStyle = 'rgba(255, 245, 223, 0.78)';
+    tctx.fillStyle = 'rgba(255, 245, 217, 0.85)';
     tctx.font = '500 12px ' + this.fontFamily;
     tctx.fillText(toast.subtext, cx, cy + 12, pillW - 20);
 

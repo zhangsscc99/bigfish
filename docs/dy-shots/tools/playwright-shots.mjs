@@ -1,14 +1,19 @@
 // Playwright driver for the official CLI simulator (preview --no-open).
-// Usage: node shots.mjs <simURL> <outDir> <prefix> <390|360|412> [--full]
+// Usage: node playwright-shots.mjs <simURL> <outDir> <prefix> <390|360|412> [--full]
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('/Users/wangyuting/bigfish-wt/cover/node_modules/playwright');
-const SRC = '/Users/wangyuting/bigfish-wt/douyin/douyin/';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dyRoot = path.resolve(here, '../../../douyin');
 const bust = '?t=' + Date.now();
-const { computeFeedLayout } = await import(SRC + 'scenes/feed.js' + bust);
-const { computeDetailLayout } = await import(SRC + 'dy-hud.js' + bust);
+const { computeFeedLayout } = await import(pathToFileURL(path.join(dyRoot, 'scenes/feed.js')).href + bust);
+const { computeCoverLayout } = await import(pathToFileURL(path.join(dyRoot, 'dy-cover.js')).href + bust);
+const { computeDetailLayout } = await import(pathToFileURL(path.join(dyRoot, 'dy-hud.js')).href + bust);
 
 const [url, outDir, prefix, size = '390'] = process.argv.slice(2);
 const full = process.argv.includes('--full');
@@ -30,13 +35,12 @@ const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.goto(url, { waitUntil: 'domcontentloaded' });
-await page.waitForTimeout(7000);
+await page.waitForTimeout(5500);
 
 const phoneSel = '[class*="_phone_"]';
 const frameSel = 'iframe[class*="_gameFrame_"]';
 
 const rect = (l, t, r, b) => ({ left: l, top: t, right: r, bottom: b, width: r - l, height: b - t });
-// 与默认 390×844 宿主同留边：Feed 顶 116 / 底 141 / 左右 12，右侧互动列 61 宽；详情 左 30 / 右 44 / 顶 108 / 底 20
 const FEED_SAFE = { safeArea: rect(12, 116, S.w - 12, S.h - 83 - 141), avoidAreas: [rect(S.w - 61, 356 - (844 - S.h), S.w, 658 - (844 - S.h))] };
 const DETAIL_SAFE = { safeArea: rect(30, 108, S.w - 44, S.h - 20), avoidAreas: [] };
 
@@ -44,38 +48,42 @@ async function setPhone(feed) {
   if (size === '390') return;
   await page.evaluate(({ S, feed }) => {
     const phone = document.querySelector('[class*="_phone_"]');
-    const fit = document.querySelector('[class*="_fit_"]');
-    // 外层 fit 保持 390×844，让模拟器按 scale(1) 显示；只把手机壳改成目标尺寸
     phone.style.width = S.w + 'px';
     phone.style.height = S.h + 'px';
-    void fit;
     const f = document.querySelector('iframe[class*="_gameFrame_"]');
     f.style.width = S.w + 'px';
     f.style.height = (feed ? S.h - 83 : S.h) + 'px';
-    // 平台主按钮与默认宿主一样紧贴 Feed 安全区底边（390×844 时 top 620 = 安全区底）
     const enter = document.querySelector('button[class*="_enter_"]');
-    if (enter) { const top = S.h - 83 - 141; enter.style.top = top + 'px'; enter.style.bottom = (S.h - top - 38) + 'px'; }
+    if (enter) {
+      const top = S.h - 83 - 141;
+      enter.style.top = top + 'px';
+      enter.style.bottom = (S.h - top - 38) + 'px';
+    }
   }, { S, feed });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(500);
 }
 
 async function setSafe(feed) {
   if (size === '390') return;
   await gameFrame().evaluate(sa => globalThis.__dy.setSafe(sa), feed ? FEED_SAFE : DETAIL_SAFE);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(350);
 }
 
 function gameFrame() { return page.frames().find(f => f.url().includes('/__games/')); }
 
 async function grab() {
+  for (let w = 0; w < 40 && !gameFrame(); w++) await page.waitForTimeout(200);
+  if (!gameFrame()) throw new Error('gameFrame not found');
+  const already = await gameFrame().evaluate(() => Boolean(globalThis.__dy)).catch(() => false);
+  if (already) return;
+
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Debugger.enable');
   let ok = false;
-  for (let i = 0; i < 120 && !ok; i++) {
+  for (let i = 0; i < 160 && !ok; i++) {
     const paused = new Promise(r => cdp.once('Debugger.paused', r));
     await cdp.send('Debugger.pause');
     const ev = await paused;
-    if (i < 3) log('paused at', ev.callFrames.slice(0, 4).map(c => c.functionName + '@' + c.url.slice(-40) + ':' + c.location.lineNumber).join(' | '));
     for (const cf of ev.callFrames) {
       const r = await cdp.send('Debugger.evaluateOnCallFrame', {
         callFrameId: cf.callFrameId,
@@ -84,7 +92,7 @@ async function grab() {
       if (r?.result?.value === 'ok') { ok = true; break; }
     }
     await cdp.send('Debugger.resume');
-    if (!ok) await page.waitForTimeout(50);
+    if (!ok) await page.waitForTimeout(30);
   }
   await cdp.send('Debugger.disable');
   await cdp.detach();
@@ -121,131 +129,148 @@ async function tapRect(r, hold = 0, after = null) {
 }
 const st = () => gameFrame().evaluate(() => {
   const s = globalThis.__dy.session.sim;
-  return { mode: s.mode, stage: s.player.stage, xp: s.player.xp, lives: s.player.lives, eaten: s.stats.eatenCount, muted: globalThis.__dy.session.audio.muted, scene: globalThis.__dy.scene, phase: globalThis.__dy.session.ceremony.phase };
+  return {
+    mode: s.mode,
+    stage: s.player.stage,
+    xp: s.player.xp,
+    lives: s.player.lives,
+    eaten: s.stats.eatenCount,
+    muted: globalThis.__dy.session.audio.muted,
+    scene: globalThis.__dy.scene,
+    phase: globalThis.__dy.session.ceremony.phase,
+    delayTimer: Number((s.victoryDelayTimer || 0).toFixed(2)),
+  };
 });
 
 async function enterDetail() {
   const r = await page.evaluate(() => {
     for (const el of document.querySelectorAll('button, [role="button"], div, span')) {
-      if (el.childElementCount === 0 && el.textContent?.trim() === '进入详情') { const b = el.getBoundingClientRect(); if (b.width > 40) return b.toJSON(); }
+      if (el.childElementCount === 0 && el.textContent?.trim() === '进入详情') {
+        const b = el.getBoundingClientRect();
+        if (b.width > 40) return b.toJSON();
+      }
     }
     return null;
   });
   if (!r) throw new Error('no 进入详情');
   await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
-  await page.waitForTimeout(1200);
-  await page.waitForFunction(() => true);
+  await page.waitForTimeout(1400);
 }
 
 try {
-  // 模拟器会话会记住上次的场景：先点外框「重新开始」回到 Feed 冷启动
+  // 回到 Feed 冷启动
   const restart = page.locator('button', { hasText: '重新开始' }).first();
-  if (await restart.count()) { await restart.click(); await page.waitForTimeout(5000); }
+  if (await restart.count()) { await restart.click(); await page.waitForTimeout(4500); }
   await setPhone(true);
   await grab();
   await setSafe(true);
   let g = await geo();
-  log('feed box', JSON.stringify(g.box), 'dpc', g.designPerCss.toFixed(3), 'view', JSON.stringify(g.view));
+  log('feed box', JSON.stringify(g.box), 'dpc', g.designPerCss.toFixed(3));
   const feed = computeFeedLayout(g.box, g.designPerCss);
   report.feedTapCss = g.rectCss(feed.tapBtn);
   await shot('feed');
-  // pressed state while holding
-  // 宿主可能在抬起时一并送达按下/抬起，按下回显保留 0.15 s：抬起后立即截图
+
+  // 单击 Feed 试玩一次
   await tapRect(g.rectCss(feed.tapBtn), 60);
-  await shot('feed-press');
-  await page.waitForTimeout(80);
+  await page.waitForTimeout(120);
   const s1 = await st();
   report.steps.push({ feedTap: s1 });
-  await shot('feed-tap');
   log('after feed tap', JSON.stringify(s1));
 
+  // 进详情：应展示网页版同款首屏封面（title 模式）
   await enterDetail();
   await setPhone(false);
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   await grab();
   await setSafe(false);
   g = await geo();
   log('detail box', JSON.stringify(g.box), 'dpc', g.designPerCss.toFixed(3));
-  let det = computeDetailLayout(g.box, g.designPerCss);
-  await shot('detail-start');
-  report.steps.push({ detailStart: await st() });
+  const cov = computeCoverLayout(g.box, g.designPerCss);
+  const det = computeDetailLayout(g.box, g.designPerCss);
+  report.startBtnCss = g.rectCss(cov.startBtn);
+  report.muteBtnCss = g.rectCss(det.muteBtn);
+  const coverState = await st();
+  report.steps.push({ detailCover: coverState });
+  log('detail cover state', JSON.stringify(coverState));
+  await shot('detail-cover');
 
-  // mute press -> muted -> unmute
+  // 点击金色「开始游戏」按钮进入游戏
+  await tapRect(g.rectCss(cov.startBtn), 80);
+  await page.waitForTimeout(500);
+  const playState = await st();
+  report.steps.push({ detailPlaying: playState });
+  log('after startBtn', JSON.stringify(playState));
+  await shot('detail-playing');
+
+  // 测试静音开关
   const muteCss = g.rectCss(det.muteBtn);
-  report.muteCss = muteCss;
-  await tapRect(muteCss, 120, () => shot('mute-press'));
+  await tapRect(muteCss, 80);
   await page.waitForTimeout(150);
   report.steps.push({ afterMute: await st() });
-  await shot('muted');
-  await tapRect(muteCss);
+  await tapRect(muteCss, 60);
   await page.waitForTimeout(150);
-  report.steps.push({ afterUnmute: await st() });
 
   if (full) {
-    // Mid-game: multi-stage overflow into stage 5 by eating a prey with banked xp.
+    // 游戏中（升级到第 5 阶鲸鱼，验证 HUD 数值与进度条）
     await gameFrame().evaluate(() => {
       const s = globalThis.__dy.session.sim;
-      s.player.xp = 40 + 90 + 192 + 420 + 290; // overflow lands mid stage 5
+      s.player.xp = 40 + 90 + 192 + 420 + 290;
       s.player.invulnTimer = 3;
       s.spawnTestCreature({ stage: 1, offsetX: 0, offsetY: 0 });
     });
-    await page.waitForTimeout(1600);
-    // joystick drag while capturing
-    const jx = g.toCss({ x: 0, y: 0 });
-    const joy = await gameFrame().evaluate(() => null);
-    report.steps.push({ late: await st() });
+    await page.waitForTimeout(1400);
+    report.steps.push({ lateStage: await st() });
     await shot('late-stage');
 
-    // Game over: one life, park a dragon on the player.
+    // 失败页：1 命撞神龙
     await gameFrame().evaluate(() => {
       const s = globalThis.__dy.session.sim;
-      s.player.lives = 1; s.player.invulnTimer = 0;
+      s.player.lives = 1;
+      s.player.invulnTimer = 0;
       s.spawnTestCreature({ stage: 8, offsetX: 0, offsetY: 0 });
     });
     await page.waitForTimeout(2200);
     report.steps.push({ gameover: await st() });
     await shot('gameover');
-    const goCss = g.rectCss(det.goRestartBtn);
-    await tapRect(goCss, 120, () => shot('restart-press'));
+
+    // 点重新开始回到游戏
+    await tapRect(g.rectCss(det.goRestartBtn), 80);
     await page.waitForTimeout(400);
     report.steps.push({ afterRestart: await st() });
 
-    // Victory: stage 7 one bite from dragon.
+    // 化龙演出（保留 2.8s 延迟后再进入 5.5s 演出）
     await gameFrame().evaluate(() => {
       const s = globalThis.__dy.session.sim;
-      s.player.xp = 99999; s.player.invulnTimer = 3;
+      s.player.xp = 99999;
+      s.player.invulnTimer = 3;
       s.spawnTestCreature({ stage: 1, offsetX: 0, offsetY: 0 });
     });
-    await page.waitForTimeout(5200);
-    report.steps.push({ merging: await st() });
-    await shot('victory-disabled');
-    await page.waitForTimeout(1800);
-    report.steps.push({ victory: await st() });
-    await shot('victory');
-    const vr = g.rectCss(det.vicRestartBtn), vc = g.rectCss(det.vicContinueBtn);
-    await tapRect(vc, 120, () => shot('continue-press'));
-    await page.waitForTimeout(500);
-    report.steps.push({ afterContinue: await st() });
-    await shot('freeroam');
-    // back to victory for replay press: reach victory again
-    await gameFrame().evaluate(() => {
-      const d = globalThis.__dy; d.session.restartRun();
-      const s = d.session.sim; s.player.xp = 99999; s.player.invulnTimer = 3;
-      s.spawnTestCreature({ stage: 1, offsetX: 0, offsetY: 0 });
-    });
-    await page.waitForTimeout(7200);
-    await tapRect(vr, 120, () => shot('replay-press'));
-    await page.waitForTimeout(500);
-    report.steps.push({ afterReplay: await st() });
+    // 0.8s 时应仍在 playing（2.8s 化龙停留期内）
+    await page.waitForTimeout(800);
+    const dwellSt = await st();
+    report.steps.push({ dragonDwell: dwellSt });
+    log('dragon dwell @0.8s', JSON.stringify(dwellSt));
 
-    // fps sample on detail with joystick
-    const jc = det.muteBtn; // placeholder unused
-    const fps = await gameFrame().evaluate(() => new Promise(res => {
-      const d = []; let last = performance.now(); const t0 = last;
-      function f(n) { d.push(n - last); last = n; if (n - t0 > 2000) { d.sort((a, b) => a - b); const avg = d.reduce((a, b) => a + b, 0) / d.length; res({ n: d.length, fps: +(1000 / avg).toFixed(1), p50: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1) }); } else requestAnimationFrame(f); }
-      requestAnimationFrame(f);
-    }));
-    report.detailFps = fps;
+    // 等待超过 2.8s 延迟 + 约 1.8s 进入化龙演出中段，截取演出帧
+    await page.waitForTimeout(3800);
+    const cerSt = await st();
+    report.steps.push({ ceremony: cerSt });
+    log('ceremony @4.6s', JSON.stringify(cerSt));
+    await shot('ceremony');
+
+    // 等待演出播完进入 result 阶段，截取结算页
+    await page.waitForTimeout(5200);
+    const vicSt = await st();
+    report.steps.push({ victory: vicSt });
+    log('victory result', JSON.stringify(vicSt));
+    await shot('victory');
+
+    // 点击「继续遨游」进入 freeroam
+    await tapRect(g.rectCss(det.vicContinueBtn), 80);
+    await page.waitForTimeout(500);
+    const roamSt = await st();
+    report.steps.push({ freeroam: roamSt });
+    await shot('freeroam');
   }
 } catch (e) {
   report.error = String(e.stack || e);
@@ -253,6 +278,6 @@ try {
 } finally {
   report.errors = errors;
   fs.writeFileSync(path.join(outDir, prefix + 'report.json'), JSON.stringify(report, null, 1));
-  log(JSON.stringify({ errors, error: report.error, fps: report.detailFps }));
+  log(JSON.stringify({ errors, error: report.error }));
   await browser.close();
 }
