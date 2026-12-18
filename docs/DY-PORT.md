@@ -298,6 +298,25 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `douyin-interact-bridge-cli check /tmp/dy-feedalign-stage --json`：`ok: true`、`errors: []`、`container: passed`（10 条既有忽略提示；APFS 暂存目录规避 ExFAT `._*`）。
 - `douyin-interact-bridge-cli pack /tmp/dy-feedalign-stage --out /tmp/bigfish-douyin-feedalign.zip --json`：**5,223,410 B（4.98 MiB）**，SHA-256 `ac590c3b6cd001e55fb92f208fd2db9bd5a22df7835e0d3d77487f869b58cbd7`。
 - 模拟器 390×844 与 360×740 实测：`errors: []`；Feed 单击试玩（`eaten: 1, xp: 10`）成功无缝带入详情首屏与开局游玩。
+
+---
+
+## 12. 2026-12-19 背景音乐（BGM）接入（`lane/bgm`）
+
+- **素材位置与参数**：与网页版共用同一成品 MP3，置于详情分包 `douyin/detail/assets/audio/bgm.mp3`（避免进入 Feed 主包，且 MP3 原样保留不触发 `.webp` 转换坑）：
+  - 编码/码率：`libmp3lame` MP3，**44.1 kHz 立体声，128 kbps CBR**，时长 **45.33 s**
+  - 文件大小：**726,456 B（≈ 709 KB / 0.69 MiB）**（≤ 1 MB）
+  - 响度：**-15.2 LUFS**（LRA 2.1 LU）；施加 `15ms` 淡入 / `150ms` 淡出，首尾采样跳变 `≤ 0.000005`，循环无爆音。
+- **播放策略与 SDK 约束**（`douyin/dy-audio.js`、`douyin/dy-session.js`、`douyin/main.js`）：
+  - 使用懒加载单例 `dy.createInnerAudioContext()`（`src = 'detail/assets/audio/bgm.mp3'`、`loop = true`、`autoplay = false`）；不写入 `currentTime`、不使用运行时 Web Audio 合成、不每帧创建音频对象。
+  - **禁止自动播放**：Feed 卡片页与详情首屏封面均不创建/不请求/不播放 BGM；仅在用户点击「开始游戏」进入 `playing` 后播放（`feedSingleTapChomp` 仅触发 `unlock()` 播放音效）。
+  - **音量与模式策略（与网页版一致）**：局内与自由遨游 `0.38`，化龙演出/结算降至 `0.28`，`gameover` / `title` / 切回 Feed 场景停止或暂停；静音按钮同时控制 BGM 与音效（初始非静音）；切后台 `hide` 暂停、回前台 `show`（详情局内且未静音）自动续播。
+- **验收结果（2026-12-19）**：
+  - `node scripts/sync-shared-dy.mjs --check`：5 个共享模块逐字节一致。
+  - `cd douyin && node --test`：**15/15 通过**（新增 `douyin/tests/audio.test.mjs` 2 条 BGM 资源体积与状态/静音/切后台联动断言）。
+  - `douyin-interact-bridge-cli check`（APFS 暂存目录规避 ExFAT `._*`）：`ok: true`、`errors: []`、`files: 66`、`bytes: 6,173,888`。
+  - `douyin-interact-bridge-cli pack`：`ok: true`，ZIP **5,947,720 B（≈ 5.7 MB）**，SHA-256 `3905f536653960ba266b00898683736c02e40f60d3fc051bbaadf38bdf93b99f`；包内确认包含 `detail/assets/audio/bgm.mp3`（726,456 B）。
+  - 模拟器实测（详情页 390×844）：点击「开始游戏」前 0 次 BGM 请求；点击后请求 `detail/assets/audio/bgm.mp3` 返回 **206（726,456 B）** 并调用 `createInnerAudioContext` → `audio.play`；点击静音按钮后立即触发 9 路 `audio.pause`（8 路音效池 + 1 路 BGM）。
 - 截图视觉复核：`docs/dy-shots/feed-390-feed.png`、`docs/dy-shots/feed-360-feed.png` 与网页版封面/详情首屏一眼同款，龙首与标题/顶栏无重叠，无旧 HUD 卡，无裁切，无旧名残留；`feed-{390,360}-detail-cover.png` 无回归。
 
 

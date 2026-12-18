@@ -49,6 +49,7 @@ export class GameEngine {
         if (mode === 'playing') {
           this.audio.unlock();
         }
+        this.audio.syncBgmForMode(mode);
       },
     });
 
@@ -149,6 +150,7 @@ export class GameEngine {
     this.input.clear();
     this.hud.resetJoystick();
     this.sim.startNewGame(seed);
+    this.audio.syncBgmForMode(this.sim.mode);
     this.spriteLoader.pruneUnusedStages(1, this.sim.creatures);
     this.hud.sync(this.sim.getHudState());
   }
@@ -244,6 +246,7 @@ export class GameEngine {
       getRenderAngle: (slug, heading) => computeCreatureRenderAngle(slug, heading),
       getInputVector: () => this.input.getVector(),
       getPerfStats: () => this.getPerfStats(),
+      getAudioState: () => this.audio.getBgmState(),
       getCeremonyStats: () => this.hud.getCeremonyStats(),
       resetPerfStats: () => this.resetPerfStats(),
       getSpriteMemoryStats: () => this.spriteLoader.getMemoryStats(),
@@ -288,6 +291,7 @@ export class GameEngine {
     if (this._rafId) cancelAnimationFrame(this._rafId);
     window.removeEventListener('resize', this._onResize);
     this.setPerfOverlay(false);
+    this.audio.destroy();
     this.input.destroy();
   }
 }
