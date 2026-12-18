@@ -1,9 +1,9 @@
 """Procedural sky, ocean, gold leaf and optical passes. Input is Cycles RGBA."""
 
 import argparse
-from math import cos, sin, pi, tau, exp
-from pathlib import Path
 import subprocess
+from math import cos, exp, pi, sin, tau
+from pathlib import Path
 
 import cv2 as cv
 import numpy as np
@@ -81,17 +81,31 @@ def mountains(x, y, t, day, haze, sea):
         yield ink, rgb(h)
 
 
-def sky(x, y, f, scale):
+def sky(x, y, f, scale, wide):
     t = f / FPS
     dawn = ease((f - 14) / 37)
     reveal = ease((f - 34) / 38)
     pull = ease((f - 63) / 38)
     sea = 0.315 + 0.067 * t + 0.125 * reveal
     cy = -0.19 + 0.12 * ease(f / 38) - 0.053 * pull
+    above = ease((f - 33) / 16)
+    if wide:
+        cy += above * (0.055 - 0.035 * pull)
+    else:
+        cy -= above * (0.043 + 0.032 * pull)
     dy = y - cy
     radius = 0.134 + 0.12 * ease(f / 31) + 0.24 * reveal - 0.15 * pull
+    if not wide:
+        radius -= 0.047 * pull
     r = np.sqrt(x * x + dy * dy)
     angle = np.arctan2(dy, x)
+    # As the flash clears, look down into the rotating cloud deck. Hold the
+    # centre of the disc steady while the outer banks slide underneath.
+    original = x, y
+    if above:
+        swirl = above * (0.44 * r - 0.16 * (t - 1.5))
+        cs, sn = np.cos(swirl), np.sin(swirl)
+        x, y = x * cs - dy * sn + 0.21 * above * (t - 1.5), cy + x * sn + dy * cs
     warp = noise(2 * x + t * 0.063, 2 * y - t * 0.049)
     field = noise(x * 3 + 0.105 * warp, y * 4 + 0.15 * warp - 0.14 * t)
     # Backlit clouds carved out of the sky around an opening in the cloud deck.
@@ -124,8 +138,11 @@ def sky(x, y, f, scale):
     bank = noise(x * 2.8 + 0.065 * field + t * 0.24, y * 16 + 0.24 * field - t * 0.32) + 0.24 * wisps
     b = bank - 1.44 + 0.6 * ease((dy - 0.1) * 6)
     base = mix(base, haze + dark + rgb(0.27 * np.exp(-abs(b) * 3)) * IVORY, rgb(ease(b * 1.1)) * 0.52)
+    if above == 1:
+        return base, cy, radius
+    x, y = original
     for layer, alpha in mountains(x, y, t, dawn, haze, sea):
-        base = mix(base, layer, alpha)
+        base = mix(base, layer, alpha * (1 - above))
     if sea < y.max():
         z = np.maximum(y - sea, 0)
         drift = 0.6 * t
@@ -134,7 +151,7 @@ def sky(x, y, f, scale):
         gleam = ease((wave - 0.49) * 0.86) * ripple * np.exp(-3 * z)
         water = dark + rgb(0.39 * np.exp(-z * 8) + 0.035 * wave + 0.23 * ripple) * light
         water += rgb(gleam) * (light + 0.52 * IVORY)
-        base = mix(base, water, rgb(ease(z * scale)))
+        base = mix(base, water, rgb(ease(z * scale) * (1 - above)))
     return base, cy, radius
 
 
@@ -176,7 +193,12 @@ def etching(shape, scale, cy, radius, f):
         cv.circle(mask, at(a, d + 0.081), max(1, round(scale * 0.004)), 250, -1, cv.LINE_AA)
         for j in range(7):
             cv.circle(
-                mask, at(a + (j + 1) * pi / 64, d + 0.063), max(1, round(scale * 0.0016)), 174, -1, cv.LINE_AA
+                mask,
+                at(a + (j + 1) * pi / 64, d + 0.063),
+                max(1, round(scale * 0.0016)),
+                174,
+                -1,
+                cv.LINE_AA,
             )
     return mask.astype("f") / 255
 
@@ -212,7 +234,12 @@ def astral(shape, scale, cy, f):
             width = max(1, round(width * 2.15))
             bright *= 0.86
         cv.line(
-            plate, screen(x, y), screen(x + dx * depth, y + dy * depth), int(255 * bright), width, cv.LINE_AA
+            plate,
+            screen(x, y),
+            screen(x + dx * depth, y + dy * depth),
+            int(255 * bright),
+            width,
+            cv.LINE_AA,
         )
     # Twin filaments spiral up the column and unspool into the foreground.
     for j in range(6):
@@ -237,6 +264,21 @@ def astral(shape, scale, cy, f):
                     cv.LINE_AA,
                 )
             prev = p
+    # Two swept arcs skim the cloud ring, crossing behind the whiskers.
+    if f > 40:
+        spread = ease((f - 40) / 21)
+        for j in range(2):
+            for strand in range(3):
+                prev = None
+                for i in range(181):
+                    u = i / 180
+                    a = 0.065 * f + j * pi - 2.7 * u + 0.023 * strand
+                    r = spread * (0.39 + 0.26 * u + 0.009 * strand)
+                    p = screen(r * cos(a), cy + 0.69 * r * sin(a) + 0.035 * cos(3 * a))
+                    if prev:
+                        value = (1 - u) ** 0.7 * spread * (1 if strand == 0 else 0.48)
+                        cv.line(back, prev, p, round(193 * value), 1, cv.LINE_AA)
+                    prev = p
     # Gold shrapnel thrown radially on the morph and the roar.
     for start in (31, 66):
         for i in range(330):
@@ -267,12 +309,11 @@ def radiance(mask, scale):
     return cv.resize(glow, (w, h))
 
 
-def composite(base, hero, alpha, x, y, scale, cy, radius, f, shift):
+def composite(base, hero, alpha, x, y, scale, cy, radius, f):
     shape = base.shape[:2]
-    cy += shift / scale
     ring = etching(shape, scale, cy, radius, f)
     back, front = astral(shape, scale, cy, f)
-    radial = np.hypot(x, y - cy + shift / scale)
+    radial = np.hypot(x, y - cy)
     surge = exp(-(((f - 33.5) / 5.1) ** 2))
     beam = ease((f - 12) / 16) * (1 - ease((f - 34) / 20))
     flare = exp(-(((f - 33.5) / 2.55) ** 2))
@@ -294,7 +335,13 @@ def composite(base, hero, alpha, x, y, scale, cy, radius, f, shift):
     hero = (hero - 0.23) * 1.105 + 0.23
     hero *= np.array([1.02, 0.973, 0.905], "f")
     hero = hero * (1 - shadow) + np.array([0.02, 0.064, 0.153], "f") * shadow
-    sweep = np.exp(-(((y + 0.19 * x + 0.75 - 0.048 * (f - 76)) / 0.092) ** 2))
+    if f >= 34:
+        # Separate the small gold talons and mane from the sunlit cloud tops.
+        soft = cv.resize(a, None, fx=0.25, fy=0.25, interpolation=cv.INTER_AREA)
+        spread = cv.dilate(soft, np.ones((5, 5), np.uint8))
+        shade = cv.resize(blur(spread, scale * 0.004), shape[::-1])
+        base *= 1 - rgb(0.76 * shade * ease((f - 35) / 9))
+    sweep = np.exp(-(((x + 0.32 * (y - cy) - 0.92 + 0.062 * (f - 74)) / 0.074) ** 2))
     hero += rgb(sweep * 0.4 + roar * 0.034) * GOLD
     hero += rgb(rim) * IVORY * (1.22 + early + surge * 4)
     base = mix(base, hero, alpha)
@@ -312,7 +359,7 @@ def composite(base, hero, alpha, x, y, scale, cy, radius, f, shift):
                 * IVORY
             )
     scatter = radiance(front + back * (1 - a) + 0.32 * ring * (1 - a) + rim * 0.4, scale)
-    protect = 1 - 0.69 * a * ease((f - 43) / 13)
+    protect = 1 - 0.86 * a * ease((f - 37) / 8)
     base += rgb(front * 1.48 * protect) * IVORY + rgb(scatter * protect) * GOLD
     base += rgb(column * 0.57 + core * 0.28) * IVORY
     base += rgb(np.exp(-radial * 2.9)) * (GOLD * (surge * 1.5 + roar * 0.065))
@@ -325,8 +372,26 @@ def composite(base, hero, alpha, x, y, scale, cy, radius, f, shift):
     vignette = clip((x / (shape[1] / scale)) ** 2 + (y / (shape[0] / scale)) ** 2)
     base *= 1 - rgb(vignette) * 0.93
     shade = ease((f - 108) / 10)
-    base *= 1 - rgb(0.21 + 0.61 * ease((y + 0.16) / 0.59)) * shade
+    base *= 1 - rgb(0.2 + 0.66 * ease((y + 0.08) / 0.51)) * shade * (1 - 0.61 * alpha)
     return base
+
+
+def framing(t, w, h, scale, wide):
+    if t < 34:
+        return w / 2, h / 2, 2.4 * scale
+    # Advance out of the column, accelerate into the roar, glide to rest.
+    rise = ease((t - 33) / 19)
+    strike = ease((t - 48) / 20)
+    settle = ease((t - 68) / 28)
+    hold = ease((t - 88) / 20)
+    dx = -0.065 * rise + 0.075 * strike - 0.01 * settle
+    if wide:
+        width = 0.31 + 0.38 * rise + 0.18 * strike - 0.15 * settle + 0.055 * hold
+        dy = 0.055 - 0.12 * rise + 0.048 * strike - 0.03 * settle - 0.044 * hold
+    else:
+        width = 0.46 + 0.40 * rise + 0.115 * strike - 0.085 * settle + 0.06 * hold
+        dy = 0.065 - 0.245 * rise + 0.092 * strike - 0.13 * settle + 0.035 * hold
+    return w * (0.5 + dx), h / 2 + dy * scale, w * width
 
 
 def frame(file, wide, small):
@@ -335,35 +400,40 @@ def frame(file, wide, small):
     t = min(f, 126)
     if t > 110:
         t -= (t - 110) ** 2 / 32
-    scale = (840 - 96 * ease((t - 76) / 14) + 42 * ease((t - 101) / 17) if wide else 1080) / (
-        3 if small else 1
-    )
+    scale = (840 + 240 * ease((t - 33) / 24) if wide else 1080) / (3 if small else 1)
     w, h = (1920, 1080) if wide else (1080, 1920)
     if small:
         w, h = w // 3, h // 3
     x = (np.arange(w, dtype="f")[None, :] - w / 2) / scale
     y = (np.arange(h, dtype="f")[:, None] - h / 2) / scale
-    shift = scale * (0.009 * ease((t - 74) / 15) + 0.027 * ease((t - 101) / 17)) if wide else 0
-    y -= shift / scale
-    base, cy, radius = sky(x, y, t, scale)
+    base, cy, radius = sky(x, y, t, scale, wide)
     layer = cv.imread(str(file), -1)
     if layer is None:
         raise FileNotFoundError(file)
-    ratio = scale * 2.4 / layer.shape[1]
+    cx, center_y, span = framing(t, w, h, scale, wide)
+    ratio = span / layer.shape[1]
     mat = np.array(
         [
-            [ratio, 0, w / 2 - ratio * layer.shape[1] / 2],
-            [0, ratio, h / 2 + shift - ratio * layer.shape[0] / 2],
+            [ratio, 0, cx - ratio * layer.shape[1] / 2],
+            [0, ratio, center_y - ratio * layer.shape[0] / 2],
         ],
         "f",
     )
-    layer = cv.warpAffine(layer, mat, (w, h), flags=cv.INTER_LINEAR) / np.float32(255)
+    if t >= 34:
+        # Low-pass the fine whiskers before minification in premultiplied RGBA.
+        layer = layer.astype("f") / 255
+        layer[:, :, :3] *= layer[:, :, 3:]
+        layer = blur(layer, 0.43 / ratio)
+        layer = cv.warpAffine(layer, mat, (w, h), flags=cv.INTER_LINEAR)
+        layer[:, :, :3] /= np.maximum(layer[:, :, 3:], 1e-6)
+    else:
+        layer = cv.warpAffine(layer, mat, (w, h), flags=cv.INTER_LINEAR) / np.float32(255)
     hero = np.ascontiguousarray(layer[:, :, 2::-1])
     if not small:
         # Tame path-tracing grain without softening scale and eyelid boundaries.
         hero = cv.bilateralFilter(hero, 5, 0.058, 1.6)
     alpha = layer[:, :, 3:]
-    base = composite(base, hero, alpha, x, y, scale, cy, radius, t, shift)
+    base = composite(base, hero, alpha, x, y, scale, cy, radius, t)
     return np.uint8(clip(base) * 255 + 0.5)
 
 
@@ -384,7 +454,10 @@ def encode(folder, wide, crf):
             str(LENGTH),
             "-an",
             "-vf",
-            "scale=out_color_matrix=bt709,format=yuv420p",
+            (
+                "scale=out_color_matrix=bt709,format=yuv420p,"
+                "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+            ),
             "-c:v",
             "libx264",
             "-threads",
@@ -479,5 +552,5 @@ if __name__ == "__main__":
     parser.add_argument("--crf", type=int)
     args = parser.parse_args()
     if args.crf is None:
-        args.crf = 22 if args.wide else 24
+        args.crf = 22 if args.wide else 23
     run(args)
