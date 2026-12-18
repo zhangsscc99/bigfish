@@ -7,6 +7,7 @@
       <stop offset=".94" stop-color="#f8a642"/><stop offset="1" stop-color="#ffdf83"/>
     </linearGradient>
     <g id="letters" transform="translate(22 9) skewX(-9) rotate(-3 220 110)">
+      <g transform="translate(4 0) scale(.90 1)">
       <!-- 神 -->
       <path d="M92 2Q109 5 121 15L108 26Q98 16 87 12Z
         M70 37Q98 35 119 26L131 37L122 45Q103 73 63 92Q89 67 104 44L73 51Z
@@ -21,6 +22,10 @@
         M310 36L330 33L325 84Q324 96 342 96L362 95Q376 94 399 63L392 100Q384 114 354 114L330 114Q303 114 305 86Z
         M355 45L377 51Q354 81 291 104Q335 79 355 45Z
         M338 1Q361 4 375 16L359 25Q348 13 333 9Z"/>
+      </g>
+      <!-- ： -->
+      <path d="M377 48Q386 48 393 52Q393 60 388 66Q379 66 373 61Q373 54 377 48Z
+        M376 82Q385 82 392 86Q392 94 387 100Q378 100 372 95Q372 88 376 82Z"/>
       <!-- 吞 -->
       <g transform="translate(-3 5) scale(.90 1)">
       <path d="M52 130Q97 127 126 116L142 128L110 135L107 145L149 141L158 152L114 155Q130 171 164 175L144 188Q112 178 101 157Q84 185 26 198Q64 179 78 158L40 163L44 151L85 147L87 137L57 138Z"/>
@@ -56,6 +61,6 @@
   <!-- A pair of flame wisps, framing the first line -->
   <g fill="url(#gold)">
     <path id="flame" transform="translate(-18 -3)" d="M94 87Q44 87 29 57Q43 66 54 65Q32 44 51 24Q45 45 71 57L66 46Q82 54 81 68Q76 60 64 59Q69 74 94 87M38 39Q32 29 42 17Q40 31 38 39M34 77L66 87Q46 88 34 77"/>
-    <use href="#flame" transform="translate(454 -11) scale(-1 1)"/>
+    <use href="#flame" transform="translate(466 -11) scale(-1 1)"/>
   </g>
 </svg>
