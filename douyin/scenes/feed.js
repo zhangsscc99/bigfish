@@ -3,9 +3,9 @@
 //   深绛霞光底 + 祥云 + 星轨环 + 羽化红日盘龙 + 红金书法标题「神龙：吞噬进化」+
 //   副题「一尾蝌蚪 · 八阶化龙」+ 八阶进化链（无黑框）+ 提示「拖动虚拟摇杆 · 吞噬同阶或低阶生物」
 // - 去掉旧版中间「墨玉谍 HUD 卡」与压到标题/顶栏的大图背景
-// - 保留平台必需交互外壳：朱红釉「轻点吞噬试玩」胶囊按钮（热区 >= 88x88 CSS px，仅支持独立单击）
+// - 保留平台必需交互外壳：朱红釉「点击“进入详情”吞噬试玩」胶囊按钮（热区 >= 88x88 CSS px，仅支持独立单击）
 // - 无业务弹窗、无 Toast、无二级面板、无自绘「进入详情」按钮（由平台主按钮进详情）
-// - 「轻点吞噬试玩」按钮仅保留可点击与按下/波纹/振动反馈，不触发吞噬仿真、不加经验、不改写共享进度
+// - 「点击“进入详情”吞噬试玩」按钮仅保留可点击与按下/波纹/振动反馈，不触发吞噬仿真、不加经验、不改写共享进度
 
 import {
   COVER_HINT,
@@ -25,14 +25,23 @@ const MAX_RIPPLES = 8;
 export const STAGE_LABELS = COVER_STAGE_LABELS;
 export const FEED_SUBTITLE = COVER_SUBTITLE;
 export const FEED_HINT = COVER_HINT;
-export const FEED_CTA = '轻点吞噬试玩';
+export const FEED_CTA = '点击“进入详情”吞噬试玩';
 
 export function computeFeedLayout(box, designPerCss) {
   const cover = computeCoverLayout(box, designPerCss);
-  // 复用网页封面同款纵向排版，主按钮热区映射为 Feed 朱红「轻点吞噬试玩」
+  // 复用网页封面同款纵向排版；为容纳较长的 CTA 文案并避开两侧金菱卷草，
+  // 仅在安全区内将 Feed 按钮略微加宽（500 → 最多 580 设计单位，仍严格在 box 内）
+  const safeW = box.right - box.left;
+  const tapW = Math.max(cover.startBtn.w, Math.min(580, safeW - 24));
+  const tapBtn = {
+    x: cover.cx - tapW * 0.5,
+    y: cover.startBtn.y,
+    w: tapW,
+    h: cover.startBtn.h,
+  };
   return {
     ...cover,
-    tapBtn: cover.startBtn,
+    tapBtn,
     labelSize: cover.chainLabelSize,
     nodeW: cover.chainRect.w / 8,
   };
@@ -167,7 +176,7 @@ export function createScene() {
       for (let i = 0; i < ripples.length; i++) {
         const rp = ripples[i];
         const progress = Math.min(1, rp.t / 0.55);
-        const fw = Math.min(tapBtn.w, 460);
+        const fw = tapBtn.w;
         ctx.strokeStyle = 'rgba(255, 220, 150, ' + (0.7 * (1 - progress)).toFixed(2) + ')';
         ctx.lineWidth = 3 * (1 - progress) + 1;
         roundRectPath(
@@ -181,7 +190,7 @@ export function createScene() {
         ctx.stroke();
       }
 
-      // 3. 朱红釉「轻点吞噬试玩」按钮（平台保留交互外壳；仅平台主按钮负责进详情）
+      // 3. 朱红釉「点击“进入详情”吞噬试玩」按钮（平台保留交互外壳；仅平台主按钮负责进详情）
       // 部分宿主在同一帧送达按下和抬起，保留一个短暂的按下回显。
       const recent = ripples[ripples.length - 1];
       const down = (press && !press.moved) || (recent && recent.t < 0.15);
