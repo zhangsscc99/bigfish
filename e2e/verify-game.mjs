@@ -260,6 +260,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
 
   const totalInitialBytes = initialRequests.reduce((s, r) => s + r.bytes, 0);
   const loadedUrls = initialRequests.map((r) => r.url);
+  check(!loadedUrls.some((url) => url.includes('/dragon-victory/')), 'Victory art must not load on the title screen');
   check(
     !loadedUrls.some(
       (u) =>
@@ -850,6 +851,107 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   });
   check(fpsSamples.measuredFps >= 25, `Expected smooth FPS >= 25 in headless Chromium, got ${fpsSamples.measuredFps}`);
   console.log(`[PASS 9] Performance: measured ${fpsSamples.measuredFps} fps (engine avg ${fpsSamples.engineFps} fps)`);
+
+  // 9b. Feed real prey through collision detection. Leave Peng exactly one bite short.
+  const winDragon = async (steer = false) => {
+    await page.evaluate(() => window.__BIGFISH_DEBUG__.startGame(274));
+    if (steer) {
+      const { cx, cy } = await getJoystickCenter(page);
+      await ptrDown(page, cdp, isMobile, cx - 48, cy);
+      check(await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector().active), 'Steer into the final bite');
+    }
+    return page.evaluate(() => {
+      const dbg = window.__BIGFISH_DEBUG__;
+      dbg.setInvuln(120);
+      const feed = (stage) => {
+        dbg.clearCreatures();
+        dbg.spawnCreature({ stage, offsetX: .1, offsetY: 0, vx: 0, vy: 0 });
+        dbg.stepSeconds(.12);
+      };
+      for (const cfg of dbg.getConfig().slice(0, 7)) {
+        const count = cfg.xpToNext / cfg.preyXp - Number(cfg.stage === 7);
+        for (let i = 0; i < count; i++) feed(cfg.stage);
+      }
+      const before = dbg.getState();
+      const portraitSrc = document.getElementById('vic-dragon').getAttribute('src');
+      dbg.resetPerfStats();
+      feed(7);
+      return { before, portraitSrc, won: dbg.getState() };
+    });
+  };
+  const victory = page.locator('#overlay-victory');
+  const hero = page.locator('#vic-dragon');
+  const skip = page.locator('#btn-vic-skip');
+  const restart = page.locator('#btn-vic-restart');
+  const tap = (button) => isMobile ? button.tap() : button.click();
+  const { before, portraitSrc, won } = await winDragon(true);
+  check(!await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector().active), 'Winning must release active joystick input');
+  await ptrUp(page, cdp, isMobile);
+  check(portraitSrc?.endsWith('dragon-victory/shenlong.webp'), 'Last-bite prefetch should select the new portrait');
+  checkEq(before.player.stage, 7, 'Last bite must start at Peng');
+  checkEq(before.player.xp, 3240, 'One more Peng should complete the evolution');
+  checkEq(won.mode, 'victory', 'Real final bite should immediately freeze the game');
+  checkEq(await victory.getAttribute('data-phase'), 'reveal', 'Expected dragon entrance');
+  check(await skip.isVisible() && !await restart.isVisible(), 'Skip must be the only active victory action during entrance');
+  check(!await page.locator('#virtual-joystick').isVisible(), 'Joystick must hide during victory');
+  await hero.evaluate((img) => img.decode());
+  await page.waitForTimeout(1100);
+  const inspectDragon = async (phase) => {
+    const box = await hero.evaluate((img) => {
+      const r = img.getBoundingClientRect();
+      return {
+        width: Math.min(r.right, innerWidth) - Math.max(r.left, 0),
+        height: Math.min(r.bottom, innerHeight) - Math.max(r.top, 0),
+        visible: img.naturalWidth >= 1024 && Number(getComputedStyle(img).opacity) > .9,
+      };
+    });
+    check(await hero.isVisible() && box.visible, phase + ' must show a decoded full-resolution dragon');
+    check(box.width >= viewport.width * (isMobile ? .5 : .35) && box.height >= viewport.height * .35,
+      phase + ' dragon must dominate the screen, got ' + JSON.stringify(box));
+    return Math.round(box.width);
+  };
+  await inspectDragon('reveal');
+  const revealPerf = await page.evaluate(() => window.__BIGFISH_DEBUG__.getPerfStats());
+  check(revealPerf.samples >= 45 && revealPerf.fps >= 50, 'Reveal FPS too low: ' + JSON.stringify(revealPerf));
+  await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 2200 });
+  await page.evaluate(() => window.__BIGFISH_DEBUG__.resetPerfStats());
+  await page.waitForTimeout(1150);
+  const resultPerf = await page.evaluate(() => window.__BIGFISH_DEBUG__.getPerfStats());
+  check(resultPerf.samples >= 45 && resultPerf.fps >= 50, 'Result FPS too low: ' + JSON.stringify(resultPerf));
+  const heroWidth = await inspectDragon('result');
+  check(await victory.locator('h2').isVisible() && (await victory.locator('h2').textContent()).includes('化龙'), 'Show 化龙 title');
+  checkEq(await page.locator('#vic-time').textContent(), '00:05', 'Completion time should match simulation clock');
+  checkEq(await page.locator('#vic-eaten').textContent(), String(won.stats.eatenCount), 'Show actual prey count');
+  checkEq(await page.locator('#vic-best').textContent(), '00:05', 'First run sets the best time');
+  check(await page.locator('#vic-new').isVisible(), 'First clear should celebrate a new record');
+  const frozen = await page.evaluate(() => window.__BIGFISH_DEBUG__.stepSeconds(2, { x: 1, y: 0 }));
+  checkEq(frozen.survivedSeconds, won.survivedSeconds, 'Victory must freeze time');
+  checkEq(frozen.player.lives, won.player.lives, 'Victory must preserve lives');
+  checkEq(frozen.player.x, won.player.x, 'Victory must block movement');
+  check(await restart.isVisible() && await restart.isEnabled() && await restart.innerText() === '再来一局', 'Restart must be available');
+  await tap(restart);
+  await waitForMode(page, 'playing');
+  const fresh = await page.evaluate(() => window.__BIGFISH_DEBUG__.getState());
+  checkEq(fresh.player.stage, 1, 'Restart at tadpole');
+  checkEq(fresh.player.lives, 3, 'Restart with three lives');
+  check(fresh.survivedSeconds < 1 && !await victory.isVisible(), 'Restart resets the clock and closes victory');
+
+  await winDragon();
+  await tap(skip);
+  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Skip bypasses both entrance and transition');
+  check(!await page.locator('#vic-new').isVisible(), 'Tied record should not trigger a new record');
+  await tap(page.locator('#btn-vic-continue'));
+  await waitForMode(page, 'freeroam');
+  checkEq(await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.stage), 8, 'Continue as Shenlong');
+  check(await page.locator('#virtual-joystick').isVisible(), 'Restore steering after victory');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await winDragon();
+  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Reduced motion bypasses reveal');
+  check(!await skip.isVisible() && await restart.isVisible(), 'Reduced motion shows immediate actions');
+  await inspectDragon('reduced motion');
+  await tap(restart);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  console.log(`[PASS 9b] Dragon victory: reveal ${revealPerf.fps} fps, result ${resultPerf.fps} fps, hero ${heroWidth}px, skip/restart/free roam/reduced motion OK`);
 
   // 10. Full 1->8 Evolution Victory (Desktop) + verify lives maintained across evolution
   if (!isMobile) {

@@ -7,6 +7,23 @@ function formatTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+const BEST_KEY = 'bigfish.victory.bestSeconds';
+const REVEAL_MS = 1900;
+
+function saveBest(seconds) {
+  try {
+    const stored = localStorage.getItem(BEST_KEY);
+    const best = Number(stored);
+    if (stored !== null && Number.isSafeInteger(best) && best >= 0 && best <= seconds) {
+      return { best, improved: false };
+    }
+    localStorage.setItem(BEST_KEY, String(seconds));
+    return { best: seconds, improved: true };
+  } catch {
+    return null; // Storage can be blocked in an embedded browser.
+  }
+}
+
 export class HudController {
   constructor() {
     this.elHud = document.getElementById('hud');
@@ -30,6 +47,10 @@ export class HudController {
     this.elGoTime = document.getElementById('go-time');
     this.elGoEaten = document.getElementById('go-eaten');
 
+    this.vicDragon = document.getElementById('vic-dragon');
+    this.vicBest = document.getElementById('vic-best');
+    this.vicNew = document.getElementById('vic-new');
+    this.btnVicSkip = document.getElementById('btn-vic-skip');
     this.elVicTime = document.getElementById('vic-time');
     this.elVicEaten = document.getElementById('vic-eaten');
 
@@ -69,8 +90,20 @@ export class HudController {
 
     this.btnStart.addEventListener('click', () => onStart?.());
     this.btnRestart.addEventListener('click', () => onRestart?.());
-    this.btnVicRestart.addEventListener('click', () => onRestart?.());
-    this.btnVicContinue.addEventListener('click', () => onContinue?.());
+
+    // A touch that started on the joystick can produce a click on the newly
+    // exposed overlay at release. Only accept fresh presses or keyboard/AT clicks.
+    const bindVictoryButton = (button, action) => {
+      button.addEventListener('pointerdown', () => { this._pressedVictoryButton = button; });
+      button.addEventListener('click', (event) => {
+        const activate = event.detail === 0 || this._pressedVictoryButton === button;
+        this._pressedVictoryButton = null;
+        if (activate) action?.();
+      });
+    };
+    bindVictoryButton(this.btnVicSkip, () => this._finishReveal(true));
+    bindVictoryButton(this.btnVicRestart, onRestart);
+    bindVictoryButton(this.btnVicContinue, onContinue);
 
     this.btnMute.addEventListener('click', () => {
       const muted = onToggleMute?.();
@@ -78,6 +111,36 @@ export class HudController {
     });
 
     this._setupVirtualJoystick();
+  }
+
+  _loadDragon() {
+    if (!this.vicDragon.src) this.vicDragon.src = './dragon-victory/shenlong.webp';
+  }
+
+  _showVictory(seconds, eaten) {
+    this._pressedVictoryButton = null;
+    this._loadDragon();
+    this.elVicTime.textContent = formatTime(seconds);
+    this.elVicEaten.textContent = eaten;
+    const record = saveBest(Math.floor(seconds));
+    this.vicBest.parentElement.hidden = !record;
+    if (record) {
+      this.vicBest.textContent = formatTime(record.best);
+      this.vicNew.hidden = !record.improved;
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this._finishReveal(true);
+      return;
+    }
+    this.overlayVictory.dataset.phase = 'reveal';
+    this.btnVicSkip.focus({ preventScroll: true });
+    this.revealTimer = setTimeout(() => this._finishReveal(false), REVEAL_MS);
+  }
+
+  _finishReveal(skip) {
+    clearTimeout(this.revealTimer);
+    this.overlayVictory.dataset.phase = skip ? 'instant' : 'result';
+    this.btnVicRestart.focus({ preventScroll: true });
   }
 
   _setupVirtualJoystick() {
@@ -255,6 +318,10 @@ export class HudController {
     const showJoystick = mode === 'playing' || mode === 'freeroam';
 
     if (prev.mode !== mode) {
+      if (prev.mode === 'victory') {
+        clearTimeout(this.revealTimer);
+        delete this.overlayVictory.dataset.phase;
+      }
       prev.mode = mode;
       this.elHud.classList.toggle('hidden', !showHud);
       this.elJoystick.classList.toggle('hidden', !showJoystick);
@@ -269,8 +336,7 @@ export class HudController {
         this.elGoTime.textContent = formatTime(survivedSeconds);
         this.elGoEaten.textContent = `${stats.eatenCount} 只`;
       } else if (mode === 'victory') {
-        this.elVicTime.textContent = formatTime(survivedSeconds);
-        this.elVicEaten.textContent = `${stats.eatenCount} 只`;
+        this._showVictory(survivedSeconds, stats.eatenCount);
       }
     }
 
@@ -296,6 +362,10 @@ export class HudController {
         prev.xpToNext = xpToNext;
         if (player.stage < MAX_STAGE && player.xpToNext) {
           const pct = Math.min(100, Math.max(0, (player.xp / player.xpToNext) * 100));
+          // Give the transparent portrait a head start when one Peng can finish the run.
+          if (player.stage === MAX_STAGE - 1 && player.xpToNext - player.xp <= getStageConfig(player.stage).preyXp) {
+            this._loadDragon();
+          }
           const widthStr = `${pct.toFixed(1)}%`;
           if (prev.xpWidth !== widthStr) {
             prev.xpWidth = widthStr;

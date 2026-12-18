@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-400 -400 800 800">
+  <defs>
+    <radialGradient id="sun">
+      <stop stop-color="#981119" stop-opacity=".2"/>
+      <stop offset=".68" stop-color="#ed4114" stop-opacity=".24"/>
+      <stop offset=".94" stop-color="#ff7621" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffbe54" stop-opacity=".86"/>
+    </radialGradient>
+    <g id="ray">
+      <path d="M0-276V-397M6-271 14-368M11-280 32-391M15-268 37-347M22-267 65-378M38-266 70-338M47-279 96-390M53-285 93-352M60-264 117-346M72-268 139-365" stroke="#ffa039" opacity=".43"/>
+      <path d="M0-295 6-321 0-369-6-321Z" fill="#ffcd6c" fill-opacity=".52"/>
+      <path d="m0-348 10 26-10 25-10-25ZM-68-313Q-24-325-14-317L0-289 14-317Q24-325 68-313"/>
+    </g>
+    <g id="q"><use href="#ray"/><use href="#ray" transform="rotate(22.5)"/><use href="#ray" transform="rotate(45)"/><use href="#ray" transform="rotate(67.5)"/></g>
+  </defs>
+  <g fill="none" stroke="#ffcd71">
+    <circle r="276" fill="url(#sun)" stroke-width="3"/>
+    <circle r="267" stroke-opacity=".6"/>
+    <circle r="285" stroke-dasharray="1 4" stroke-width="8"/>
+    <circle r="302" stroke-opacity=".7"/>
+    <circle r="330" stroke-opacity=".46"/>
+    <circle r="337" stroke-opacity=".5" stroke-dasharray="50 9 3 4"/>
+    <g opacity=".72"><use href="#q"/><use href="#q" transform="rotate(90)"/><use href="#q" transform="rotate(180)"/><use href="#q" transform="rotate(270)"/></g>
+  </g>
+</svg>

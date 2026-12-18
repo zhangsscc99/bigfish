@@ -493,6 +493,7 @@ export class GameSimulation {
   }
 
   step(dt, inputVec) {
+    if (this.mode === 'victory') return;
     const clampedDt = Math.min(0.05, Math.max(0, dt));
     this.time += clampedDt;
 
@@ -517,26 +518,6 @@ export class GameSimulation {
     if (this.mode === 'gameover') {
       this._stepEffects(clampedDt);
       this._stepCreatures(clampedDt * 0.3);
-      return;
-    }
-
-    if (this.mode === 'victory') {
-      // Majestic soaring Shenlong backdrop behind the victory overlay
-      this.player.animFrame = (this.player.animFrame + clampedDt * 20) % 36;
-      const pCfg = getStageConfig(this.player.stage);
-      this.player.vx = pCfg.playerSpeed * 0.22;
-      this.player.vy = Math.sin(this.time * 0.9) * pCfg.playerSpeed * 0.08;
-      this.player.x += this.player.vx * clampedDt;
-      this.player.y += this.player.vy * clampedDt;
-      this.player.heading = Math.atan2(this.player.vy, this.player.vx);
-      this.player.facing = 1;
-      this.camera.x += (this.player.x - this.camera.x) * Math.min(1, clampedDt * 5);
-      this.camera.y += (this.player.y - this.camera.y) * Math.min(1, clampedDt * 5);
-      this.camera.viewShortUnits += (pCfg.viewShortUnits - this.camera.viewShortUnits) * Math.min(1, clampedDt * 3);
-      this._stepCreatures(clampedDt);
-      this._stepEffects(clampedDt);
-      this._maintainPopulation();
-      this.warnings = [];
       return;
     }
 
