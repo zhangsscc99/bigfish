@@ -283,7 +283,7 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 |---|---|
 | `douyin/assets/cover/{clouds,orbit}.png`（由 `douyin/detail/assets/cover/` `git mv`） | 祥云与星轨环移入主包，Feed 与详情页首屏共同复用，零重复打包 |
 | `douyin/dy-cover.js` | 改为从 `assets/cover/` 加载 `clouds.png`、`orbit.png`；抽出公共函数 `drawCoverBackdrop(ctx, app, coverLayout, time)`（深绛霞光底 + 祥云 + 星轨环 + 羽化红日盘龙 + 金色星火 + 红金书法主标题「神龙：吞噬进化」+ 副题「一尾蝌蚪 · 八阶化龙」+ 八阶进化链无黑框 + 底部提示「拖动虚拟摇杆 · 吞噬同阶或低阶生物」）；`drawDetailCover` 复用该函数并保留金色「开始游戏」按钮（详情首屏零回归） |
-| `douyin/scenes/feed.js` | 移除旧「墨玉谍 HUD 卡」及全屏压顶大图；复用 `dy-cover.js` 的 `computeCoverLayout` 与 `drawCoverBackdrop`；仅保留平台所需交互外壳：**朱红釉「轻点吞噬试玩」胶囊按钮**（`drawButton(..., 'vermilion', ...)`，热区 ≥88×88 CSS px、严格在 `app.box` 安全区内、仅独立单击有效）；点击后保留波纹与瞬态 `+N 经验` 飘字反馈，进度无缝衔接至详情页 |
+| `douyin/scenes/feed.js` | 移除旧「墨玉谍 HUD 卡」及全屏压顶大图；复用 `dy-cover.js` 的 `computeCoverLayout` 与 `drawCoverBackdrop`；仅保留平台所需交互外壳：**朱红釉「轻点吞噬试玩」胶囊按钮**（`drawButton(..., 'vermilion', ...)`，热区 ≥88×88 CSS px、严格在 `app.box` 安全区内、仅独立单击有效）；注：已在第 13 节改为纯可点击（保留波纹/按下/振动反馈，不再吞噬、不加经验、不飘字、不带入详情进度） |
 | `douyin/tests/buttons.test.mjs` | 保留详情/HUD/结算/防误触全部既有断言；更新 Feed 布局断言为验证旧卡片已移除、字标→副题→神龙留白（≥160）→八阶链→朱红试玩按钮→提示文案全部落在安全区内且不重叠、文字不溢出、朱红样式与无旧名残留 |
 | `docs/dy-shots/feed-{390,360}-{feed,detail-cover,detail-playing}.png`、`docs/dy-shots/feed-{390,360}-report.json` | 390×844 与 360×740 双尺寸模拟器实测截图与报告 |
 
@@ -297,7 +297,7 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**13/13 通过**（0 失败、0 跳过）。
 - `douyin-interact-bridge-cli check /tmp/dy-feedalign-stage --json`：`ok: true`、`errors: []`、`container: passed`（10 条既有忽略提示；APFS 暂存目录规避 ExFAT `._*`）。
 - `douyin-interact-bridge-cli pack /tmp/dy-feedalign-stage --out /tmp/bigfish-douyin-feedalign.zip --json`：**5,223,410 B（4.98 MiB）**，SHA-256 `ac590c3b6cd001e55fb92f208fd2db9bd5a22df7835e0d3d77487f869b58cbd7`。
-- 模拟器 390×844 与 360×740 实测：`errors: []`；Feed 单击试玩（`eaten: 1, xp: 10`）成功无缝带入详情首屏与开局游玩。
+- 模拟器 390×844 与 360×740 实测：`errors: []`；历史版本曾有 Feed 单击试玩带入详情（`eaten: 1, xp: 10`），已在第 13 节移除该副作用。
 
 ---
 
@@ -309,7 +309,7 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
   - 响度：**-15.2 LUFS**（LRA 2.1 LU）；施加 `15ms` 淡入 / `150ms` 淡出，首尾采样跳变 `≤ 0.000005`，循环无爆音。
 - **播放策略与 SDK 约束**（`douyin/dy-audio.js`、`douyin/dy-session.js`、`douyin/main.js`）：
   - 使用懒加载单例 `dy.createInnerAudioContext()`（`src = 'detail/assets/audio/bgm.mp3'`、`loop = true`、`autoplay = false`）；不写入 `currentTime`、不使用运行时 Web Audio 合成、不每帧创建音频对象。
-  - **禁止自动播放**：Feed 卡片页与详情首屏封面均不创建/不请求/不播放 BGM；仅在用户点击「开始游戏」进入 `playing` 后播放（`feedSingleTapChomp` 仅触发 `unlock()` 播放音效）。
+  - **禁止自动播放**：Feed 卡片页与详情首屏封面均不创建/不请求/不播放 BGM；仅在用户点击「开始游戏」进入 `playing` 后播放（Feed 试玩按钮现为纯可点击，不触发音频解锁或播放）。
   - **音量与模式策略（与网页版一致）**：局内与自由遨游 `0.38`，化龙演出/结算降至 `0.28`，`gameover` / `title` / 切回 Feed 场景停止或暂停；静音按钮同时控制 BGM 与音效（初始非静音）；切后台 `hide` 暂停、回前台 `show`（详情局内且未静音）自动续播。
 - **验收结果（2026-12-19）**：
   - `node scripts/sync-shared-dy.mjs --check`：5 个共享模块逐字节一致。
@@ -318,5 +318,33 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
   - `douyin-interact-bridge-cli pack`：`ok: true`，ZIP **5,947,720 B（≈ 5.7 MB）**，SHA-256 `3905f536653960ba266b00898683736c02e40f60d3fc051bbaadf38bdf93b99f`；包内确认包含 `detail/assets/audio/bgm.mp3`（726,456 B）。
   - 模拟器实测（详情页 390×844）：点击「开始游戏」前 0 次 BGM 请求；点击后请求 `detail/assets/audio/bgm.mp3` 返回 **206（726,456 B）** 并调用 `createInnerAudioContext` → `audio.play`；点击静音按钮后立即触发 9 路 `audio.pause`（8 路音效池 + 1 路 BGM）。
 - 截图视觉复核：`docs/dy-shots/feed-390-feed.png`、`docs/dy-shots/feed-360-feed.png` 与网页版封面/详情首屏一眼同款，龙首与标题/顶栏无重叠，无旧 HUD 卡，无裁切，无旧名残留；`feed-{390,360}-detail-cover.png` 无回归。
+
+---
+
+## 13. 2026-12-19 Feed「轻点吞噬试玩」改为纯可点击（无效果、不加经验，`lane/feed-tap`）
+
+以基线 `949cf3b`（回退标签 `rollback-before-feedtap`）为起点，按用户要求将 Feed 页朱红「轻点吞噬试玩」按钮改为**纯可点击**：保留按下态、波纹与短振动反馈，移除吞噬仿真、经验/吞噬数增加、`+N 经验` 飘字及向详情页传递进度的逻辑；详情页开局恒为第 1 阶蝌蚪、已吞 0、经验 0/40。
+
+### 13.1 改动与文件清单
+
+| 文件 | 变更说明 |
+|---|---|
+| `douyin/scenes/feed.js` | 移除 `lastGain`、点击时调用 `feedSingleTapChomp` 与渲染期 `+N 经验` 飘字；保留朱红按钮位置/热区/样式及按下/波纹/振动反馈；更新文件头注释 |
+| `douyin/dy-session.js` | `feedSingleTapChomp` 改为无副作用空壳（恒返回 `0`）；移除 `enterDetailGameplay()` 的 `carryStage/carryXp/carryEaten/carryTotalXp` 进度继承逻辑与未使用导入 `getStageConfig`；更新注释 |
+| `douyin/tests/buttons.test.mjs` | 新增断言：Feed 点击不调用 `feedSingleTapChomp`、不改变 `stage/xp/eatenCount/totalXp`、保留振动反馈；源码不含 `lastGain`、飘字 `经验` 与 `carryEaten/carryStage` |
+| `docs/dy-shots/tools/playwright-shots.mjs` | 在点击前记录 `feedBeforeTap` 状态，点击后立即拍摄 `feed-tap` 截图以核验无飘字与状态零变化 |
+| `docs/dy-shots/feedtap-{390,360}-{feed,feed-tap,detail-cover,detail-playing}.png`、`docs/dy-shots/feedtap-{390,360}-report.json` | 390×844 与 360×740 双尺寸模拟器实测截图与报告 |
+
+### 13.2 验收结果（2026-12-19）
+
+- `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**16/16 通过**（0 失败、0 跳过）。
+- `douyin-interact-bridge-cli check /tmp/dy-feedtap-stage --json`：`ok: true`、`errors: []`、`files: 63`、`bytes: 6,140,740`（APFS 暂存目录规避 ExFAT `._*`）。
+- `douyin-interact-bridge-cli pack /tmp/dy-feedtap-stage --out /tmp/bigfish-douyin-feedtap.zip --json`：`ok: true`、`files: 47`、ZIP **5,946,805 B（≈ 5.67 MiB）**、SHA-256 `1b7ed26b40e217ea00d62d6f5c8d7c2e4fc5703880fcfcddb7bf4fb9721190f9`。
+- 模拟器实测（390×844 & 360×740，`errors: []`）：
+  - 点击前：`{"mode":"title","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"feed","phase":"idle","delayTimer":0}`
+  - 点击后：`{"mode":"title","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"feed","phase":"idle","delayTimer":0}`（状态完全不变，`feedtap-{390,360}-feed-tap.png` 均无 `+N 经验` 飘字）
+  - 进详情封面：`{"mode":"title","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"detail","phase":"idle","delayTimer":0}`
+  - 点「开始游戏」开局：`{"mode":"playing","stage":1,"xp":0,"lives":3,"eaten":0,"muted":false,"scene":"detail","phase":"idle","delayTimer":0}`（画面 HUD 显示第 1 阶蝌蚪 · 3 红心 · 吞 0 · 0 / 40）
+
 
 

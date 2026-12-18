@@ -13,7 +13,7 @@ import { buttonFace, estimateTextWidth, insideRect, rectInBox, rectsIntersect } 
 import { HUD_WORST, computeDetailLayout } from '../dy-hud.js';
 import { DyVirtualJoystick } from '../dy-joystick.js';
 import { createScene as createDetail } from '../scenes/detail.js';
-import { FEED_CTA, FEED_HINT, FEED_SUBTITLE, STAGE_LABELS, computeFeedLayout } from '../scenes/feed.js';
+import { createScene as createFeed, FEED_CTA, FEED_HINT, FEED_SUBTITLE, STAGE_LABELS, computeFeedLayout } from '../scenes/feed.js';
 
 const center = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
@@ -267,4 +267,55 @@ test('detail starts on title cover, enters gameplay only on valid startBtn relea
   send('pointerdown', vicContinueBtn);
   send('pointerup', vicContinueBtn);
   assert.deepEqual(actions, ['prepare', 'start', 'mute', 'restart', 'restart', 'roam']);
+});
+
+test('Feed tap button is click-only: no chomp, no XP, no floating gain text, and Detail starts fresh at stage 1', () => {
+  const { box, designPerCss } = FEED_HOSTS['390x844'];
+  const L = computeFeedLayout(box, designPerCss);
+  let chompCalls = 0;
+  let vibrated = 0;
+  const session = {
+    sim: {
+      mode: 'title',
+      player: { stage: 1, xp: 0 },
+      stats: { eatenCount: 0, totalXp: 0 },
+      step() {},
+    },
+    preloadMainSprites() {},
+    feedSingleTapChomp() {
+      chompCalls += 1;
+      return 10;
+    },
+  };
+  const scene = createFeed();
+  scene.mount({
+    box,
+    designPerCss,
+    cssW: 390,
+    cssH: 844,
+    session,
+    invalidate() {},
+    vibrate() {
+      vibrated += 1;
+    },
+  });
+  const pt = center(L.tapBtn);
+  scene.onPointer('pointerdown', pt, { pointerId: 1, clientX: pt.x, clientY: pt.y, timeStamp: 100 });
+  scene.onPointer('pointerup', pt, { pointerId: 1, clientX: pt.x, clientY: pt.y, timeStamp: 150 });
+  assert.equal(vibrated, 1, 'tap still gives click feedback');
+  assert.equal(chompCalls, 0, 'tap must not call feedSingleTapChomp');
+  assert.equal(session.sim.player.stage, 1);
+  assert.equal(session.sim.player.xp, 0);
+  assert.equal(session.sim.stats.eatenCount, 0);
+  assert.equal(session.sim.stats.totalXp, 0);
+  scene.unmount();
+
+  const feedSrc = readFileSync(new URL('../scenes/feed.js', import.meta.url), 'utf8');
+  assert.ok(!feedSrc.includes('feedSingleTapChomp'), 'feed.js must not reference feedSingleTapChomp');
+  assert.ok(!feedSrc.includes('lastGain'), 'feed.js must not keep lastGain state');
+  assert.ok(!/['"] 经验['"]|\+.*经验|strokeText\(/.test(feedSrc), 'feed.js must not render +N 经验 floating text');
+
+  const sessionSrc = readFileSync(new URL('../dy-session.js', import.meta.url), 'utf8');
+  assert.ok(!sessionSrc.includes('carryEaten'), 'dy-session.js must not carry Feed progress into Detail');
+  assert.ok(!sessionSrc.includes('carryStage'), 'dy-session.js must not carry Feed stage into Detail');
 });
