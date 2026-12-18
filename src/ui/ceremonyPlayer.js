@@ -34,11 +34,6 @@ function easeInOutCubic(t) {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function easeOutCubic(t) {
-  const x = clamp(t, 0, 1);
-  return 1 - Math.pow(1 - x, 3);
-}
-
 function disposeBitmap(res) {
   if (!res) return;
   if (typeof res.close === 'function') {
@@ -69,8 +64,7 @@ function scheduleIdle(fn, timeout = 180) {
  *   bounded sliding ImageBitmap lookahead window (evicting past frames via `.close()`).
  * - Supports progressive cold start (starts at F000 as soon as F000 decodes even if
  *   prefetch hasn't completed), graceful error/timeout fallback, instant skip, and
- *   a synchronized 1.0s (4.50s..5.50s) visual glide & cross-dissolve into the
- *   victory settlement screen.
+ *   a synchronized 1.0s (4.50s..5.50s) UI reveal over the final pose.
  */
 export class CeremonyPlayer {
   constructor(canvas) {
@@ -441,7 +435,7 @@ export class CeremonyPlayer {
   /**
    * Starts timestamp-driven 24fps Canvas 2D playback.
    * Calls:
-   *  - onMergeStart() at 4.50s (F108) when the seamless 1.0s settle & UI cross-dissolve begins
+   *  - onMergeStart() at 4.50s (F108) when the 1.0s settlement UI reveal begins
    *  - onMergeProgress(p) on every rAF during 4.50s..5.50s (p in 0..1)
    *  - onComplete(reason) at 5.50s (or on error/timeout fallback)
    */
@@ -554,7 +548,7 @@ export class CeremonyPlayer {
           this._lastDrawnAssetIdx = lastAssetIdx;
           this._drawnFrames++;
         }
-        this._applyStageVisuals(lastAssetIdx, 1.0);
+        this._applyStageVisuals(lastAssetIdx, durationSec);
         this._currentTimelineFrame = this.meta.totalFrames - 1;
         if (!this._mergeTriggered) {
           this._mergeTriggered = true;
@@ -577,9 +571,8 @@ export class CeremonyPlayer {
       this._pumpDecodeWindow(targetAssetIdx, signal);
 
       // Trigger seamless UI transition at F108 (4.50s)
-      let mergeProgress = 0;
       if (elapsedSec >= mergeStartSec) {
-        mergeProgress = clamp((elapsedSec - mergeStartSec) / Math.max(0.001, durationSec - mergeStartSec), 0, 1);
+        const mergeProgress = clamp((elapsedSec - mergeStartSec) / Math.max(0.001, durationSec - mergeStartSec), 0, 1);
         if (!this._mergeTriggered) {
           this._mergeTriggered = true;
           this._stats.mergeStartedAt = now;
@@ -612,7 +605,7 @@ export class CeremonyPlayer {
         // Evict frames strictly behind current playhead to bound GPU memory
         this._evictBitmapsBefore(Math.max(0, drawIdx - 1));
       }
-      this._applyStageVisuals(drawIdx, mergeProgress);
+      this._applyStageVisuals(drawIdx, elapsedSec);
 
       this._rafId = requestAnimationFrame(tick);
     };
@@ -630,40 +623,27 @@ export class CeremonyPlayer {
     ctx.drawImage(bmp, 0, 0);
   }
 
-  /**
-   * Drives GPU-composited stage transform (sun-alignment glide), backdrop mood,
-   * and cross-dissolve opacity via CSS custom properties — zero Canvas 2D software scaling.
-   */
-  _applyStageVisuals(assetIdx, mergeProgress) {
+  // Frame the entire dragon as the camera pulls back, then lock both layers
+  // before the first result text appears. Only the UI moves from F108 on.
+  _applyStageVisuals(assetIdx, elapsedSec) {
     const stage = this.stageEl;
     if (!stage) return;
-
     const isWarm = assetIdx >= 33;
     if (isWarm !== this._warmBackdrop) {
       this._warmBackdrop = isWarm;
       stage.dataset.mood = isWarm ? 'crimson' : 'night';
     }
 
-    if (mergeProgress <= 0) {
-      if (stage.style.getPropertyValue('--merge-glide') !== '') {
-        stage.style.removeProperty('--merge-glide');
-        stage.style.removeProperty('--merge-alpha');
-        stage.style.removeProperty('--merge-veil');
-      }
-      return;
+    const remaining = this.meta.mergeStartSec - elapsedSec;
+    if (remaining > 0 && remaining < 2) {
+      stage.style.setProperty('--framing', easeInOutCubic(1 - remaining / 2).toFixed(5));
+    } else if (remaining <= 0) {
+      // The merging and result layouts both default to the final framing.
+      stage.style.removeProperty('--framing');
     }
-
-    const isPortrait = window.innerWidth <= window.innerHeight;
-    const glideDur = isPortrait ? 0.82 : 0.46;
-    const glideE = easeInOutCubic(clamp(mergeProgress / glideDur, 0, 1));
-    const dissolveStart = isPortrait ? 0.14 : 0.28;
-    const dissolveT = clamp((mergeProgress - dissolveStart) / (0.94 - dissolveStart), 0, 1);
-    const canvasAlpha = 1 - easeInOutCubic(dissolveT);
-    const veilAlpha = easeOutCubic(clamp(mergeProgress / 0.65, 0, 1)) * 0.86;
-
-    stage.style.setProperty('--merge-glide', glideE.toFixed(4));
-    stage.style.setProperty('--merge-alpha', canvasAlpha.toFixed(4));
-    stage.style.setProperty('--merge-veil', veilAlpha.toFixed(4));
+    if (assetIdx === this.meta.uniqueFrames - 1 && !stage.dataset.hold) {
+      stage.dataset.hold = 'true';
+    }
   }
 
   _finishInternal(reason) {
@@ -695,15 +675,15 @@ export class CeremonyPlayer {
       this._disposeAllBitmaps();
       this._lastDrawnAssetIdx = -1;
       this._warmBackdrop = false;
-      if (this.ctx && this.canvas) {
+      // Keep the last blit behind the poster until the overlay closes, even on a slow image decode.
+      if (releaseBlobs && this.ctx && this.canvas) {
         this.ctx.fillStyle = '#0c0612';
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       }
       if (this.stageEl) {
         delete this.stageEl.dataset.mood;
-        this.stageEl.style.removeProperty('--merge-glide');
-        this.stageEl.style.removeProperty('--merge-alpha');
-        this.stageEl.style.removeProperty('--merge-veil');
+        delete this.stageEl.dataset.hold;
+        this.stageEl.style.removeProperty('--framing');
       }
     }
 

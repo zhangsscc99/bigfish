@@ -30,42 +30,53 @@
 
 1. **零 `<video>` / 零编解码与自动播放依赖**：仅使用标准 `fetch` + `WebP` + `CanvasRenderingContext2D`（`createImageBitmap` 离主线程解码，低端环境自动回退至 `HTMLImageElement + img.decode()`）；完全静音无音轨依赖。
 2. **首屏零负担 + 第 7 阶空闲预取**：
-   - 首屏、1–6 阶及刚升入第 7 阶（`0 XP`）**不发起任何化龙帧请求**，首屏体积与之前完全持平（`17 reqs / 625.8–639.6 KB`）。
+   - 首屏、1–6 阶及刚升入第 7 阶（`0 XP`）**不发起任何化龙帧请求**，两种视口首屏均为 17 个请求。
    - 玩家在第 7 阶「鹏」经验达到 `≥ 30%`（`1,080 / 3,600 XP`）后延迟 `80 ms` 启动后台预取：以 `requestIdleCallback` 空闲分批拉取压缩 `Blob`（背景并发 `2`），仅预解码前 `8` 帧（`F000–F007`，`~28 MB` RGBA），实测 7 阶预取期间 CPU 4× 游玩保持 `60.0 fps`（max `16.8 ms`）。若开启 `prefers-reduced-motion: reduce` 或 `navigator.connection.saveData` 则跳过预取。
 3. **时间戳驱动 24 fps + 1:1 零重采样 blit + 滑动解码窗**：
    - 触发化龙时若预取未完成，自动切换高并发（`6`）流式拉取，首帧解出即播（边下边解不白屏不阻塞）。
    - `requestAnimationFrame` 按 `elapsedSec = (now - startTs) / 1000` 精确索引 `Math.floor(elapsedSec * 24)`，绝不累计 `setInterval` 误差。
    - `#vic-canvas` 固定使用与源图一致的 `720×1280` 物理画布（`alpha: false, desynchronized: true`），每次仅在帧号变化时执行一次 1:1 `ctx.drawImage(bmp, 0, 0)`（零 Canvas 2D 软件缩放/渐变开销）；视口适配、桌面左右边缘羽化（`mask-image`）、滑移与透明叠化全部交由 GPU CSS 合成层处理。
-   - 播放期间维护最多 `10` 帧前瞻解码窗，已过帧立即 `.close()` 回收，峰值显存严格锁定 `≤ 12` 帧（`42.19 MB` RGBA）；播完、跳过或离开结算页后立刻释放全部 `ImageBitmap`（及离页时释放 `Blob`），显存归 `0 MB`。
-4. **跳过与多层兜底**：右上角「跳过 〉〉」（`≥ 92×44 px`，防误触）点击 `< 100 ms` 进静态结算；`prefers-reduced-motion: reduce` 直达静态结算；断网/帧错误、起播 `2.6 s` 超时或 `7.2 s` 硬超时均安全回退至独立的巨龙结算页（`shenlong.webp` 独立展示）。
+   - 播放期间维护最多 `10` 帧前瞻解码窗，已过帧立即 `.close()` 回收，实测峰值为 `12` 帧（`42.19 MB` RGBA）；播完、跳过或离开结算页后立刻释放全部 `ImageBitmap`（及离页时释放 `Blob`），播放器统计的解码帧占用归 `0 MB`（不含画布和页面图片）。
+4. **跳过与兜底**。右上角跳过按钮保留 ≥ 92×44 px 热区和松手防误触保护。点击跳过或启用 `prefers-reduced-motion: reduce` 时直接显示高清图与结算信息。演出清单、起始帧加载失败，起播超过 2.6 秒或总耗时超过 7.2 秒时，独立的 `shenlong.webp` 仍可展示。演出中间缺帧时，画布保留最近可用帧。
 
 ---
 
-## 3. 与结算 UI 的无缝衔接设计（`4.50 s → 5.50 s`，1,000 ms）
+## 3. 从动画末帧进入化龙结算
 
-实现位置：[src/ui/victory.css](../src/ui/victory.css)、[src/ui/ceremonyPlayer.js](../src/ui/ceremonyPlayer.js)、[src/ui/hud.js](../src/ui/hud.js)。
+[播放器](../src/ui/ceremonyPlayer.js)负责时间轴，[HUD](../src/ui/hud.js)控制阶段与成绩，[结算样式](../src/ui/victory.css)让画布和定格图共用 `.vic-ceremony` 的缩放、位置和边缘遮罩。两层都从顶部居中、按 9∶16 等比显示。龙须、朱红日轮、法阵和 S 形龙身在同一画面中，无需再对齐额外的日轮或盘龙图。
 
-| 时间段（动画帧） | 阶段 (`data-phase`) | 画面与 UI 编排 |
+| 时间 | 阶段 | 画面 |
 |---|---|---|
-| `0.00–4.50 s` (`F000–F107`) | `ceremony` | 满屏播放鹏化神龙主演出；桌面端随 `F033` 强光将两侧深空背景平滑由深海夜蓝切为朱红深空，完整呈现龙头至龙尾无裁切；右上角提供跳过按钮。 |
-| `4.50 s` (`F108`) | `merging` | 龙身定格、尾下渐暗瞬间无缝切入融合态：底层 `.vic-sky` / `.vic-scene` / `.vic-clouds` 解除隐藏，`.vic-results` 置于 `z-index: 8` 位于画布之上。 |
-| `4.50–5.32 s`（手机 `820 ms`）<br>`4.50–4.96 s`（桌面 `460 ms`） | `merging` | **同心日轮对齐滑移**：手机竖屏画布 GPU `translateY(-13.5vh) scale(1.04)` 将 `y=40%` 朱红日轮对齐至 `.vic-scene` 的 `y=26%` 日轮（底部升起 `#210913` 渐隐罩）；桌面横屏沿 `--shift` 平滑左移至 `x=29%`、`scale(1.18)` 率先与左侧结算日轮同心对齐。 |
-| `4.64–5.44 s`（手机 `800 ms`）<br>`4.78–5.44 s`（桌面 `660 ms`） | `merging` | **同构图交叉叠化**：`#vic-canvas` 经 `easeInOutCubic` 由 `opacity: 1 → 0` 淡出，同时底层盘龙 `#vic-dragon` + `.vic-sun` 在同一同心日轮位置淡入，无黑屏、无闪白、无龙位跳变。 |
-| `4.60–5.46 s` | `merging` | **结算 UI 错峰浮现 + 吞噬数滚动**：`+100 ms` 阶位与 `化龙` 标题、`+260 ms` 副标与成绩栏（`#vic-eaten` 经 `580 ms` ease-out 从 `0` 滚至实测终值）、`+440 ms` 本机纪录/新纪录与「再来一局 / 继续遨游」依次上浮淡入，跳过按钮同期淡出。 |
-| `5.50 s` (`F131`) | `result` | 画布隐藏并 `.close()` 归零显存；`merging` 与 `result` 共享同一套 CSS `animation-name`，切态零闪烁零重播，按钮就绪并聚焦「再来一局」。 |
+| 0–2.50 秒 | `ceremony` | 画布居中，右上角保留跳过热区。F033 时两侧背景从夜蓝切为朱红。 |
+| 2.50–4.50 秒 | `ceremony` | 随原片镜头变化完成取景。390×844 手机缩到原画高的 74%，高度不超过 670 px 的竖屏缩到 70%。1280×720 桌面把画面中心移到横向 29%，放大到 1.225 倍，龙须和尾尖均留在视口内。 |
+| 4.50 秒（F108） | `merging` | 取景固定，原片继续播放。金屑与云纹渐显，阶位、书法标题、印章、副标、成绩、纪录、按钮分批浮现。吞噬数于 4.76–5.34 秒滚到终值。 |
+| 5.25 秒（F126） | `merging` | 画布保持不透明。进入静帧段后，已加载的高清 F131 在相同位置用 160 毫秒淡入。 |
+| 5.50 秒（F131） | `result` | 沿用同一组 UI 动画，聚焦「再来一局」。立即释放所有 ImageBitmap，高清图就绪后隐藏画布。画布保留最后一次绘制，离开结算时再清理。 |
 
-### 实机过渡截图
+### 定格图来源和重建
 
-| 视口 | 化龙主演出（~3.0 s） | 无缝融合中段（~5.1 s） | 最终结算页（5.5 s+） |
-|---|---|---|---|
-| 手机 `390×844` | [mobile-ceremony.png](dragon-victory/mobile-ceremony.png) | [mobile-merge.png](dragon-victory/mobile-merge.png) | [mobile-result.png](dragon-victory/mobile-result.png) |
-| 桌面 `1280×720` | [desktop-ceremony.png](dragon-victory/desktop-ceremony.png) | [desktop-merge.png](dragon-victory/desktop-merge.png) | [desktop-result.png](dragon-victory/desktop-result.png) |
+使用[原始 F131](../assets/fx/dragon-ascension/frame-131.png)直接编码 [shenlong.webp](../public/dragon-victory/shenlong.webp)（1080×1920，166,922 字节）。该图和播放器的 [F126](../public/fx/dragon-ascension/frames/frame-126.webp) 来自同一段静帧。保留独立 URL，方便跳过、减弱动效和演出资源加载失败时展示。第 7 阶距离通关只差一只鹏时才预载。旧版 Blender 脚本的盘龙输出已移至 `assets/renders/shenlong-coiled.webp`，避免覆盖网页定格图。
+
+```sh
+ffmpeg -y -i assets/fx/dragon-ascension/frame-131.png -c:v libwebp -quality 88 -compression_level 6 public/dragon-victory/shenlong.webp
+```
+
+额外验证了高清图延迟加载的情况。在两个视口拦住 `shenlong.webp` 请求直至进入 `result`，此时 F126 仍然可见。放行请求后，高清图与此前画布的左上角坐标、宽度和高度完全相同。
+
+### 本地预览截图
+
+Playwright Chromium 按 CSS 像素截图。对照锁定、渐入和结算三列可检查龙头、四爪、尾尖和日轮的相对位置。
+
+| 视口 | 化龙中（约 3.75 秒） | 构图锁定（约 4.50 秒） | UI 渐入（约 4.90 秒） | 完整结算（5.50 秒后） |
+|---|---|---|---|---|
+| 手机 390×844 | [演出](dragon-victory/mobile-ceremony.png) | [锁定](dragon-victory/mobile-reveal.png) | [渐入](dragon-victory/mobile-merge.png) | [结算](dragon-victory/mobile-result.png) |
+| 桌面 1280×720 | [演出](dragon-victory/desktop-ceremony.png) | [锁定](dragon-victory/desktop-reveal.png) | [渐入](dragon-victory/desktop-merge.png) | [结算](dragon-victory/desktop-result.png) |
 
 ---
 
 ## 4. 实测性能与内存（CPU 4× + E2E 两次连跑）
 
-### CPU 4× 专项实测（Playwright Headless Chromium，CDP `Emulation.setCPUThrottlingRate(4)`）
+### 此前播放器的 CPU 4× 专项基线（Playwright Headless Chromium，CDP `Emulation.setCPUThrottlingRate(4)`）
 
 | 场景（CPU 4×） | S7 预取期间 FPS | 起播延迟 | 化龙期间 FPS | p50 / p95 / max | `>33ms` 帧 | 3s 实绘帧（24fps 理论 72） | 峰值 RGBA → 播后 | JS Heap |
 |---|---:|---:|---:|---|---:|---:|---|---:|
@@ -74,7 +85,17 @@
 | **桌面 `1280×720` DPR1（热启）** | `60.0 fps`（max `16.8ms`） | **`17 ms`** | **`60.0 fps`** | `16.7 / 16.8 / 16.8 ms` | **`0`** | **`72 / 72`** | `42.19 MB → 0 MB` | `9.5 MB` |
 | **桌面 `1280×720` DPR1（冷启）** | — | **`50 ms`** | **`58.7 fps`** | `16.7 / 16.8 / 83.3 ms` | `1` *(S1→S8 瞬间)* | **`71 / 72`** | `42.19 MB → 0 MB` | — |
 
-### 完整 E2E 两次连跑（`npm run test:e2e`，590 条断言）
+### 完整 E2E 两次连跑
 
-- **Run 1**：**590 / 590 全绿**（Desktop `276`：`17 reqs / 639.6 KB`、`60.2 fps`、化龙 `startup=8ms` / `60 fps` / `0` 长帧 / `skip=40ms`；Mobile `314`：`17 reqs / 625.8 KB`、`61.0 fps`、化龙 `startup=12ms` / `60 fps` / `0` 长帧 / `skip=64ms`、CPU 4× S7/S8 稳态 `60 fps`）。
-- **Run 2**：**590 / 590 全绿**（Desktop `276`：`17 reqs / 639.6 KB`、`60.3 fps`、化龙 `startup=12ms` / `60 fps` / `0` 长帧 / `skip=36ms`；Mobile `314`：`17 reqs / 625.8 KB`、`60.2 fps`、化龙 `startup=9ms` / `60 fps` / `0` 长帧 / `skip=63ms`、CPU 4× S7/S8 稳态 `60 fps`）。
+在同一份生产构建上连续运行 `node e2e/verify-game.mjs`。保留原 590 条断言和阈值，另加 18 条。PASS 9b 将 F126、播完的画布与高清图等比缩至 180×320，取包含神龙和日轮的上方 180×240 区域比较 RGB 平均绝对误差。画布须低于 1/255，高清图须低于 5/255。另校验取景框四项差值均小于 0.5 CSS 像素、龙头和尾尖在视口内、手机阶位文字位于尾尖下方，以及自然结束、跳过和减弱动效下的高清图尺寸。
+
+两次均通过 608/608 条断言。表中帧率是浏览器渲染帧率，帧序列按 24 fps 推进。
+
+| 轮次 | 视口 | 通过断言 | 游戏 fps | 演出 fps | 结算 fps | 起播 ms | 跳过 ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | 桌面 | 285 | 60.5 | 60 | 60 | 14 | 50 |
+| 1 | 手机 | 323 | 60.4 | 60 | 60 | 6 | 79 |
+| 2 | 桌面 | 285 | 60.2 | 60 | 60 | 6 | 40 |
+| 2 | 手机 | 323 | 61.1 | 60 | 60 | 14 | 57 |
+
+两轮两端的画布误差均为 0.00/255，高清图误差均为 2.42/255。演出采样中没有超过 33 毫秒的长帧。解码窗口峰值均为 12 帧（42.19 MB），播完回到 0 MB。

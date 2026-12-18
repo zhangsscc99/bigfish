@@ -30,29 +30,27 @@
 
 鹏吃到最后一口、经验达到 3,600 进化为第 8 阶「神龙」的瞬间，模拟立即切到 `victory`。这一刻的用时、吞噬数量和剩余生命随即锁定，摇杆归零并隐藏，海面停止更新和重绘（不扣命、不卡逻辑）。玩家松开原先按住摇杆的手指，不会误触跳过或重开。
 
-- **主演出（网页原生内嵌 Canvas 2D + WebP 帧序列，已彻底移除 `<video>` 与 MP4 播放）**：全屏通过 `#vic-canvas`（原生 `720×1280` 1:1 无重采样 blit，`alpha: false`）以 `requestAnimationFrame` 时间戳精确驱动 **24 fps**（共 `132` 帧时间轴 / `5.50 s`；末尾 `F126–F131` 静帧去重仅存 `127` 张 WebP），完全不依赖 `<video>`、解码器、WebCodecs/MSE 或移动端自动播放策略，静音无音轨依赖（进化和弦音效遵循原有静音设置）。播放期间底层余烬动画暂停，由 GPU 合成层负责视口适配（手机竖屏 `object-fit: cover` 满屏；桌面横屏完整保留龙头至龙尾并用 CSS `mask-image` 边缘羽化融入朱红深空背景，无黑边裁切）。
-- **与结算 UI 无缝衔接（`4.50 s–5.50 s` / `F108–F131`，1,000 ms 叠化融合）**：动画进入 `F108`（龙身定格、底部渐暗）自动切入 `data-phase="merging"`，与结算页同层叠化，无黑屏/闪白/构图跳动：
-  - **构图对齐滑移**：手机竖屏画布沿 GPU `transform` 向上轻移 `-13.5 vh`（微放大 `1.04×`），桌面横屏沿 `--shift` 平滑左移至 `29%` 处（微放大 `1.18×`），使动画中的朱红日轮与结算页 `.vic-scene` 的朱红日轮同心对齐；
-  - **日轮交叉叠化**：底层 `.vic-sky` / `.vic-scene`（巨龙 `shenlong.webp` + 日轮）与云海在日轮对齐后渐显，同时 `#vic-canvas` 经三次缓动从 `opacity: 1 → 0` 平滑淡出（手机端底部同步升起 `#210913` 暗红渐隐罩）；
-  - **结算文案错峰浮现与数字滚动**：`+100 ms` 阶位与 `化龙` 标题、`+260 ms` 副标与成绩栏（吞噬数经 `580 ms` ease-out 滚动至终值）、`+440 ms` 本机纪录与「再来一局 / 继续遨游」按钮依次上浮淡入；`5.50 s` 切至 `data-phase="result"`（复用同一 CSS 动画名无重启无闪烁），同时立刻 `.close()` 释放全部 `ImageBitmap`（显存归零）。详见 [CEREMONY-WEB.md](CEREMONY-WEB.md)。
-- **跳过**：演出期间右上角提供独立「跳过 〉〉」按钮（热区 `≥ 92×44 px`，受松手防误触保护），点击后立刻停止 rAF、释放已解码帧、将吞噬数归位终值并切至静态结算页（`data-phase="instant"`，实测 `36–64 ms`）。
+- **主演出**使用网页内嵌 Canvas 2D 和 WebP 帧序列。播放器按时间戳以 24 fps 推进 132 帧（5.50 秒），F126–F131 共用同一张图。画布保持 720×1280，逐帧原尺寸绘制。网页无需加载 MP4，也没有 `<video>` 元素。
+- **结算主视觉**取自[成片末帧 F131](../assets/fx/dragon-ascension/frame-131.png)。正俯视神龙头朝上，尾朝下，竖向 S 形龙身、朱红日轮、金阵和云海都保留原构图。金色「化龙」书法、红印、阶位和副标放在手机龙尾下方，桌面放在龙身右侧。
+- **从演出进入结算**时，画布和高清定格图共用同一个 9∶16 取景框。2.50–4.50 秒，手机镜头拉远，桌面镜头左移并逐渐放大。到 F108 时取景固定，云纹、金屑、标题、成绩、纪录和按钮在上层依次浮现，吞噬数滚动到终值。F126 起用 160 毫秒叠入同一画面的高清末帧。5.50 秒进入 `result`，释放解码帧，高清图加载完成后才隐藏画布。[衔接细节与验收数据](CEREMONY-WEB.md)
+- **跳过**：演出期间右上角提供独立「跳过 〉〉」按钮（热区 `≥ 92×44 px`，受松手防误触保护），点击后立刻停止 rAF、释放已解码帧、将吞噬数归位终值并切至静态结算页（`data-phase="instant"`）。
 - **兜底、超时与减弱动效**：
   - 启用 `prefers-reduced-motion: reduce` 时跳过预取与帧序列播放，直接显示完整静态结算页（保留巨龙与全部按钮）。
-  - 网络中断或帧加载失败（`error`）、起播超时（`2.6 s` 未解出首帧）或总播放硬超时（`7.2 s`）时，立即无卡顿回退至独立静态结算页（`shenlong.webp` 独立完整展示）。
+  - 演出清单或起始帧加载失败（`error`）、起播超时（`2.6 s` 未解出首帧）或总播放硬超时（`7.2 s`）时，立即无卡顿回退至独立静态结算页（`shenlong.webp` 独立完整展示）。
 - **成绩与纪录**：显示第 8 阶神龙、通关用时和吞噬数量。用时向下取整到秒，与 HUD 一致。首次通关或严格快于本机最快时间时显示「新纪录」，同秒不刷新。数据保存在当前浏览器的 `localStorage` 键 `bigfish.victory.bestSeconds`。存储受限时隐藏纪录行。
-- **去向与状态复位**：「再来一局」从三条命的蝌蚪重新开始；「继续遨游」保留通关位置、神龙形态和剩余生命，恢复摇杆控制，通关用时保持不变。离开 `victory` 时自动停止 rAF、中止未完预取并释放全部 `ImageBitmap` 与压缩 `Blob` 缓存（GPU/内存归零），再次通关可正常重新触发化龙演出。
+- **去向与状态复位**：「再来一局」从三条命的蝌蚪重新开始；「继续遨游」保留通关位置、神龙形态和剩余生命，恢复摇杆控制，通关用时保持不变。离开 `victory` 时自动停止 rAF、中止未完预取并释放全部 `ImageBitmap` 与压缩 `Blob` 缓存，再次通关可正常重新触发化龙演出。
 
-| 视口 | 化龙主演出（Canvas 2D） | 无缝融合中段（~5.1 s） | 最终结算页 |
-|---|---|---|---|
-| 桌面 1280×720 | [桌面化龙](dragon-victory/desktop-ceremony.png) | [桌面叠化](dragon-victory/desktop-merge.png) | [桌面结算](dragon-victory/desktop-result.png) |
-| 手机 390×844 | [手机化龙](dragon-victory/mobile-ceremony.png) | [手机叠化](dragon-victory/mobile-merge.png) | [手机结算](dragon-victory/mobile-result.png) |
+| 视口 | 化龙中（约 3.75 秒） | 构图锁定（约 4.50 秒） | UI 渐入（约 4.90 秒） | 完整结算（5.50 秒后） |
+|---|---|---|---|---|
+| 手机 390×844 | [演出](dragon-victory/mobile-ceremony.png) | [锁定](dragon-victory/mobile-reveal.png) | [渐入](dragon-victory/mobile-merge.png) | [结算](dragon-victory/mobile-result.png) |
+| 桌面 1280×720 | [演出](dragon-victory/desktop-ceremony.png) | [锁定](dragon-victory/desktop-reveal.png) | [渐入](dragon-victory/desktop-merge.png) | [结算](dragon-victory/desktop-result.png) |
 
 #### 美术、WebP 帧序列规格与懒加载
 
 - **化龙帧序列**：发布路径 `public/fx/dragon-ascension/manifest.json` 与 `frames/frame-000.webp` … `frame-126.webp`（由 `scripts/build_ceremony_frames.py` 从归档 `assets/fx/dragon-ascension/dragon-ascension-portrait.mp4` 经 FFmpeg Lanczos 缩放 + Pillow WebP `q=78, method=6` 导出；`public/` 与 `dist/` 已移除 `.mp4`，原始视频保留于 `assets/fx/dragon-ascension/`，制作与验收详见 [FX.md](FX.md) 与 [CEREMONY-WEB.md](CEREMONY-WEB.md)）。规格：`720×1280`（vs 1080p 原帧 PSNR `34.81 dB`）、`24 fps`（`132` 帧时间轴 / `127` 张唯一帧，`5.50 s`）、无音轨，总计 `9,103,126` 字节（`8.68 MB`），单帧均值 `70.0 KB`（`15.1–94.0 KB`），单帧解码 RGBA `3.52 MB`。
-- **懒加载、空闲预取与滑动解码窗**：首屏、1–6 阶及刚升至第 7 阶（`0 XP`）**零请求**化龙帧（首屏字节维持 `17 reqs / 625.8–639.6 KB`）。玩家在第 7 阶「鹏」经验达到 `≥ 30%`（`1,080 / 3,600 XP`）后延迟 `80 ms` 启动 `requestIdleCallback` 空闲分批预取（背景并发 `2`，仅预解码前 `8` 帧 `F000–F007` 约 `28 MB` RGBA，不影响 7 阶 `60 fps` 游玩；若开启 `prefers-reduced-motion: reduce` 或 `navigator.connection.saveData` 则跳过）。触发化龙时若预取未完则自动提速至并发 `6` 边下边解、首帧一到即播（CPU 4× 热启 `17–19 ms` / 冷启 `50–51 ms`）；播放中仅维持 `≤ 12` 帧前瞻滑动 `ImageBitmap` 窗口（峰值 `42.19 MB` RGBA），过帧即 `.close()`，播完或跳过立刻归零 `0 MB`。
-- **结算页素材**：[渲染脚本](../scripts/blender/victory.py) 读取仓库内神龙模型的绑定坐标与权重渲染盘龙静图，原模型和游戏精灵保持不变。命令：`blender -b assets/blender/bigfish-assets.blend -P scripts/blender/victory.py`。[结算素材目录](../public/dragon-victory/) 共 248,068 字节，透明主图 `shenlong.webp`（1440×1440、242,120 字节）在鹏距升阶差至多一只同阶猎物时（3,240 XP）开始预取并提前解码，SVG 随结算页加载，首屏均不请求。
-- **E2E 验收（`node e2e/verify-game.mjs` PASS 9b，590 条断言）**：桌面 1280×720 与手机 390×844 均校验零 `<video>` 元素、零 `.mp4` 请求；首屏及 1–6 阶、S7 `0 XP` 零化龙帧请求；S7 `≥ 30% XP` 在终阶一口前触发空闲预取且保持静止；真实最后一口触发 `#vic-canvas` 非空像素绘制、24 fps 参考帧号推进、滑动解码窗有界（`≤ 14` 帧）及 `60 fps` 渲染；校验 `F108` 进入 `data-phase="merging"` 叠化阶段、播完归零 GPU 显存并呈现完整结算页；点「跳过」`≤ 500 ms` 直达结算页；重开复位再触发、继续遨游、断网帧加载失败兜底及 `prefers-reduced-motion: reduce` 全覆盖。
+- **懒加载、空闲预取与滑动解码窗**：首屏、1–6 阶及刚升至第 7 阶（`0 XP`）**零请求**化龙帧（首屏共 17 个请求）。玩家在第 7 阶「鹏」经验达到 `≥ 30%`（`1,080 / 3,600 XP`）后延迟 `80 ms` 启动 `requestIdleCallback` 空闲分批预取（背景并发 `2`，仅预解码前 `8` 帧 `F000–F007` 约 `28 MB` RGBA，不影响 7 阶 `60 fps` 游玩；若开启 `prefers-reduced-motion: reduce` 或 `navigator.connection.saveData` 则跳过）。触发化龙时若预取未完则自动提速至并发 `6` 边下边解、首帧一到即播；播放中使用滑动解码窗口（实测峰值 12 张 `ImageBitmap`，共 `42.19 MB` RGBA），过帧即 `.close()`，播完或跳过立刻归零 `0 MB`。
+- **结算页素材**沿用 [shenlong.webp](../public/dragon-victory/shenlong.webp) 路径，图像为 1080×1920，166,922 字节。鹏达到 3,240 XP 时提前加载并解码，首屏无请求。它独立于演出帧目录，跳过、减弱动效和演出加载失败时均使用同一张定格图。
+- **E2E 验收**运行 `npm run build` 后执行 `node e2e/verify-game.mjs`。桌面与手机共 608 条断言。PASS 9b 覆盖懒加载、零视频请求、真实最后一口、帧推进、性能、显存回收、跳过、重开、继续遨游、减弱动效和演出加载失败。新增对比画布、高清图与 F126 的像素，检查 F108 到结算的主图位置和尺寸、龙头龙尾边界及跳过时的竖版高清图。
 
 ---
 

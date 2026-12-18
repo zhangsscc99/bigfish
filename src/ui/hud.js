@@ -127,6 +127,9 @@ export class HudController {
 
   _loadDragon() {
     if (!this.vicDragon.src) {
+      this.vicDragon.onload = () => {
+        this.overlayVictory.dataset.posterReady = 'true';
+      };
       this.vicDragon.src = './dragon-victory/shenlong.webp';
       this.vicDragon.decode?.().catch(() => {});
     }
@@ -494,7 +497,7 @@ export class HudController {
           } else if (player.stage < MAX_STAGE - 1) {
             this._cancelCeremonyPrefetchTimer();
           }
-          // Give the transparent portrait a head start when one Peng can finish the run.
+          // Give the full-resolution final frame a head start when one Peng can finish the run.
           if (player.stage === MAX_STAGE - 1 && player.xpToNext - player.xp <= getStageConfig(player.stage).preyXp) {
             this._loadDragon();
           }

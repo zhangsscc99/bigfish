@@ -89,5 +89,5 @@ scene.render.image_settings.quality = 92
 scene.render.resolution_percentage = 100
 scene.render.resolution_x = scene.render.resolution_y = 1440
 scene.cycles.samples = 24
-scene.render.filepath = str(Path(__file__).resolve().parents[2]/'public/dragon-victory/shenlong.webp')
+scene.render.filepath = str(Path(__file__).resolve().parents[2]/'assets/renders/shenlong-coiled.webp')
 bpy.ops.render.render(write_still=True)

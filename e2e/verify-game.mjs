@@ -1142,6 +1142,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const cEl = document.getElementById('vic-canvas');
     return {
       stats: st,
+      frameRect: cEl.getBoundingClientRect().toJSON(),
       resultsDisplayed: resEl ? getComputedStyle(resEl).display !== 'none' : false,
       canvasDisplayed: cEl ? getComputedStyle(cEl.parentElement).display !== 'none' : false,
     };
@@ -1158,6 +1159,50 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(endStats.activeDecodedFrames, 0, `Decoded ImageBitmaps must be released on completion, got ${endStats.activeDecodedFrames}`);
   checkEq(endStats.activeRgbaMB, 0, `Ceremony GPU RGBA memory must drop to 0 MB after completion, got ${endStats.activeRgbaMB}`);
   checkEq(mp4Requests.length, 0, 'Session must make zero .mp4 requests');
+
+  // F126 is held through F131. Compare the actual final blit with the distributed
+  // frame and its 1080p poster, including the head, sun and tail (top 75%).
+  const continuity = await hero.evaluate(async (img) => {
+    const frame = new Image();
+    frame.src = './fx/dragon-ascension/frames/frame-126.webp';
+    await Promise.all([frame.decode(), img.decode()]);
+    const canvas = document.getElementById('vic-canvas');
+    const sample = document.createElement('canvas');
+    sample.width = 180;
+    sample.height = 320;
+    const ctx = sample.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    const pixels = (source) => {
+      ctx.drawImage(source, 0, 0, sample.width, sample.height);
+      return ctx.getImageData(0, 0, sample.width, 240).data;
+    };
+    const ref = pixels(frame);
+    const meanError = (source) => {
+      const data = pixels(source);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += Math.abs(data[i] - ref[i]) + Math.abs(data[i + 1] - ref[i + 1]) + Math.abs(data[i + 2] - ref[i + 2]);
+      }
+      return sum / (data.length / 4 * 3);
+    };
+    return {
+      canvasError: meanError(canvas),
+      posterError: meanError(img),
+      posterRect: img.getBoundingClientRect().toJSON(),
+      rankTop: document.querySelector('.vic-rank').getBoundingClientRect().top,
+    };
+  });
+  const { posterRect, rankTop, canvasError, posterError } = continuity;
+  check(canvasError < 1, `Canvas must retain F126 after bitmap disposal, RGB error=${canvasError}`);
+  check(posterError < 5, `Victory dragon must match the overhead final frame, RGB error=${posterError}`);
+  check(
+    ['x', 'y', 'width', 'height'].every(key => Math.abs(mergeState.frameRect[key] - posterRect[key]) < 0.5),
+    'The dragon must keep its framing from merge to result: ' + JSON.stringify(continuity)
+  );
+  check(
+    posterRect.top >= 0 && posterRect.top + posterRect.height * 0.75 <= (isMobile ? rankTop : viewport.height),
+    'Keep the head and tail fully in view and clear of the portrait title: ' + JSON.stringify(continuity)
+  );
 
   const playbackSummary = {
     mode: endStats.renderer,
@@ -1178,9 +1223,11 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       return {
         width: Math.min(r.right, innerWidth) - Math.max(r.left, 0),
         height: Math.min(r.bottom, innerHeight) - Math.max(r.top, 0),
+        resolution: [img.naturalWidth, img.naturalHeight].join('x'),
         visible: img.naturalWidth >= 1024 && Number(getComputedStyle(img).opacity) > 0.9,
       };
     });
+    checkEq(box.resolution, '1080x1920', phase + ' should use the HD vertical final frame');
     check(await hero.isVisible() && box.visible, phase + ' must show a decoded full-resolution dragon');
     check(
       box.width >= viewport.width * (isMobile ? 0.5 : 0.35) && box.height >= viewport.height * 0.35,
@@ -1229,6 +1276,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const afterSkipStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
   check(!afterSkipStats.playing && afterSkipStats.activeDecodedFrames === 0, 'Skipping must stop playback and release decoded bitmaps');
   check(await restart.isVisible(), 'Result actions must be visible after skip');
+  await inspectDragon('skip');
   check(!await page.locator('#vic-new').isVisible(), 'Tied record should not trigger a new record');
   await tap(page.locator('#btn-vic-continue'));
   await waitForMode(page, 'freeroam');
@@ -1296,7 +1344,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       `frames=${playbackSummary.f1}->${playbackSummary.f2} (${playbackSummary.t1.toFixed(2)}->${playbackSummary.t2.toFixed(2)}s), ` +
       `peakMem=${playbackSummary.peakDecodedFrames}f/${playbackSummary.peakRgbaMB}MB->0MB, ` +
       `canvasPerf=${ceremonyPerf.fps}fps (p95 ${ceremonyPerf.p95Ms}ms, max ${ceremonyPerf.maxMs}ms, >33ms=${ceremonyPerf.longFrames33}), ` +
-      `result=${resultPerf.fps}fps, skip=${skipMs}ms, hero=${heroWidth}px, merge/lazy/skip/fallback/reduced-motion OK`
+      `result=${resultPerf.fps}fps, skip=${skipMs}ms, hero=${heroWidth}px, F126 RGB error=${canvasError.toFixed(2)}/${posterError.toFixed(2)}, merge/lazy/skip/fallback/reduced-motion OK`
   );
 
   // 10. Full 1->8 Evolution Victory (Desktop) + verify lives maintained across evolution
