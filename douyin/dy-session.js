@@ -118,6 +118,7 @@ export function createGameSession(onInvalidate) {
       } else if (ceremony.phase !== 'idle') {
         ceremony.stop();
       }
+      audio.syncBgmForMode(mode);
       onInvalidate?.();
     },
   });
@@ -233,6 +234,7 @@ export function createGameSession(onInvalidate) {
     } else {
       void sprites.loadForPlayerStage(sim.player.stage, { prefetchNext: false });
     }
+    audio.syncBgmForMode(sim.mode);
     onInvalidate?.();
   }
 
@@ -244,6 +246,7 @@ export function createGameSession(onInvalidate) {
     lastVictoryWasNewBest = false;
     hurtPulse = 0;
     sim.startNewGame();
+    audio.syncBgmForMode(sim.mode);
     sprites.pruneUnusedStages(1, sim.creatures);
     void sprites.loadForPlayerStage(1, { prefetchNext: false });
     onInvalidate?.();
@@ -253,6 +256,7 @@ export function createGameSession(onInvalidate) {
     audio.unlock();
     ceremony.stop();
     sim.continueFreeRoam();
+    audio.syncBgmForMode(sim.mode);
     onInvalidate?.();
   }
 

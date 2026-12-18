@@ -1,11 +1,197 @@
+const BGM_SRC = './audio/bgm.mp3';
+const BGM_TARGET_VOLUME = 0.38;
+const BGM_VICTORY_VOLUME = 0.28;
+const BGM_FADE_IN_MS = 320;
+const BGM_FADE_OUT_MS = 280;
+
 /**
- * Lightweight procedural Web Audio synthesizer for water pops, evolution chimes, and death rumble.
- * Zero external asset downloads; degrades silently when muted or unsupported.
+ * Lightweight procedural Web Audio synthesizer for water pops, evolution chimes, and death rumble,
+ * paired with a lazy-loaded looping MP3 background music track (`./audio/bgm.mp3`).
+ * Degrades silently when muted, blocked by autoplay policy, or unsupported.
  */
 export class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this._bgm = null;
+    this._bgmDesired = false;
+    this._bgmTargetVolume = BGM_TARGET_VOLUME;
+    this._bgmFadeTimer = null;
+    this._pageHidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
+    this._bgmFailed = false;
+
+    this._onVisibilityChange = () => {
+      this._pageHidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
+      if (this._pageHidden) {
+        this._pauseBgmImmediate();
+      } else if (this._bgmDesired && !this.muted) {
+        this._playBgmWithFade(this._bgmTargetVolume, BGM_FADE_IN_MS);
+      }
+    };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
+    }
+  }
+
+  _ensureBgm() {
+    if (this._bgm || this._bgmFailed) return this._bgm;
+    try {
+      if (typeof Audio !== 'function') return null;
+      const el = new Audio(BGM_SRC);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.muted = this.muted;
+      el.addEventListener('error', () => {
+        this._bgmFailed = true;
+      });
+      this._bgm = el;
+      return el;
+    } catch {
+      this._bgmFailed = true;
+      return null;
+    }
+  }
+
+  _clearBgmFade() {
+    if (this._bgmFadeTimer !== null) {
+      clearInterval(this._bgmFadeTimer);
+      this._bgmFadeTimer = null;
+    }
+  }
+
+  _fadeBgmVolume(targetVol, durationMs, onDone) {
+    this._clearBgmFade();
+    const el = this._bgm;
+    if (!el) {
+      onDone?.();
+      return;
+    }
+    const clampedTarget = Math.max(0, Math.min(1, targetVol));
+    if (durationMs <= 0) {
+      try {
+        el.volume = clampedTarget;
+      } catch {
+        // ignore
+      }
+      onDone?.();
+      return;
+    }
+    const startVol = Number.isFinite(el.volume) ? el.volume : 0;
+    const steps = Math.max(1, Math.round(durationMs / 25));
+    let step = 0;
+    this._bgmFadeTimer = setInterval(() => {
+      step += 1;
+      const t = Math.min(1, step / steps);
+      try {
+        el.volume = startVol + (clampedTarget - startVol) * t;
+      } catch {
+        // ignore
+      }
+      if (t >= 1) {
+        this._clearBgmFade();
+        onDone?.();
+      }
+    }, 25);
+  }
+
+  _playBgmWithFade(targetVol, fadeMs = BGM_FADE_IN_MS) {
+    const el = this._ensureBgm();
+    if (!el || this._bgmFailed) return;
+    try {
+      el.muted = this.muted;
+      if (this.muted || this._pageHidden) return;
+      const playPromise = el.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          // Silently degrade if browser blocks autoplay or resource fails
+        });
+      }
+      this._fadeBgmVolume(targetVol, fadeMs);
+    } catch {
+      // ignore
+    }
+  }
+
+  _pauseBgmImmediate() {
+    this._clearBgmFade();
+    if (!this._bgm) return;
+    try {
+      this._bgm.pause();
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * Starts or resumes looping BGM. Only call from a user gesture or active gameplay state
+   * so the title screen makes zero BGM network requests and never autoplays.
+   */
+  startBgm(targetVol = BGM_TARGET_VOLUME) {
+    this._bgmDesired = true;
+    this._bgmTargetVolume = targetVol;
+    if (this.muted || this._pageHidden) {
+      // Ensure element exists only if already created; keep zero requests when muted on cold start?
+      // Actually still safe to keep lazy until unmuted if never created.
+      return;
+    }
+    this._playBgmWithFade(targetVol, BGM_FADE_IN_MS);
+  }
+
+  setBgmVolume(targetVol = BGM_TARGET_VOLUME) {
+    this._bgmTargetVolume = targetVol;
+    if (!this._bgm || !this._bgmDesired || this.muted || this._pageHidden) return;
+    this._fadeBgmVolume(targetVol, BGM_FADE_IN_MS);
+  }
+
+  stopBgm({ fade = true } = {}) {
+    this._bgmDesired = false;
+    if (!this._bgm) return;
+    if (!fade || this.muted || this._pageHidden) {
+      this._pauseBgmImmediate();
+      try {
+        this._bgm.volume = 0;
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    this._fadeBgmVolume(0, BGM_FADE_OUT_MS, () => {
+      if (!this._bgmDesired) {
+        this._pauseBgmImmediate();
+      }
+    });
+  }
+
+  syncBgmForMode(mode) {
+    if (mode === 'title') {
+      this.stopBgm({ fade: false });
+    } else if (mode === 'gameover') {
+      this.stopBgm({ fade: true });
+    } else if (mode === 'victory') {
+      this.startBgm(BGM_VICTORY_VOLUME);
+    } else if (mode === 'playing' || mode === 'dying' || mode === 'freeroam') {
+      this.startBgm(BGM_TARGET_VOLUME);
+    }
+  }
+
+  getBgmState() {
+    const el = this._bgm;
+    return {
+      src: el ? BGM_SRC : null,
+      created: Boolean(el),
+      desired: this._bgmDesired,
+      muted: this.muted,
+      paused: el ? el.paused : true,
+      loop: el ? el.loop : false,
+      volume: el ? Number(el.volume.toFixed(3)) : 0,
+      targetVolume: this._bgmTargetVolume,
+      currentTime: el ? Number(el.currentTime.toFixed(3)) : 0,
+      duration: el && Number.isFinite(el.duration) ? Number(el.duration.toFixed(3)) : 0,
+      readyState: el ? el.readyState : 0,
+      pageHidden: this._pageHidden,
+      failed: this._bgmFailed,
+    };
   }
 
   unlock() {
@@ -26,7 +212,28 @@ export class SoundFX {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this._bgm) {
+      try {
+        this._bgm.muted = this.muted;
+      } catch {
+        // ignore
+      }
+    }
+    if (this.muted) {
+      this._pauseBgmImmediate();
+    } else if (this._bgmDesired && !this._pageHidden) {
+      this.unlock();
+      this._playBgmWithFade(this._bgmTargetVolume, BGM_FADE_IN_MS);
+    }
     return this.muted;
+  }
+
+  destroy() {
+    this._clearBgmFade();
+    this._pauseBgmImmediate();
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    }
   }
 
   playEat(preyStage) {

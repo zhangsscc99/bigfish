@@ -225,6 +225,9 @@ function switchScene(name) {
     loadFailed = false;
     retryPress = null;
     retryState = 'normal';
+    if (name === 'feed') {
+      session.audio.pauseBgm();
+    }
     invalidate();
   }
   wanted = name;
@@ -367,6 +370,9 @@ dy.onLifecycleChange(function (state) {
   session.ceremony.setPaused(false);
   if (state.type === 'show') void session.cloud.start();
   switchScene(state.scene ?? 'feed');
+  if ((state.scene ?? 'feed') === 'detail' && session.sim.mode !== 'title' && session.sim.mode !== 'gameover') {
+    session.audio.resumeBgm();
+  }
   if (readyCalled && state.type === 'show') setTimeout(prefetchDetailIfFeed, 0);
   if (frameId === null) {
     last = performance.now();

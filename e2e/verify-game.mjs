@@ -29,6 +29,7 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
+  '.mp3': 'audio/mpeg',
 };
 
 function startStaticServer(rootDir) {
@@ -260,6 +261,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const ceremonyRequests = [];
   const mp4Requests = [];
   const oceanResponses = [];
+  const bgmResponses = [];
   let trackingInitial = true;
   let assertionCount = 0;
   const check = (cond, msg) => {
@@ -288,12 +290,19 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   });
   page.on('response', async (res) => {
     const isOcean = res.url().includes('/assets/ocean/ocean-bg.webp');
-    if (!trackingInitial && !isOcean) return;
+    const isBgm = res.url().includes('/audio/bgm.mp3');
+    if (!trackingInitial && !isOcean && !isBgm) return;
     try {
       const buf = await res.body();
-      const rec = { url: res.url().replace(baseUrl, ''), status: res.status(), bytes: buf.length };
+      const rec = {
+        url: res.url().replace(baseUrl, ''),
+        status: res.status(),
+        bytes: buf.length,
+        contentRange: res.headers()['content-range'] || '',
+      };
       if (trackingInitial) initialRequests.push(rec);
       if (isOcean) oceanResponses.push(rec);
+      if (isBgm) bgmResponses.push(rec);
     } catch {
       // ignore aborted
     }
@@ -343,6 +352,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(initialRequests.length <= 17 && totalInitialBytes <= 600 * 1024,
     'Initial load exceeds 17 requests or 600 KiB: ' + JSON.stringify(initialRequests));
   checkEq(oceanResponses.length, 0, 'Ocean background tile must stay lazy until gameplay starts (not on title screen)');
+  checkEq(bgmResponses.length, 0, 'BGM must not be requested on the title screen');
+  const titleAudio = await page.evaluate(() => window.__BIGFISH_DEBUG__.getAudioState());
+  checkEq(titleAudio.created, false, 'BGM element must not be created on the title screen');
+  checkEq(titleAudio.paused, true, 'BGM must not play on the title screen');
 
   const cover = page.locator('#overlay-title');
   const coverAnimations = () => cover.evaluate(el => el.getAnimations({ subtree: true }).length);
@@ -488,6 +501,25 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(oceanResponses.length >= 1, 'Ocean background tile must be fetched once gameplay starts: ' + JSON.stringify(oceanResponses));
   const oceanOk = oceanResponses.find((r) => r.status === 200 && r.bytes > 40 * 1024 && r.bytes < 250 * 1024);
   check(Boolean(oceanOk), 'Ocean tile must load with 200 and 40-250 KiB: ' + JSON.stringify(oceanResponses));
+  check(bgmResponses.length >= 1, 'BGM must be requested once gameplay starts: ' + JSON.stringify(bgmResponses));
+  const expectedBgmBytes = fs.statSync(path.join(DIST_DIR, 'audio/bgm.mp3')).size;
+  check(expectedBgmBytes > 100 * 1024 && expectedBgmBytes <= 1024 * 1024, `dist/audio/bgm.mp3 size out of budget: ${expectedBgmBytes}`);
+  const bgmOk = bgmResponses.find((r) => (r.status === 200 || r.status === 206) && (r.bytes === expectedBgmBytes || r.contentRange.endsWith(`/${expectedBgmBytes}`)));
+  check(Boolean(bgmOk), 'BGM response must be 200/206 matching built file size: ' + JSON.stringify(bgmResponses));
+  const playingAudio = await page.evaluate(() => window.__BIGFISH_DEBUG__.getAudioState());
+  checkEq(playingAudio.created, true, 'BGM element must exist during play');
+  checkEq(playingAudio.loop, true, 'BGM must loop during play');
+  checkEq(playingAudio.desired, true, 'BGM desired state must be true during play');
+  checkEq(playingAudio.muted, false, 'BGM must default to unmuted');
+  checkEq(playingAudio.paused, false, 'BGM must be playing after start click');
+  await page.click('#btn-mute');
+  const mutedAudio = await page.evaluate(() => window.__BIGFISH_DEBUG__.getAudioState());
+  checkEq(mutedAudio.muted, true, 'Mute button must mute BGM');
+  checkEq(mutedAudio.paused, true, 'Mute button must pause BGM');
+  await page.click('#btn-mute');
+  const unmutedAudio = await page.evaluate(() => window.__BIGFISH_DEBUG__.getAudioState());
+  checkEq(unmutedAudio.muted, false, 'Second mute click must unmute BGM');
+  checkEq(unmutedAudio.paused, false, 'Second mute click must resume BGM');
   check(await cover.isHidden() && await coverAnimations() === 0, 'Cover must stop animating during play');
 
   const joyVisible = await page.locator('#virtual-joystick').isVisible();
