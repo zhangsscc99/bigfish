@@ -1,3 +1,4 @@
+import { drawButton, minHit } from './dy-buttons.js';
 import { MAX_STAGE, getStageConfig } from './shared/config/stages.js';
 
 export function formatTime(seconds) {
@@ -5,10 +6,6 @@ export function formatTime(seconds) {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-}
-
-export function insideRect(p, r) {
-  return Boolean(p && r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
 }
 
 export function roundRectPath(ctx, x, y, w, h, r) {
@@ -49,96 +46,53 @@ function drawHeart(ctx, cx, cy, size, alive) {
   ctx.restore();
 }
 
-export function drawPillButton(ctx, font, label, rect, { primary = true, pressed = false, disabled = false } = {}) {
-  const pad = pressed ? 4 : 0;
-  const x = rect.x + pad;
-  const y = rect.y + pad;
-  const w = rect.w - pad * 2;
-  const h = rect.h - pad * 2;
-  ctx.save();
-  if (disabled) ctx.globalAlpha = 0.42;
-  roundRectPath(ctx, x, y, w, h, h * 0.5);
-  if (primary) {
-    ctx.fillStyle = pressed ? '#d45a33' : '#e06c3e';
-    ctx.fill();
-    ctx.strokeStyle = '#ffcf80';
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-    ctx.fillStyle = '#fff9ea';
-  } else {
-    ctx.fillStyle = pressed ? 'rgba(135, 223, 214, 0.24)' : 'rgba(8, 28, 52, 0.84)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(135, 223, 214, 0.65)';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.fillStyle = '#d8f6f2';
-  }
-  ctx.font = '700 36px ' + font;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + w * 0.5, y + h * 0.5 + 1, w - 32);
-  ctx.restore();
-}
-
-/**
- * Computes HUD and modal button layout rects strictly inside `app.box` (720x1560 design coordinates).
- */
-export function computeDetailLayout(box) {
+export function computeDetailLayout(box, designPerCss = 1) {
+  const hit = minHit(designPerCss);
   const w = box.right - box.left;
   const h = box.bottom - box.top;
   const cx = (box.left + box.right) * 0.5;
 
-  const hudPad = Math.min(16, w * 0.025);
+  const muteBtn = { x: box.right - hit, y: box.top, w: hit, h: hit };
   const hudRect = {
-    x: box.left + hudPad,
-    y: box.top + 8,
-    w: w - hudPad * 2,
-    h: 128,
+    x: box.left,
+    y: box.top + Math.max(0, (hit - 136) / 2),
+    w: w - hit,
+    h: 136,
   };
 
-  // Mute button on top-right of HUD with >= 88x88 hit area
-  const muteBtn = {
-    x: hudRect.x + hudRect.w - 88,
-    y: hudRect.y - 4,
-    w: 88,
-    h: 88,
-  };
-
-  // Game Over card & primary restart button (>= 88x88, bottom >= 44px above box.bottom)
   const goCardW = Math.min(580, w - 24);
-  const goCardH = Math.min(620, h - 140);
+  const goCardH = Math.min(580, h - 12);
   const goCard = {
     x: cx - goCardW * 0.5,
     y: box.top + (h - goCardH) * 0.48,
     w: goCardW,
     h: goCardH,
   };
-  const goBtnW = Math.min(360, goCardW - 64);
+  const goBtnW = Math.max(hit, Math.min(380, goCardW - 54));
   const goRestartBtn = {
-    x: cx - goBtnW * 0.5,
-    y: Math.min(goCard.y + goCard.h - 148, box.bottom - 150),
+    x: cx - goBtnW / 2,
+    y: goCard.y + goCard.h - hit - 12,
     w: goBtnW,
-    h: 98,
+    h: hit,
   };
 
-  // Victory 「化龙」 settlement layout (lower half keeps Shenlong clearly visible above!)
-  const vicBtnGap = 20;
-  const vicBtnH = 96;
-  const vicBtnTotalW = Math.min(540, w - 24);
-  const vicBtnW = Math.max(180, (vicBtnTotalW - vicBtnGap) * 0.5);
-  const vicBtnY = box.bottom - vicBtnH - 44;
-
+  // Stack the two actions only if side by side would shrink either target below 88 CSS px.
+  const gap = 20;
+  const total = Math.min(540, w - 24);
+  const stacked = total < hit * 2 + gap;
+  const btnW = stacked ? Math.min(w, Math.max(hit, 340)) : (total - gap) / 2;
+  const btnY = box.bottom - hit - 6;
   const vicRestartBtn = {
-    x: cx - vicBtnGap * 0.5 - vicBtnW,
-    y: vicBtnY,
-    w: vicBtnW,
-    h: vicBtnH,
+    x: stacked ? cx - btnW / 2 : cx - total / 2,
+    y: stacked ? btnY - hit - gap : btnY,
+    w: btnW,
+    h: hit,
   };
   const vicContinueBtn = {
-    x: cx + vicBtnGap * 0.5,
-    y: vicBtnY,
-    w: vicBtnW,
-    h: vicBtnH,
+    x: stacked ? cx - btnW / 2 : cx + gap / 2,
+    y: btnY,
+    w: btnW,
+    h: hit,
   };
 
   return {
@@ -157,7 +111,7 @@ export function computeDetailLayout(box) {
 /**
  * Draws the in-game top HUD bar (stage, next target, 3 lives, XP bar, eaten count, timer, mute).
  */
-export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
+export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse, muteState) {
   const { hudRect, muteBtn } = layout;
   const { player, stats, survivedSeconds, mode } = hudState;
 
@@ -170,8 +124,8 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  const row1Y = hudRect.y + 38;
-  const row2Y = hudRect.y + 92;
+  const row1Y = hudRect.y + 40;
+  const row2Y = hudRect.y + 96;
 
   // Stage pill (left)
   const stageText = '第' + player.stage + '阶 ' + player.name;
@@ -179,7 +133,7 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffcf80';
   ctx.font = '700 32px ' + font;
-  ctx.fillText(stageText, hudRect.x + 20, row1Y, hudRect.w * 0.38);
+  ctx.fillText(stageText, hudRect.x + 14, row1Y, hudRect.w * 0.36);
 
   const nextLabel =
     player.stage < MAX_STAGE && player.xpToNext
@@ -187,34 +141,20 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
       : '终阶';
   ctx.fillStyle = 'rgba(135, 223, 214, 0.88)';
   ctx.font = '600 28px ' + font;
-  ctx.fillText(nextLabel, hudRect.x + Math.min(226, hudRect.w * 0.36), row1Y, 120);
+  ctx.fillText(nextLabel, hudRect.x + 22 + hudRect.w * 0.36, row1Y, hudRect.w * 0.22);
 
   // 3 Lives (vector hearts)
-  const heartStartX = muteBtn.x - 118;
+  const heartStep = Math.min(36, hudRect.w * 0.10);
+  const heartStartX = muteBtn.x - heartStep * 3;
   const heartScale = hurtPulse > 0 ? 1 + Math.sin(hurtPulse * Math.PI * 3) * 0.16 : 1;
   for (let i = 0; i < player.maxLives; i++) {
-    drawHeart(ctx, heartStartX + i * 38, row1Y, 28 * heartScale, i < player.lives);
+    drawHeart(ctx, heartStartX + i * heartStep, row1Y, heartStep * 0.78 * heartScale, i < player.lives);
   }
 
-  // Mute toggle badge (visual pill inside >=88x88 hit rect)
-  const mvX = muteBtn.x + 12;
-  const mvY = hudRect.y + 12;
-  const mvW = 64;
-  const mvH = 52;
-  roundRectPath(ctx, mvX, mvY, mvW, mvH, 16);
-  ctx.fillStyle = muted ? 'rgba(255, 110, 100, 0.22)' : 'rgba(135, 223, 214, 0.16)';
-  ctx.fill();
-  ctx.strokeStyle = muted ? 'rgba(255, 130, 120, 0.5)' : 'rgba(135, 223, 214, 0.42)';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = muted ? '#ff9d9d' : '#d9f7f4';
-  ctx.font = '700 26px ' + font;
-  ctx.fillText(muted ? '静音' : '音效', mvX + mvW * 0.5, mvY + mvH * 0.5 + 1);
+  drawButton(ctx, font, muteBtn, '', muted ? 'muted' : 'sound', muted ? 'vermilion' : 'jade', muteState);
 
-  // Row 2: XP bar (left 62%) + stats (right 35%)
-  const barX = hudRect.x + 20;
-  const barW = Math.max(180, hudRect.w * 0.54);
+  const barX = hudRect.x + 14;
+  const barW = hudRect.w * 0.45;
   const barH = 26;
   const barY = row2Y - barH * 0.5;
   const pct =
@@ -234,7 +174,7 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = player.stage === MAX_STAGE ? '#42260d' : '#ffffff';
   ctx.font = '700 22px ' + font;
   const xpLabel =
     mode === 'freeroam' || player.stage >= MAX_STAGE
@@ -246,7 +186,7 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(255, 245, 217, 0.92)';
   ctx.font = '600 28px ' + font;
-  ctx.fillText('吞 ' + stats.eatenCount + '   ' + formatTime(survivedSeconds), hudRect.x + hudRect.w - 18, row2Y + 1);
+  ctx.fillText('吞 ' + stats.eatenCount + '   ' + formatTime(survivedSeconds), hudRect.x + hudRect.w - 14, row2Y + 1, hudRect.w - barW - 44);
 
   ctx.restore();
 }
@@ -254,7 +194,7 @@ export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse) {
 /**
  * Draws the Game Over card purely in Canvas 2D inside `app.box`.
  */
-export function drawGameOverOverlay(ctx, font, layout, hudState, pressedRestart) {
+export function drawGameOverOverlay(ctx, font, layout, hudState, restartState) {
   const { cx, goCard, goRestartBtn } = layout;
   const { player, stats, survivedSeconds } = hudState;
 
@@ -269,6 +209,12 @@ export function drawGameOverOverlay(ctx, font, layout, hudState, pressedRestart)
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  // Keep the text and stats above the expanded restart target on short screens.
+  const contentScale = Math.min(1, (goRestartBtn.y - goCard.y - 12) / 348);
+  ctx.save();
+  ctx.translate(cx, goCard.y);
+  ctx.scale(contentScale, contentScale);
+  ctx.translate(-cx, -goCard.y);
   ctx.fillStyle = '#ff8a80';
   ctx.font = '600 28px ' + font;
   ctx.fillText('三条命耗尽 · 止步深海', cx, goCard.y + 72, goCard.w - 48);
@@ -276,7 +222,7 @@ export function drawGameOverOverlay(ctx, font, layout, hudState, pressedRestart)
   const killer = stats.killedByName || '高阶生物';
   ctx.fillStyle = '#fff5d9';
   ctx.font = '700 46px ' + font;
-  ctx.fillText('被【' + killer + '】吞噬', cx, goCard.y + 146, goCard.w - 48);
+  ctx.fillText('被' + killer + '吞噬', cx, goCard.y + 146, goCard.w - 48);
 
   // 3 stat boxes
   const statGap = 14;
@@ -300,19 +246,15 @@ export function drawGameOverOverlay(ctx, font, layout, hudState, pressedRestart)
 
     ctx.fillStyle = 'rgba(135, 223, 214, 0.82)';
     ctx.font = '500 24px ' + font;
-    ctx.fillText(items[i][0], sx + statW * 0.5, statY + 42, statW - 14);
+    ctx.fillText(items[i][0], sx + statW * 0.5, statY + statH * 0.33, statW - 14);
 
     ctx.fillStyle = '#fff5d9';
     ctx.font = '700 30px ' + font;
-    ctx.fillText(items[i][1], sx + statW * 0.5, statY + 90, statW - 14);
+    ctx.fillText(items[i][1], sx + statW * 0.5, statY + statH * 0.7, statW - 14);
   }
 
-  drawPillButton(ctx, font, '重新开始', goRestartBtn, { primary: true, pressed: pressedRestart });
-
-  ctx.fillStyle = 'rgba(255, 245, 217, 0.65)';
-  ctx.font = '500 26px ' + font;
-  ctx.fillText('点击按钮开启新一局深海蜕变', cx, goRestartBtn.y + goRestartBtn.h + 36, goCard.w - 40);
-
+  ctx.restore();
+  drawButton(ctx, font, goRestartBtn, '重新开始', 'restart', 'vermilion', restartState);
   ctx.restore();
 }
 
@@ -324,7 +266,7 @@ export function drawVictoryOverlay(
   ctx,
   font,
   layout,
-  { phase, mergeProgress, seconds, eaten, bestSeconds, isNewRecord, pressedBtn }
+  { phase, mergeProgress, seconds, eaten, bestSeconds, isNewRecord, restartState, continueState }
 ) {
   if (phase !== 'merging' && phase !== 'result') return;
   const alpha = phase === 'result' ? 1 : Math.max(0, Math.min(1, mergeProgress));
@@ -332,6 +274,10 @@ export function drawVictoryOverlay(
 
   const { cx, w, vicRestartBtn, vicContinueBtn } = layout;
   const boxTop = layout.hudRect.y;
+  const panelW = Math.min(540, w - 24);
+  const panelH = 224;
+  const panelX = cx - panelW / 2;
+  const panelY = vicRestartBtn.y - panelH - 22;
 
   // Ease-out eaten count roll-up during merge (matching web hud.js)
   const rollT = phase === 'result' ? 1 : Math.max(0, Math.min(1, (mergeProgress - 0.26) / 0.58));
@@ -343,6 +289,11 @@ export function drawVictoryOverlay(
   ctx.textBaseline = 'middle';
 
   // Top header block (keeps middle dragon unobstructed)
+  const headerScale = Math.min(1, (panelY - boxTop - 12) / 220, w / 304);
+  ctx.save();
+  ctx.translate(cx, boxTop);
+  ctx.scale(headerScale, headerScale);
+  ctx.translate(-cx, -boxTop);
   roundRectPath(ctx, cx - 150, boxTop + 14, 300, 50, 25);
   ctx.fillStyle = 'rgba(18, 8, 16, 0.72)';
   ctx.fill();
@@ -356,18 +307,23 @@ export function drawVictoryOverlay(
 
   ctx.fillStyle = '#fff5d9';
   ctx.font = '700 78px ' + font;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#601c0c';
+  ctx.lineWidth = 9;
+  ctx.strokeText('化龙', cx, boxTop + 130);
   ctx.fillText('化龙', cx, boxTop + 128);
 
-  ctx.fillStyle = '#ffcf80';
-  ctx.font = '600 30px ' + font;
-  ctx.fillText('始于一尾蝌蚪，今已龙腾九天', cx, boxTop + 190, w - 32);
+  const subtitleW = Math.min(452, w - 24);
+  roundRectPath(ctx, cx - subtitleW / 2, boxTop + 170, subtitleW, 50, 25);
+  ctx.fillStyle = 'rgba(48, 10, 8, 0.78)';
+  ctx.fill();
+  ctx.fillStyle = '#ffe3a0';
+  ctx.font = '600 29px ' + font;
+  ctx.fillText('始于一尾蝌蚪，今已龙腾九天', cx, boxTop + 195, subtitleW - 28);
+
+  ctx.restore();
 
   // Bottom settlement panel above the 2 action buttons
-  const panelW = Math.min(540, w - 24);
-  const panelH = 224;
-  const panelX = cx - panelW * 0.5;
-  const panelY = vicRestartBtn.y - panelH - 22;
-
   roundRectPath(ctx, panelX, panelY, panelW, panelH, 28);
   ctx.fillStyle = 'rgba(14, 10, 22, 0.84)';
   ctx.fill();
@@ -396,17 +352,9 @@ export function drawVictoryOverlay(
   ctx.font = '700 28px ' + font;
   ctx.fillText(recStr, cx, panelY + 178, panelW - 36);
 
-  const disabled = phase !== 'result';
-  drawPillButton(ctx, font, '再来一局', vicRestartBtn, {
-    primary: true,
-    pressed: pressedBtn === 'restart',
-    disabled,
-  });
-  drawPillButton(ctx, font, '继续遨游', vicContinueBtn, {
-    primary: false,
-    pressed: pressedBtn === 'continue',
-    disabled,
-  });
+  const enabled = phase === 'result';
+  drawButton(ctx, font, vicRestartBtn, '再来一局', 'restart', 'vermilion', enabled ? restartState : 'disabled');
+  drawButton(ctx, font, vicContinueBtn, '继续遨游', 'wave', 'sea', enabled ? continueState : 'disabled');
 
   ctx.restore();
 }

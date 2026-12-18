@@ -4,7 +4,8 @@
 // - 无业务弹窗、无 Toast、无二级面板、无自绘「进入详情」按钮（由平台主按钮进详情）
 // - Feed 内单点吞噬获得的阶数与吞噬数通过共享 dy-session.js 无缝衔接至详情页
 
-import { insideRect, roundRectPath } from '../dy-hud.js';
+import { drawButton, insideRect, minHit } from '../dy-buttons.js';
+import { roundRectPath } from '../dy-hud.js';
 import { getStageConfig } from '../shared/config/stages.js';
 
 const TAP_SLOP = 22;
@@ -14,6 +15,7 @@ const STAGE_LABELS = ['蝌蚪', '青蛙', '金鱼', '鲨鱼', '鲸鱼', '鲲', '
 
 let coverImg = null;
 let chainImg = null;
+let titleImg = null;
 let assetsStarted = false;
 
 function ensureFeedImages(onLoad) {
@@ -27,6 +29,13 @@ function ensureFeedImages(onLoad) {
   };
   c.src = 'assets/cover/ascension.jpg';
 
+  const title = new Image();
+  title.onload = () => {
+    titleImg = title;
+    onLoad?.();
+  };
+  title.src = 'assets/cover/title.png';
+
   const e = new Image();
   e.onload = () => {
     chainImg = e;
@@ -35,46 +44,45 @@ function ensureFeedImages(onLoad) {
   e.src = 'assets/cover/evolution.png';
 }
 
+export function computeFeedLayout(box, designPerCss) {
+  const w = box.right - box.left;
+  const h = box.bottom - box.top;
+  const cx = (box.left + box.right) / 2;
+  const k = Math.min(1, w / 460, h / 760);
+  const hit = minHit(designPerCss);
+  const btnW = Math.max(hit, Math.min(396, w - 24));
+  const btnY = box.bottom - hit - 16;
+  const chainW = Math.min(w - 16, 560);
+  const chainH = Math.round(chainW / 10);
+  const chainY = btnY - chainH - 42;
+  // 1200 × 300 透明字标，短屏上为试玩状态和进化链留出空间。
+  const titleW = Math.min(w - 8, 640, h * 0.72);
+  const titleH = titleW / 4;
+  const titleY = box.top + 14 + titleH / 2;
+  return {
+    w, cx, k, titleY, titleW, titleH,
+    subY: titleY + titleH / 2 + 31,
+    statusY: chainY - 48,
+    chainRect: { x: cx - chainW / 2, y: chainY, w: chainW, h: chainH },
+    tapBtn: { x: cx - btnW / 2, y: btnY, w: btnW, h: hit },
+  };
+}
+
 export function createScene() {
   let app = null;
   let press = null;
   let ripples = [];
-  let floats = [];
-  let pulse = 0;
+  let lastGain = 0;
+  let hovered = false;
   let time = 0;
   let cachedBox = null;
   let cachedLayout = null;
 
   function computeLayout() {
-    const box = app.box;
-    if (cachedBox === box && cachedLayout) return cachedLayout;
-    const w = box.right - box.left;
-    const h = box.bottom - box.top;
-    const cx = (box.left + box.right) * 0.5;
-    const k = Math.min(1, w / 460, h / 760);
-
-    // Secondary interactive pill inside box (well above platform main button & >= 88x88)
-    const btnW = Math.max(260, Math.min(410, w - 36));
-    const btnH = Math.max(96, Math.round(104 * k));
-    const btnY = Math.min(box.bottom - btnH - 28, box.top + h * 0.80);
-
-    const chainW = Math.min(w - 16, 560);
-    const chainH = Math.round(chainW * (96 / 960));
-    const chainY = btnY - chainH - 54;
-
-    cachedBox = box;
-    cachedLayout = {
-      box,
-      w,
-      h,
-      cx,
-      k,
-      titleY: box.top + Math.max(54, h * 0.08),
-      subY: box.top + Math.max(110, h * 0.145),
-      statusY: chainY - 46,
-      chainRect: { x: cx - chainW * 0.5, y: chainY, w: chainW, h: chainH },
-      tapBtn: { x: cx - btnW * 0.5, y: btnY, w: btnW, h: btnH },
-    };
+    if (cachedBox !== app.box) {
+      cachedBox = app.box;
+      cachedLayout = computeFeedLayout(app.box, app.designPerCss);
+    }
     return cachedLayout;
   }
 
@@ -83,18 +91,13 @@ export function createScene() {
     ripples.push({ x, y, t: 0 });
   }
 
-  function pushFloat(x, y, text) {
-    if (floats.length >= 6) floats.shift();
-    floats.push({ x, y, text, t: 0 });
-  }
-
   return {
     mount(hostApp) {
       app = hostApp;
       press = null;
       ripples.length = 0;
-      floats.length = 0;
-      pulse = 0;
+      lastGain = 0;
+      hovered = false;
       cachedBox = null;
       cachedLayout = null;
       ensureFeedImages(() => app?.invalidate());
@@ -104,36 +107,34 @@ export function createScene() {
     unmount() {
       press = null;
       ripples.length = 0;
-      floats.length = 0;
-      pulse = 0;
+      lastGain = 0;
+      hovered = false;
       cachedBox = null;
       cachedLayout = null;
       app = null;
     },
 
-    onLayout(sizeChanged) {
-      if (sizeChanged) press = null;
+    onLayout() {
+      ripples.length = 0;
+      hovered = false;
+      press = null;
       cachedBox = null;
       cachedLayout = null;
     },
 
     cancelPress() {
+      ripples.length = 0;
+      hovered = false;
       press = null;
     },
 
     update(dt) {
       time += dt;
-      if (pulse > 0) pulse = Math.max(0, pulse - dt * 4.0);
+      if (press && performance.now() - press.started > TAP_TIME) press.moved = true;
       for (let i = ripples.length - 1; i >= 0; i--) {
         ripples[i].t += dt;
         if (ripples[i].t >= 0.55) ripples.splice(i, 1);
       }
-      for (let i = floats.length - 1; i >= 0; i--) {
-        floats[i].t += dt;
-        floats[i].y -= dt * 90;
-        if (floats[i].t >= 0.8) floats.splice(i, 1);
-      }
-
       // Gently animate live Stage 1-3 creatures only while in title preview mode
       if (app && app.session.sim.mode === 'title') {
         app.session.sim.step(dt, { x: 0, y: 0, active: false });
@@ -145,6 +146,7 @@ export function createScene() {
     onPointer(type, p, e) {
       if (!app || !app.box) return;
       const layout = computeLayout();
+      hovered = type === 'pointermove' && !press && insideRect(p, layout.tapBtn);
       if (type === 'pointerdown') {
         if (!press || e.timeStamp - press.time > TAP_TIME) {
           if (insideRect(p, layout.tapBtn)) {
@@ -153,6 +155,7 @@ export function createScene() {
               x: e.clientX,
               y: e.clientY,
               time: e.timeStamp,
+              started: performance.now(),
               moved: false,
               rect: layout.tapBtn,
             };
@@ -174,14 +177,8 @@ export function createScene() {
         e.timeStamp - press.time <= TAP_TIME &&
         insideRect(p, press.rect)
       ) {
-        const gain = app.session.feedSingleTapChomp(app.cssW, app.cssH);
-        pulse = 1;
+        lastGain = app.session.feedSingleTapChomp(app.cssW, app.cssH);
         pushRipple(press.rect.x + press.rect.w * 0.5, press.rect.y + press.rect.h * 0.5);
-        pushFloat(
-          press.rect.x + press.rect.w * 0.5,
-          press.rect.y - 16,
-          '+' + gain + ' 经验'
-        );
         app.vibrate();
       }
 
@@ -222,7 +219,7 @@ export function createScene() {
 
       if (!app.box) return;
       const layout = computeLayout();
-      const { cx, w, k, titleY, subY, statusY, chainRect, tapBtn } = layout;
+      const { cx, w, k, titleY, titleW, titleH, subY, statusY, chainRect, tapBtn } = layout;
       const font = app.font;
       const pCfg = getStageConfig(sim.player.stage);
 
@@ -231,15 +228,25 @@ export function createScene() {
       ctx.textBaseline = 'middle';
 
       // 2. 顶部主标题与副标题（位于安全区上部，避免遮挡中央神龙主体）
-      ctx.fillStyle = 'rgba(12, 6, 16, 0.58)';
-      ctx.font = '700 ' + Math.round(62 * k) + 'px ' + font;
-      ctx.fillText(app.title, cx + 2, titleY + 3, w - 16);
-      ctx.fillStyle = '#fff5d9';
-      ctx.fillText(app.title, cx, titleY, w - 16);
-
-      ctx.fillStyle = '#ffcf80';
-      ctx.font = '600 ' + Math.round(30 * k) + 'px ' + font;
-      ctx.fillText('扶摇出海 · 八阶吞噬化龙', cx, subY, w - 20);
+      if (titleImg) {
+        ctx.drawImage(titleImg, cx - titleW / 2, titleY - titleH / 2, titleW, titleH);
+      } else {
+        ctx.font = '700 ' + Math.floor(titleW / 8.5) + 'px ' + font;
+        ctx.fillStyle = '#3e130c';
+        ctx.fillText(app.title, cx + 2, titleY + 4, titleW);
+        ctx.fillStyle = '#ffebae';
+        ctx.fillText(app.title, cx, titleY, titleW);
+      }
+      const subW = Math.min(w - 28, 322);
+      roundRectPath(ctx, cx - subW / 2, subY - 23, subW, 46, 23);
+      ctx.fillStyle = 'rgba(48, 10, 8, 0.84)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 208, 118, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe3a0';
+      ctx.font = '600 ' + Math.round(27 * k) + 'px ' + font;
+      ctx.fillText('一尾蝌蚪 · 八阶化龙', cx, subY, subW - 32);
 
       // 3. 当前试玩状态 + 进度条（安全区下中部，与中央神龙错开）
       const statusW = Math.min(w - 24, 480);
@@ -318,39 +325,29 @@ export function createScene() {
         ctx.strokeStyle = 'rgba(135, 223, 214, ' + (0.85 * (1 - progress)).toFixed(2) + ')';
         ctx.lineWidth = 4 * (1 - progress) + 1;
         ctx.beginPath();
-        ctx.arc(rp.x, rp.y, 44 + progress * 90, 0, Math.PI * 2);
+        ctx.ellipse(rp.x, rp.y, Math.min(w / 2 - 3, tapBtn.w * (0.45 + progress * 0.1)), Math.min(tapBtn.h / 2, 36 + progress * 42), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 6. Feed 局内次级单击互动按钮（青碧半透明胶囊，视觉层级明显次于平台主按钮）
-      const pressed = Boolean(press && !press.moved);
-      const scaleInset = pressed ? 4 : -Math.round(pulse * 3);
-      const bx = tapBtn.x + scaleInset;
-      const by = tapBtn.y + scaleInset;
-      const bw = tapBtn.w - scaleInset * 2;
-      const bh = tapBtn.h - scaleInset * 2;
+      // 6. Only the host owns navigation. This smaller jade button feeds the fish in place.
+      // Some hosts deliver both ends of a Feed tap in one frame. Keep a short visual echo.
+      const recent = ripples[ripples.length - 1];
+      const down = (press && !press.moved) || (recent && recent.t < 0.15);
+      const state = down ? 'pressed' : hovered ? 'hover' : 'normal';
+      drawButton(ctx, font, tapBtn, '轻点吞噬试玩', 'fish', 'jade', state);
 
-      roundRectPath(ctx, bx, by, bw, bh, bh * 0.5);
-      ctx.fillStyle = pressed ? 'rgba(42, 130, 138, 0.78)' : 'rgba(8, 32, 54, 0.80)';
-      ctx.fill();
-      ctx.strokeStyle = pressed ? '#ffcf80' : '#87dfd6';
-      ctx.lineWidth = pressed ? 3.5 : 2.6;
-      ctx.stroke();
-
-      ctx.fillStyle = '#fff9ea';
-      ctx.font = '700 ' + Math.round(36 * k) + 'px ' + font;
-      ctx.fillText('轻点吞噬试玩', bx + bw * 0.5, by + bh * 0.5 + 1, bw - 32);
-
-      // 7. 浮动经验提示
-      for (let i = 0; i < floats.length; i++) {
-        const fl = floats[i];
-        const alpha = Math.max(0, 1 - fl.t / 0.8);
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = '#ffcf80';
-        ctx.font = '700 34px ' + font;
-        ctx.fillText(fl.text, fl.x, fl.y);
+      if (recent) {
+        ctx.globalAlpha = Math.min(1, (0.55 - recent.t) * 6);
+        const text = '+' + lastGain + ' 经验';
+        const y = statusY - 64 - recent.t * 64;
+        ctx.font = '700 32px ' + font;
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#431e0e';
+        ctx.strokeText(text, cx, y);
+        ctx.fillStyle = '#ffdf92';
+        ctx.fillText(text, cx, y);
+        ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
     },
   };
 }
