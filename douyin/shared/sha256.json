@@ -13,13 +13,13 @@
     },
     "douyin/shared/game/oceanBg.js": {
       "source": "src/game/oceanBg.js",
-      "bytes": 7747,
-      "sha256": "745e40ebc15899d573d37341100ab40fe3fb0e38511698d7d994db1010fe4e96"
+      "bytes": 10356,
+      "sha256": "413c99182b912aa4651e2fc04483147147822640d46dfcf73ca9b8b2af57bfd5"
     },
     "douyin/shared/game/renderer.js": {
       "source": "src/game/renderer.js",
-      "bytes": 16996,
-      "sha256": "bcde3a37e13a9c95bcdf38bcc99ce6c11838b10b56be6a9fdbad845abba8558f"
+      "bytes": 17018,
+      "sha256": "9bb44c903d67bb3229cf1f2f28746c3bc9a7d496b11d5ce5397c691e432dc4af"
     },
     "douyin/shared/game/input.js": {
       "source": "src/game/input.js",

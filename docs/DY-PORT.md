@@ -228,3 +228,11 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `cd douyin && node --test` → **13/13 通过**（含信息条与进化链不相交、不越安全区、7 尺寸 × DPR 1/2 布局、热区 ≥88×88、按钮标签不溢出）。
 - Playwright 390×844 全流程：60.3 fps（p95 16.8 ms），`errors: []`；360×740 无报错。
 - 截图：`docs/dy-shots/34-390-*.png`（feed / detail-start / late-stage / victory / gameover / 各按钮按压态）、`docs/dy-shots/34-360-*.png`；改版前对照保留 `before-20-390-*.png`。
+
+
+## 9. 2026-12-18 海水背景替换（neon v2 深海浅蓝贴图）
+
+- 详情分包新增 `douyin/detail/assets/ocean/ocean-bg.jpg`（1536² JPEG Q90，208,415 B）→ 详情分包素材 4.0 MB → **约 4.2 MB**；`pack` 后 zip **5,133,429 B（4.9 MiB）**。用 JPEG 而非 WebP：CLI 构建会把 `.webp` 静默转 `.png` 且不改 JS 引用，JPEG 原样保留。
+- `douyin/shared/game/oceanBg.js`、`douyin/shared/game/renderer.js` 已由 `scripts/sync-shared-dy.mjs` 逐字节同步（`--check` 通过）；`oceanBg.js` 在抖音宿主检测到 `dy.createOffscreenVideo` 时使用 `detail/assets/ocean/ocean-bg.jpg`、构造即加载、世界空间无缝平铺（双缓冲平移 + 窄条重铺）。
+- 验收：`check douyin --json` → `ok:true / errors: []`（9 条既有忽略 warning）；`cd douyin && node --test` 13/13；模拟器 390×844 详情页实测加载 `ocean-bg.jpg` 200（208,415 B），开局海面为浅蓝焦散海底，无兜底色/无报错（`docs/dy-shots/dy-smoke-playing.png`）。
+- 注意：抖音 SDK `Image()` 的 `decoding` 属性不可写——共享代码不得设置 `img.decoding`。

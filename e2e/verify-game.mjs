@@ -259,6 +259,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const initialRequests = [];
   const ceremonyRequests = [];
   const mp4Requests = [];
+  const oceanResponses = [];
   let trackingInitial = true;
   let assertionCount = 0;
   const check = (cond, msg) => {
@@ -286,14 +287,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     }
   });
   page.on('response', async (res) => {
-    if (!trackingInitial) return;
+    const isOcean = res.url().includes('/assets/ocean/ocean-bg.webp');
+    if (!trackingInitial && !isOcean) return;
     try {
       const buf = await res.body();
-      initialRequests.push({
-        url: res.url().replace(baseUrl, ''),
-        status: res.status(),
-        bytes: buf.length,
-      });
+      const rec = { url: res.url().replace(baseUrl, ''), status: res.status(), bytes: buf.length };
+      if (trackingInitial) initialRequests.push(rec);
+      if (isOcean) oceanResponses.push(rec);
     } catch {
       // ignore aborted
     }
@@ -342,6 +342,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(coverBytes <= 218 * 1024, 'Cover art exceeds 218 KiB: ' + coverBytes);
   check(initialRequests.length <= 17 && totalInitialBytes <= 600 * 1024,
     'Initial load exceeds 17 requests or 600 KiB: ' + JSON.stringify(initialRequests));
+  checkEq(oceanResponses.length, 0, 'Ocean background tile must stay lazy until gameplay starts (not on title screen)');
 
   const cover = page.locator('#overlay-title');
   const coverAnimations = () => cover.evaluate(el => el.getAnimations({ subtree: true }).length);
@@ -481,6 +482,10 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(ceremonyRequests.length, 0, 'No ceremony requests through motion changes and until start');
   await page.click('#btn-start');
   await waitForMode(page, 'playing');
+  await page.waitForTimeout(500);
+  check(oceanResponses.length >= 1, 'Ocean background tile must be fetched once gameplay starts: ' + JSON.stringify(oceanResponses));
+  const oceanOk = oceanResponses.find((r) => r.status === 200 && r.bytes > 40 * 1024 && r.bytes < 250 * 1024);
+  check(Boolean(oceanOk), 'Ocean tile must load with 200 and 40-250 KiB: ' + JSON.stringify(oceanResponses));
   check(await cover.isHidden() && await coverAnimations() === 0, 'Cover must stop animating during play');
 
   const joyVisible = await page.locator('#virtual-joystick').isVisible();
