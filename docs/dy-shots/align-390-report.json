@@ -1,0 +1,191 @@
+{
+ "size": "390",
+ "steps": [
+  {
+   "shot": "docs/dy-shots/align-390-feed.png"
+  },
+  {
+   "feedTap": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "feed",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "detailCover": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-detail-cover.png"
+  },
+  {
+   "detailPlaying": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-detail-playing.png"
+  },
+  {
+   "afterMute": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": true,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "lateStage": {
+    "mode": "playing",
+    "stage": 5,
+    "xp": 450,
+    "lives": 3,
+    "eaten": 7,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-late-stage.png"
+  },
+  {
+   "gameover": {
+    "mode": "gameover",
+    "stage": 5,
+    "xp": 450,
+    "lives": 0,
+    "eaten": 7,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-gameover.png"
+  },
+  {
+   "afterRestart": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "dragonDwell": {
+    "mode": "playing",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 16,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 2.02
+   }
+  },
+  {
+   "ceremony": {
+    "mode": "victory",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 21,
+    "muted": false,
+    "scene": "detail",
+    "phase": "ceremony",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-ceremony.png"
+  },
+  {
+   "victory": {
+    "mode": "victory",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 21,
+    "muted": false,
+    "scene": "detail",
+    "phase": "result",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-victory.png"
+  },
+  {
+   "freeroam": {
+    "mode": "freeroam",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 23,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/align-390-freeroam.png"
+  }
+ ],
+ "feedTapCss": {
+  "x": 111.87179487179488,
+  "y": 583.7532051282052,
+  "w": 214.64102564102558,
+  "h": 88.29551282051284
+ },
+ "startBtnCss": {
+  "x": 97.74358974358975,
+  "y": 766.0076923076923,
+  "w": 270.51282051282055,
+  "h": 88.18717948717949
+ },
+ "muteBtnCss": {
+  "x": 302.8128205128205,
+  "y": 162,
+  "w": 88.18717948717949,
+  "h": 88.18717948717949
+ },
+ "errors": []
+}

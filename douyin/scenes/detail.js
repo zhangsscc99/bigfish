@@ -1,14 +1,20 @@
 // 详情页场景（独立文件，切到详情页或冷启动详情时按需挂载）：
-// - 完整 8 阶《神龙：吞噬进化》玩法：无限海面、高阶进屏前边缘暗流预警、3 条命 + 1.8s 无敌 + 击退
-// - 唯一移动控制：屏幕偏右下虚拟摇杆（触摸拖动，死区 9px / 满速 44px / raw^1.65 / 外环点击即转 / 动态随动锚点）
-// - 升至第 8 阶神龙触发 5.5s 不可跳过化龙演出（dy.createOffscreenVideo），结束后展示「化龙」结算页
-// - 所有 HUD、结算卡与按钮均在 Canvas 2D 内严格按 app.box 安全区绘制，无 DOM / 弹窗 / Toast
+// - 首屏对齐网页版封面/标题页：化龙主视觉 + 「神龙：吞噬进化」+ 「一尾蝌蚪 · 八阶化龙」+ 八阶进化链 + 金色「开始游戏」按钮
+// - 点击「开始游戏」后进入完整 8 阶玩法：无限海面、高阶预警、3 条命 + 1.8s 无敌 + 击退、网页版样式 HUD 与虚拟摇杆
+// - 升至第 8 阶神龙后停留 2.8s 再触发 5.5s 不可跳过化龙演出，结束后展示网页版同款「化龙」结算页
+// - 所有界面元素在 Canvas 2D 内严格按 app.box 安全区绘制，无 DOM / 弹窗 / Toast
 
+import {
+  computeCoverLayout,
+  drawDetailCover,
+  ensureDetailCoverAssets,
+} from '../dy-cover.js';
 import {
   computeDetailLayout,
   drawGameOverOverlay,
   drawPlayHud,
   drawVictoryOverlay,
+  ensureVictoryUiAssets,
 } from '../dy-hud.js';
 import { insideRect } from '../dy-buttons.js';
 import { DyVirtualJoystick } from '../dy-joystick.js';
@@ -24,13 +30,16 @@ export function createScene() {
   let app = null;
   let joystick = null;
   let layout = null;
+  let coverLayout = null;
   let press = null;
   let hovered = null;
   let pruneAccum = 0;
+  let coverTime = 0;
 
   function syncLayout() {
     if (!app || !app.box) return;
     layout = computeDetailLayout(app.box, app.designPerCss);
+    coverLayout = computeCoverLayout(app.box, app.designPerCss);
     joystick?.layout(app.box, app.designPerCss);
     app.renderer.setSafeTopCss(app.designToCssY(layout.hudRect.y + layout.hudRect.h + 10));
   }
@@ -49,6 +58,10 @@ export function createScene() {
 
   function hitButton(p) {
     const { sim, ceremony } = app.session;
+    if (sim.mode === 'title') {
+      if (coverLayout && insideRect(p, coverLayout.startBtn)) return 'startBtn';
+      return null;
+    }
     if (sim.mode === 'victory' && ceremony.phase === 'result') {
       if (insideRect(p, layout.vicRestartBtn)) return 'vicRestartBtn';
       if (insideRect(p, layout.vicContinueBtn)) return 'vicContinueBtn';
@@ -68,12 +81,17 @@ export function createScene() {
       app = hostApp;
       clearPress();
       pruneAccum = 0;
+      coverTime = 0;
 
       joystick = new DyVirtualJoystick((vx, vy) => {
         app?.session?.input?.setJoystickVector(vx, vy);
       });
 
-      app.session.enterDetailGameplay();
+      ensureDetailCoverAssets(() => app?.invalidate());
+      ensureVictoryUiAssets(() => app?.invalidate());
+      if (typeof app.session.prepareDetailAssets === 'function') {
+        app.session.prepareDetailAssets();
+      }
       syncLayout();
     },
 
@@ -82,6 +100,7 @@ export function createScene() {
       app?.session?.ceremony?.setPaused(true);
       joystick = null;
       layout = null;
+      coverLayout = null;
       app = null;
     },
 
@@ -98,6 +117,11 @@ export function createScene() {
       if (!app) return false;
       const { sim, input, ceremony, sprites } = app.session;
       app.session.tickEffects(dt);
+
+      if (sim.mode === 'title') {
+        coverTime += dt;
+        return true;
+      }
 
       if (sim.mode === 'victory') {
         ceremony.update(dt);
@@ -119,7 +143,7 @@ export function createScene() {
 
     onPointer(type, p, e) {
       if (!app || !app.box) return;
-      if (!layout) syncLayout();
+      if (!layout || !coverLayout) syncLayout();
       const { sim, audio } = app.session;
       const playing = sim.mode === 'playing' || sim.mode === 'freeroam';
       const key = hitButton(p);
@@ -151,7 +175,8 @@ export function createScene() {
       press = null;
       if (activate) {
         app.vibrate();
-        if (key === 'muteBtn') audio.toggleMute();
+        if (key === 'startBtn') app.session.enterDetailGameplay();
+        else if (key === 'muteBtn') audio.toggleMute();
         else if (key === 'vicContinueBtn') app.session.continueFreeRoam();
         else app.session.restartRun();
       }
@@ -161,6 +186,14 @@ export function createScene() {
     render(ctx) {
       if (!app) return;
       const { sim, audio, ceremony } = app.session;
+
+      // 0. 详情页首屏（对齐网页版封面/标题页）
+      if (sim.mode === 'title') {
+        if (!app.box) return;
+        if (!coverLayout) syncLayout();
+        drawDetailCover(ctx, app, coverLayout, coverTime, state('startBtn'));
+        return;
+      }
 
       // 1. 化龙结局全屏演出 + 「化龙」结算页
       if (sim.mode === 'victory') {
@@ -190,25 +223,17 @@ export function createScene() {
 
       const hudState = sim.getHudState();
 
-      // 3. 顶部安全区 HUD
+      // 3. 顶部安全区 HUD（对齐网页版深海毛玻璃栏）
       if (sim.mode === 'playing' || sim.mode === 'dying' || sim.mode === 'freeroam') {
-        drawPlayHud(ctx, app.font, layout, hudState, audio.muted, app.session.hurtPulse, sim.mode === 'dying' ? 'disabled' : state('muteBtn'));
-      }
-      // 开局题名随局内计时淡出，优先为升阶提示让位。
-      if (sim.mode === 'playing' && !sim.toast && sim.survivedSeconds < 2.5) {
-        const { cx, muteBtn, w } = layout;
-        const y = muteBtn.y + muteBtn.h + 42;
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (2.5 - sim.survivedSeconds) * 2);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 32px ' + app.font;
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = '#061827';
-        ctx.fillStyle = '#ffe0a1';
-        ctx.strokeText(app.title, cx, y, w - 16);
-        ctx.fillText(app.title, cx, y, w - 16);
-        ctx.restore();
+        drawPlayHud(
+          ctx,
+          app.font,
+          layout,
+          hudState,
+          audio.muted,
+          app.session.hurtPulse,
+          sim.mode === 'dying' ? 'disabled' : state('muteBtn')
+        );
       }
 
       // 4. 屏幕偏右下虚拟摇杆
@@ -216,7 +241,7 @@ export function createScene() {
         joystick?.render(ctx);
       }
 
-      // 5. 三条命耗尽结算卡
+      // 5. 三条命耗尽结算卡（对齐网页版）
       if (sim.mode === 'gameover') {
         drawGameOverOverlay(ctx, app.font, layout, hudState, state('goRestartBtn'));
       }

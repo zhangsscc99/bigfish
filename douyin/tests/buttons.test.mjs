@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { retryRect } from '../dy-buttons.js';
+import {
+  COVER_HINT,
+  COVER_STAGE_LABELS,
+  COVER_START_CTA,
+  COVER_SUBTITLE,
+  computeCoverLayout,
+} from '../dy-cover.js';
 import { buttonFace, estimateTextWidth, insideRect, rectInBox, rectsIntersect } from '../dy-panels.js';
 import { HUD_WORST, computeDetailLayout } from '../dy-hud.js';
 import { DyVirtualJoystick } from '../dy-joystick.js';
@@ -77,6 +84,26 @@ function checkFeedLayout(name, box, dpc) {
   return L;
 }
 
+function checkDetailCoverLayout(name, box, dpc) {
+  const C = computeCoverLayout(box, dpc);
+  const msg = 'cover ' + name + ' ' + JSON.stringify(box);
+  checkHit(C.startBtn, box, dpc);
+  for (const r of [C.titleRect, C.subRect, C.chainRect, C.startBtn, C.startFace, C.hintRect]) {
+    assert.ok(rectInBox(r, box), 'cover in box ' + msg);
+  }
+  assert.ok(C.titleRect.y + C.titleRect.h <= C.subRect.y, 'title above sub ' + msg);
+  assert.ok(C.subRect.y + C.subRect.h + 160 <= C.chainRect.y, 'dragon room ' + msg);
+  assert.ok(C.chainRect.y + C.chainRect.h <= C.startBtn.y, 'chain above startBtn ' + msg);
+  assert.ok(C.startBtn.y + C.startBtn.h <= C.hintRect.y, 'startBtn above hint ' + msg);
+  assert.ok(estimateTextWidth(COVER_SUBTITLE, C.subSize) <= C.subRect.w - 40, 'cover sub ' + msg);
+  assert.ok(estimateTextWidth(COVER_HINT, C.hintSize) <= C.hintRect.w + 1e-6, 'cover hint ' + msg);
+  assert.ok(estimateTextWidth(COVER_START_CTA, 34) <= C.startFace.w - 80, 'cover start cta ' + msg);
+  for (const label of COVER_STAGE_LABELS) {
+    assert.ok(estimateTextWidth(label, C.chainLabelSize) <= (C.chainRect.w * 116) / 1280, 'cover chain ' + label + ' ' + msg);
+  }
+  return C;
+}
+
 test('神龙：吞噬进化 uses the same full-width colon in metadata, page and scene title', () => {
   const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   const title = '神龙：吞噬进化';
@@ -100,15 +127,17 @@ test('Feed status strip never overlaps the 8-stage chain and all text fits on 39
   assert.equal(computeFeedLayout(FEED_HOSTS['390x844'].box, FEED_HOSTS['390x844'].designPerCss).tapBtn.h, 181);
 });
 
-test('Feed and detail layouts hold across 7 screen sizes × DPR 1/2 with the fallback safe box', () => {
+test('Feed, detail cover and detail gameplay layouts hold across 7 screen sizes × DPR 1/2 with the fallback safe box', () => {
   for (const [width, height] of [[320, 568], [360, 740], [360, 780], [375, 812], [390, 844], [412, 915], [430, 932]]) {
     for (const dpr of [1, 2]) {
       const scale = dpr / Math.min(width * dpr / 720, height * dpr / 1560);
       const box = { left: 56, top: 196, right: 576, bottom: 1170 };
       checkFeedLayout(width + 'x' + height + '@' + dpr, box, scale);
+      checkDetailCoverLayout(width + 'x' + height + '@' + dpr, box, scale);
       const D = computeDetailLayout(box, scale);
       for (const r of [D.muteBtn, D.goRestartBtn, D.vicRestartBtn, D.vicContinueBtn, retryRect(box, scale)]) checkHit(r, box, scale);
-      assert.ok(!rectsIntersect(D.hudRect, D.muteBtn));
+      assert.ok(rectInBox(D.hudRect, box));
+      assert.ok(insideRect({ x: D.hud.muteIcon.cx, y: D.hud.muteIcon.cy }, D.muteBtn));
       assert.ok(rectInBox(D.vicCard, box) && rectInBox(D.goCard, box));
       assert.ok(!rectsIntersect(D.vicCard, D.vicRestartBtn) && !rectsIntersect(D.vicCard, D.vicContinueBtn));
       assert.ok(!rectsIntersect(D.vicRestartBtn, D.vicContinueBtn));
@@ -119,22 +148,37 @@ test('Feed and detail layouts hold across 7 screen sizes × DPR 1/2 with the fal
   }
 });
 
-test('detail HUD, joystick, game-over and 化龙 cards fit without overlap or clipped text', () => {
+test('detail cover, HUD, joystick, game-over and 化龙 layouts fit without overlap or clipped text on 390/360/412 hosts', () => {
+  const png = readFileSync(new URL('../assets/cover/title.png', import.meta.url));
+  const aspect = png.readUInt32BE(16) / png.readUInt32BE(20);
   for (const [name, { box, designPerCss }] of Object.entries(DETAIL_HOSTS)) {
+    const C = checkDetailCoverLayout(name, box, designPerCss);
+    assert.equal(C.titleRect.w / C.titleRect.h, aspect);
+
     const D = computeDetailLayout(box, designPerCss);
     const msg = name + ' ' + JSON.stringify(box);
     for (const r of [D.muteBtn, D.goRestartBtn, D.vicRestartBtn, D.vicContinueBtn, retryRect(box, designPerCss)]) checkHit(r, box, designPerCss);
-    // HUD 与静音键同顶同高、互不相交，均在安全区内
-    assert.ok(rectInBox(D.hudRect, box) && !rectsIntersect(D.hudRect, D.muteBtn), 'hud ' + msg);
+    // 网页版样式 HUD：铺满安全区宽，静音视觉圆标落在右上热区 muteBtn 内
+    assert.ok(rectInBox(D.hudRect, box), 'hud ' + msg);
     assert.equal(D.hudRect.y, D.muteBtn.y);
-    assert.equal(D.hudRect.h, D.muteBtn.h);
+    assert.ok(insideRect({ x: D.hud.muteIcon.cx, y: D.hud.muteIcon.cy }, D.muteBtn), 'mute icon inside hit ' + msg);
     const { hud } = D;
-    assert.ok(estimateTextWidth(HUD_WORST.stage, hud.stageSize) <= hud.innerW - hud.heartsW - 14, 'hud stage ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.next, hud.captionSize) + estimateTextWidth(HUD_WORST.stats, hud.captionSize) + 12 <= hud.innerW, 'hud row3 ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.xp, hud.xpSize) <= hud.xpW && hud.barW + 12 + hud.xpW <= hud.innerW + 1e-6, 'hud xp ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.roam, hud.roamSize) <= hud.innerW, 'hud roam ' + msg);
-    assert.ok(hud.stageSize >= 24 && hud.captionSize >= 19, 'hud legible ' + msg);
-    assert.ok(hud.stageSize / designPerCss >= 14 && hud.captionSize / designPerCss >= 10.5 && hud.xpSize / designPerCss >= 10.5, 'hud css px ' + msg);
+    const row1Total =
+      estimateTextWidth(HUD_WORST.stageNum, hud.stageNumSize) +
+      hud.stageGap +
+      estimateTextWidth(HUD_WORST.stageName, hud.stageNameSize) +
+      12 +
+      hud.heartsPillW +
+      8 +
+      estimateTextWidth('吞 999', hud.statSize) +
+      hud.statGap +
+      estimateTextWidth('99:59', hud.statSize) +
+      hud.muteGap +
+      hud.muteIcon.r * 2;
+    assert.ok(row1Total <= hud.innerW + 1e-6, 'hud row1 fits ' + row1Total + ' > ' + hud.innerW + ' ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.xp, hud.xpSize) <= hud.xpW && hud.barW + 14 + hud.xpW <= hud.innerW + 1e-6, 'hud xp ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.roam, hud.roamSize) <= hud.roamW && hud.roamBarW + 14 + hud.roamW <= hud.innerW + 1e-6, 'hud roam ' + msg);
+    assert.ok(hud.stageNameSize >= 22 && hud.statSize >= 17, 'hud legible ' + msg);
     // 摇杆热区在右下，与 HUD、静音键不相交
     const joystick = new DyVirtualJoystick();
     joystick.layout(box, designPerCss);
@@ -142,32 +186,35 @@ test('detail HUD, joystick, game-over and 化龙 cards fit without overlap or cl
     const jRect = { x: joystick.centerDesign.x - jr, y: joystick.centerDesign.y - jr, w: jr * 2, h: jr * 2 };
     assert.ok(!rectsIntersect(jRect, D.hudRect) && !rectsIntersect(jRect, D.muteBtn), 'joystick ' + msg);
     assert.ok(joystick.centerDesign.x > (box.left + box.right) / 2, 'joystick right ' + msg);
-    // 失败卡：按钮在卡内，文字不超卡宽
+    // 失败卡：按钮与底部提示在卡内，文字不超卡宽
     assert.ok(D.goRestartBtn.y >= D.goCard.y && D.goRestartBtn.y + D.goRestartBtn.h <= D.goCard.y + D.goCard.h, 'go btn ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.goCaption, D.go.captionSize) <= D.goCard.w - 64, 'go caption ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.goStat, D.go.statValueSize) <= D.go.statW - 20, 'go stat ' + msg);
-    // 化龙结算卡在按钮上方，不与按钮相交；题词、数值、纪录都在卡内
+    assert.ok(estimateTextWidth(HUD_WORST.goCaption, D.go.captionSize) <= D.goCard.w - 56, 'go caption ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.goStat, D.go.statValueSize) <= D.go.statW - 14, 'go stat ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.goHint, D.go.hintSize) <= D.goCard.w - 56, 'go hint ' + msg);
+    // 化龙结算内容在按钮上方，不与按钮相交；神龙头部留空 >= 40%
     assert.ok(rectInBox(D.vicCard, box) && D.vicCard.y + D.vicCard.h <= Math.min(D.vicRestartBtn.y, D.vicContinueBtn.y), 'vic card ' + msg);
     assert.ok(D.vicCard.y > box.top + (box.bottom - box.top) * 0.4, 'dragon head stays clear ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.vicSub, D.vic.subSize) <= D.vicCard.w - 56, 'vic sub ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.vicSub, D.vic.subSize) <= D.vicCard.w - 40, 'vic sub ' + msg);
     assert.ok(estimateTextWidth(HUD_WORST.vicRecord, D.vic.recordSize) <= D.vicCard.w - 56, 'vic record ' + msg);
-    assert.ok(estimateTextWidth(HUD_WORST.vicValue, D.vic.valueSize) <= D.vicCard.w / 2 - 40, 'vic value ' + msg);
+    assert.ok(estimateTextWidth(HUD_WORST.vicValue, D.vic.valueSize) <= D.vicCard.w / 2 - 36, 'vic value ' + msg);
     for (const [rect, label] of [[D.vicRestartBtn, '再来一局'], [D.vicContinueBtn, '继续遨游'], [D.goRestartBtn, '重新开始']]) {
-      const face = buttonFace(rect, label);
-      assert.ok(estimateTextWidth(label, 28) + 1.25 * 28 <= face.w - face.h, 'btn label ' + label + ' ' + msg);
+      assert.ok(estimateTextWidth(label, 28) <= rect.w - 32, 'btn label ' + label + ' ' + msg);
     }
   }
 });
 
-test('release must match the live button, pointer and phase, including after cancellation', () => {
+test('detail starts on title cover, enters gameplay only on valid startBtn release, and guards all button phases', () => {
   const box = { left: 56, top: 196, right: 576, bottom: 1170 };
   const designPerCss = 1560 / 844;
+  const cover = computeCoverLayout(box, designPerCss);
   const layout = computeDetailLayout(box, designPerCss);
   const actions = [];
   const session = {
-    sim: { mode: 'playing' }, ceremony: { phase: 'idle' },
+    sim: { mode: 'title' }, ceremony: { phase: 'idle' },
     audio: { unlock() {}, toggleMute() { actions.push('mute'); } },
-    enterDetailGameplay() {}, restartRun() { actions.push('restart'); },
+    prepareDetailAssets() { actions.push('prepare'); },
+    enterDetailGameplay() { actions.push('start'); session.sim.mode = 'playing'; },
+    restartRun() { actions.push('restart'); },
     continueFreeRoam() { actions.push('roam'); },
   };
   const scene = createDetail();
@@ -175,6 +222,23 @@ test('release must match the live button, pointer and phase, including after can
     designToCssY: y => y / designPerCss, invalidate() {}, vibrate() {} });
   const send = (type, rect, pointerId = 1) => scene.onPointer(type, center(rect), { pointerId });
   const { muteBtn, goRestartBtn, vicRestartBtn, vicContinueBtn } = layout;
+
+  // 首屏为标题页：不自动开局；点静音位无效；按住开始移出/取消无效；正常点击开始游戏才进入 playing
+  assert.equal(session.sim.mode, 'title');
+  assert.deepEqual(actions, ['prepare']);
+  send('pointerdown', muteBtn);
+  send('pointerup', muteBtn);
+  send('pointerdown', cover.startBtn);
+  send('pointerup', muteBtn);
+  send('pointerdown', cover.startBtn);
+  send('pointercancel', cover.startBtn);
+  assert.deepEqual(actions, ['prepare']);
+  send('pointerdown', cover.startBtn);
+  send('pointerup', cover.startBtn);
+  assert.equal(session.sim.mode, 'playing');
+  assert.deepEqual(actions, ['prepare', 'start']);
+
+  // 游戏内、失败页、化龙合帧与结算阶段防误触
   send('pointerdown', muteBtn);
   send('pointerup', muteBtn, 2);
   send('pointercancel', muteBtn);
@@ -182,7 +246,7 @@ test('release must match the live button, pointer and phase, including after can
   send('pointerdown', muteBtn);
   scene.onLayout();
   send('pointerup', muteBtn);
-  assert.deepEqual(actions, []);
+  assert.deepEqual(actions, ['prepare', 'start']);
   send('pointerdown', muteBtn);
   send('pointerup', muteBtn);
   session.sim.mode = 'gameover';
@@ -195,10 +259,10 @@ test('release must match the live button, pointer and phase, including after can
   send('pointerup', vicContinueBtn);
   send('pointerdown', vicRestartBtn);
   send('pointerup', vicContinueBtn);
-  assert.deepEqual(actions, ['mute', 'restart']);
+  assert.deepEqual(actions, ['prepare', 'start', 'mute', 'restart']);
   send('pointerdown', vicRestartBtn);
   send('pointerup', vicRestartBtn);
   send('pointerdown', vicContinueBtn);
   send('pointerup', vicContinueBtn);
-  assert.deepEqual(actions, ['mute', 'restart', 'restart', 'roam']);
+  assert.deepEqual(actions, ['prepare', 'start', 'mute', 'restart', 'restart', 'roam']);
 });

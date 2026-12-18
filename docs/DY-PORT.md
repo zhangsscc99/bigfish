@@ -236,3 +236,38 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `douyin/shared/game/oceanBg.js`、`douyin/shared/game/renderer.js` 已由 `scripts/sync-shared-dy.mjs` 逐字节同步（`--check` 通过）；`oceanBg.js` 在抖音宿主检测到 `dy.createOffscreenVideo` 时使用 `detail/assets/ocean/ocean-bg.jpg`、构造即加载、世界空间无缝平铺（双缓冲平移 + 窄条重铺）。
 - 验收：`check douyin --json` → `ok:true / errors: []`（9 条既有忽略 warning）；`cd douyin && node --test` 13/13；模拟器 390×844 详情页实测加载 `ocean-bg.jpg` 200（208,415 B），开局海面为浅蓝焦散海底，无兜底色/无报错（`docs/dy-shots/dy-smoke-playing.png`）。
 - 注意：抖音 SDK `Image()` 的 `decoding` 属性不可写——共享代码不得设置 `img.decoding`。
+
+---
+
+## 10. 2026-12-18 视觉全面对齐网页版（标题保留《神龙：吞噬进化》，`lane/douyin-align`）
+
+以基线 `d8c048b`（回退标签 `rollback-before-douyinalign`）为起点，除抖音必需的平台外壳（Feed 卡片、`轻点吞噬试玩` 朱红按钮、平台 `进入详情` 与抖音宿主适配层）外，详情页首屏、游戏内 HUD、升阶提示、失败页与化龙演出/结算页全部对齐网页版（`index.html`、`src/style.css`、`src/ui/cover.css`、`src/ui/victory.css`、`src/ui/hud.js`、`src/ui/ceremonyPlayer.js`），标题保持《神龙：吞噬进化》。
+
+### 10.1 改动与文件清单
+
+| 文件 | 变更说明 |
+|---|---|
+| `douyin/dy-cover.js`（新增） | 详情页首屏（标题/封面页）：深绛霞光底 + 羽化祥云 + 星轨光环 + 羽化神龙日轮主视觉 + 红金主标题「神龙：吞噬进化」+ 副题「一尾蝌蚪 · 八阶化龙」+ 八阶进化链（无黑框，按网页列宽权重对齐）+ 金色「开始游戏」按钮（热区 ≥88×88 CSS px）+ 提示「拖动虚拟摇杆 · 吞噬同阶或低阶生物」；全渐变离屏烘焙，零每帧渐变 |
+| `douyin/scenes/detail.js` | 进详情先呈标题封面页（`sim.mode === 'title'`），点击金色「开始游戏」后才调用 `enterDetailGameplay()` 进入游戏（并无缝继承 Feed 试玩进度）；移除旧开局 2.5s 悬浮题名 |
+| `douyin/dy-session.js` | 新增 `prepareDetailAssets()`，挂载详情页时仅启用详情分包资源而不抢先开局 |
+| `douyin/dy-hud.js` | ① 游戏内 HUD 改为网页版双行深海毛玻璃栏（`第 N 阶` 青碧 + 阶名象牙白 + 3 心形胶囊 + `吞 N 00:00` + 玻璃圆静音按钮，热区 ≥88×88 CSS px；第二行玉青→暖金三段式圆头经验条，无 `ctx.clip()`）；② 失败页改为深海暗红细边卡片、`被【X】吞噬`、三格数据、青金渐变胶囊「重新开始」与「点击按钮开启新一局深海蜕变」；③ 化龙结算页去掉黑框卡片，改为开放式祥云托底 + 「第 8 阶 · 神龙」双菱金线 + 书法「化龙」+ 朱红倾斜「神龙通关」印章 + 渐隐双栏数据（秒表/小鱼图标）+ 奖杯「最快纪录」与红底「新纪录」徽章 + 金/绛双八角按钮（合帧期隐藏不可点，result 阶段显现） |
+| `douyin/dy-ceremony.js` | 对齐网页版 `victory.css` 竖屏构图：冷海→朱红霞光背景、2.5s..4.5s 平滑拉远（顶边居中锚定）、终帧海报四边柔羽化无缝融底；保留 `DRAGON_CEREMONY_DELAY_MS`（2.8s 化龙停留）与 5.5s 不可跳过演出 |
+| `douyin/dy-renderer.js` | 升阶提示条对齐网页版深海半透明底 + 阶色边框 + 圆角 14 |
+| `douyin/detail/assets/cover/{clouds,orbit,start-btn}.png`、`douyin/detail/assets/victory/{hualong-title,clouds}.png` | 由网页版对应 SVG 离线栅格化并 256 色量化（共 86.7 KB），避免抖音小游戏运行期依赖 `.svg` 或 `.webp` |
+| `douyin/tests/buttons.test.mjs` | 保留全部既有断言，补充详情首屏布局与「开始游戏」热区/防误触测试 |
+| `docs/dy-shots/actions.json`、`docs/dy-shots/tools/playwright-shots.mjs` | 同步详情首屏点击「开始游戏」步骤及 2.8s 化龙延迟后的演出帧与结算页采集 |
+
+### 10.2 抖音平台约束导致的必要差异说明
+
+- **化龙演出媒体**：网页版使用 127 帧 720×1280 `.webp`（约 16 MB），抖音小站构建会静默剔除/转码 `.webp` 且需控分包体，因此继续使用既有 `detail/assets/fx/dragon-ascension.mp4`（2.17 MB）经 `dy.createOffscreenVideo()` + 离屏画布 `paintTo` 合成（非 HTML `<video>`），配四边柔羽化 `shenlong.jpg` 无缝收尾。
+- **静音与按钮热区**：视觉造型严格对齐网页版（如 28px 级玻璃圆静音标、4.2:1 金色开始按钮、双八角结算按钮），触摸判定矩形则按抖音容器规范保持 `≥88×88 CSS px` 并完全落在 `app.box` 安全区内。
+- **Feed 外壳**：保留 Feed 推荐流场景（`scenes/feed.js`）、朱红「轻点吞噬试玩」按钮及平台侧「进入详情」入口，标题与素材均为《神龙：吞噬进化》（无旧名残留）。
+
+### 10.3 验收结果（2026-12-18）
+
+- `node scripts/sync-shared-dy.mjs --check`：5 个共享模块逐字节一致；非抖音源码（`index.html`、`src/`、`public/`、`e2e/`）0 改动。
+- `cd douyin && node --test`：**13/13 通过**（0 失败、0 跳过）。
+- `douyin-interact-bridge-cli check`：`ok: true`、`errors: []`、`container: passed`、`canvas2d: 0 errors`（11 条既有忽略提示；注：ExFAT 外置盘会生成 macOS `._*` AppleDouble 文件，在 APFS 暂存目录校验与打包均 0 错误）。
+- `douyin-interact-bridge-cli pack --out /tmp/bigfish-douyin-align.zip`：**5,227,501 B（4.99 MiB）**，SHA-256 `0880835bb881f942a2b6ce343701fd8ad54e7050f578a5c234e4d2c7feda9a0d`。
+- 模拟器 390×844 与 360×740 实测全流程（`errors: []`），截图保存于 `docs/dy-shots/align-{390,360}-{feed,detail-cover,detail-playing,late-stage,gameover,ceremony,victory,freeroam}.png`。
+

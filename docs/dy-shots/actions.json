@@ -22,6 +22,27 @@
       }
     },
     {
+      "id": "detail-cover-start",
+      "name": "Detail title cover golden start button",
+      "scene": "detail",
+      "canvas_point": {
+        "x": 0.482,
+        "y": 0.898
+      },
+      "gesture": {
+        "type": "tap"
+      },
+      "expect": {
+        "region_change": {
+          "x": 0.08,
+          "y": 0.14,
+          "width": 0.84,
+          "height": 0.72,
+          "min_fraction": 0.2
+        }
+      }
+    },
+    {
       "id": "detail-mute",
       "name": "Detail sound mute",
       "scene": "detail",
@@ -34,11 +55,11 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.735,
-          "y": 0.164,
-          "width": 0.08,
-          "height": 0.032,
-          "min_fraction": 0.12
+          "x": 0.76,
+          "y": 0.13,
+          "width": 0.14,
+          "height": 0.06,
+          "min_fraction": 0.02
         }
       }
     },
@@ -55,11 +76,11 @@
       },
       "expect": {
         "region_change": {
-          "x": 0.735,
-          "y": 0.164,
-          "width": 0.08,
-          "height": 0.032,
-          "min_fraction": 0.12
+          "x": 0.76,
+          "y": 0.13,
+          "width": 0.14,
+          "height": 0.06,
+          "min_fraction": 0.02
         }
       }
     },
@@ -74,9 +95,9 @@
       "expect": {
         "region_change": {
           "x": 0.05,
-          "y": 0.15,
+          "y": 0.22,
           "width": 0.9,
-          "height": 0.7,
+          "height": 0.65,
           "min_fraction": 0.01
         }
       }
@@ -98,9 +119,9 @@
       "expect": {
         "region_change": {
           "x": 0.05,
-          "y": 0.15,
+          "y": 0.22,
           "width": 0.9,
-          "height": 0.7,
+          "height": 0.65,
           "min_fraction": 0.02
         }
       }
