@@ -1,22 +1,25 @@
-import { drawButton, minHit } from './dy-buttons.js';
+import {
+  UI,
+  drawHairRule,
+  drawPanel,
+  drawProgress,
+  drawGlow,
+  estimateTextWidth,
+  fitSize,
+  minHit,
+  roundRectPath,
+  setFitFont,
+} from './dy-panels.js';
+import { drawButton } from './dy-buttons.js';
 import { MAX_STAGE, getStageConfig } from './shared/config/stages.js';
+
+export { roundRectPath };
 
 export function formatTime(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-}
-
-export function roundRectPath(ctx, x, y, w, h, r) {
-  const rr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
 }
 
 function drawHeart(ctx, cx, cy, size, alive) {
@@ -31,52 +34,91 @@ function drawHeart(ctx, cx, cy, size, alive) {
   ctx.bezierCurveTo(s * 1.12, -s * 0.82, s * 1.15, s * 0.15, 0, s * 0.82);
   ctx.closePath();
   if (alive) {
-    ctx.fillStyle = '#ff6b6b';
+    ctx.fillStyle = '#ff6a5c';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 232, 224, 0.72)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 226, 214, 0.75)';
   } else {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 130, 130, 0.36)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 150, 140, 0.4)';
   }
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
   ctx.restore();
 }
+
+// 每个文字位最长的可能文案；布局按它们估宽定字号，测试据此断言不溢出。
+export const HUD_WORST = {
+  stage: '第8阶 神龙',
+  next: '下一阶 神龙',
+  stats: '吞 999 · 99:59',
+  xp: '3600/3600',
+  roam: '神龙腾海 · 自由遨游',
+  goCaption: '三条命耗尽 · 止步深海',
+  goTitle: '被神龙吞噬',
+  goStat: '第8阶 神龙',
+  vicCaption: '第 8 阶 · 神龙',
+  vicSub: '始于一尾蝌蚪，今已龙腾九天',
+  vicRecord: '最快纪录 99:59 · 新纪录',
+  vicValue: '999 只',
+};
 
 export function computeDetailLayout(box, designPerCss = 1) {
   const hit = minHit(designPerCss);
   const w = box.right - box.left;
   const h = box.bottom - box.top;
   const cx = (box.left + box.right) * 0.5;
+  const css = px => Math.ceil(px * designPerCss);
+  const caption = Math.max(UI.size.caption, css(11.5));
 
+  // ---- 顶部 HUD：左侧信息面板与右侧静音键同高同顶，三行：当前阶+命数 / 经验条 / 下一阶+吞噬计时
   const muteBtn = { x: box.right - hit, y: box.top, w: hit, h: hit };
-  const hudRect = {
-    x: box.left,
-    y: box.top + Math.max(0, (hit - 136) / 2),
-    w: w - hit,
-    h: 136,
+  const hudRect = { x: box.left, y: box.top, w: Math.max(200, muteBtn.x - 12 - box.left), h: hit };
+  const hudPad = 20;
+  const innerW = hudRect.w - hudPad * 2;
+  const heartSize = 28;
+  const heartStep = 36;
+  const heartsW = heartStep * 2 + heartSize;
+  const hud = {
+    pad: hudPad,
+    innerW,
+    heartSize,
+    heartStep,
+    heartsW,
+    row1: hudRect.y + hudRect.h * 0.27,
+    barY: hudRect.y + hudRect.h * 0.54 - 6,
+    barH: 12,
+    row3: hudRect.y + hudRect.h * 0.8,
+    stageSize: fitSize(HUD_WORST.stage, Math.max(32, css(15)), innerW - heartsW - 14, 22),
+    captionSize: Math.min(
+      fitSize(HUD_WORST.next, caption, innerW * 0.44, 17),
+      fitSize(HUD_WORST.stats, caption, innerW * 0.54, 17)
+    ),
+  };
+  hud.xpSize = fitSize(HUD_WORST.xp, Math.max(22, css(11)), innerW * 0.34, 17);
+  hud.xpW = Math.ceil(estimateTextWidth(HUD_WORST.xp, hud.xpSize));
+  hud.barW = innerW - hud.xpW - 12;
+  hud.roamSize = fitSize(HUD_WORST.roam, caption, innerW * 0.5, 16);
+
+  // ---- 失败结算卡（按钮在卡内底部）
+  const goCardW = Math.min(560, w - 32);
+  const goBtnW = Math.max(hit, Math.min(380, goCardW - 64));
+  const goNaturalH = 318 + hit + 20;
+  const goCardH = Math.min(goNaturalH, h - 24);
+  const goCard = { x: cx - goCardW * 0.5, y: box.top + (h - goCardH) * 0.45, w: goCardW, h: goCardH };
+  const goRestartBtn = { x: cx - goBtnW / 2, y: goCard.y + goCard.h - hit - 20, w: goBtnW, h: hit };
+  const goContentScale = Math.min(1, (goRestartBtn.y - goCard.y - 8) / 310);
+  const goStatW = (goCardW - 56 - 2 * 12) / 3;
+  const go = {
+    contentScale: goContentScale,
+    statW: goStatW,
+    captionSize: fitSize(HUD_WORST.goCaption, 26, goCardW - 64, 18),
+    titleSize: fitSize(HUD_WORST.goTitle, 46, goCardW - 64, 28),
+    statLabelSize: fitSize('存活时间', Math.max(22, css(11)), goStatW - 20, 16),
+    statValueSize: fitSize(HUD_WORST.goStat, 30, goStatW - 20, 18),
   };
 
-  const goCardW = Math.min(580, w - 24);
-  const goCardH = Math.min(580, h - 12);
-  const goCard = {
-    x: cx - goCardW * 0.5,
-    y: box.top + (h - goCardH) * 0.48,
-    w: goCardW,
-    h: goCardH,
-  };
-  const goBtnW = Math.max(hit, Math.min(380, goCardW - 54));
-  const goRestartBtn = {
-    x: cx - goBtnW / 2,
-    y: goCard.y + goCard.h - hit - 12,
-    w: goBtnW,
-    h: hit,
-  };
-
-  // Stack the two actions only if side by side would shrink either target below 88 CSS px.
+  // ---- 化龙结算：底部一张结算卡 + 两枚按钮，神龙头部与日轮留在画面上半部不被遮挡
   const gap = 20;
   const total = Math.min(540, w - 24);
   const stacked = total < hit * 2 + gap;
@@ -88,179 +130,160 @@ export function computeDetailLayout(box, designPerCss = 1) {
     w: btnW,
     h: hit,
   };
-  const vicContinueBtn = {
-    x: stacked ? cx - btnW / 2 : cx + gap / 2,
-    y: btnY,
-    w: btnW,
-    h: hit,
+  const vicContinueBtn = { x: stacked ? cx - btnW / 2 : cx + gap / 2, y: btnY, w: btnW, h: hit };
+  const vicW = Math.min(560, w - 24);
+  const vicNaturalH = 396;
+  const vicBottom = vicRestartBtn.y - 8;
+  const vicScale = Math.min(1, (vicBottom - box.top - 8) / vicNaturalH);
+  const vicH = vicNaturalH * vicScale;
+  const vicCard = { x: cx - vicW / 2, y: vicBottom - vicH, w: vicW, h: vicH };
+  const vic = {
+    scale: vicScale,
+    captionSize: fitSize(HUD_WORST.vicCaption, Math.max(24, css(11.5)), vicW - 200, 18),
+    subSize: fitSize(HUD_WORST.vicSub, 27, vicW - 56, 18),
+    valueSize: fitSize(HUD_WORST.vicValue, 46, vicW / 2 - 40, 26),
+    recordSize: fitSize(HUD_WORST.vicRecord, Math.max(25, css(12)), vicW - 56, 18),
+    labelSize: Math.max(UI.size.caption, css(11.5)),
   };
 
   return {
     cx,
     w,
     h,
+    hit,
     hudRect,
+    hud,
     muteBtn,
     goCard,
+    go,
     goRestartBtn,
+    vicCard,
+    vic,
     vicRestartBtn,
     vicContinueBtn,
   };
 }
 
 /**
- * Draws the in-game top HUD bar (stage, next target, 3 lives, XP bar, eaten count, timer, mute).
+ * 顶部 HUD（墨玉谍）：第一行「第N阶 名称」+ 三命；第二行经验条 + 数值；第三行「下一阶 X」+「吞 N · 计时」。
  */
 export function drawPlayHud(ctx, font, layout, hudState, muted, hurtPulse, muteState) {
-  const { hudRect, muteBtn } = layout;
+  const { hudRect, muteBtn, hud } = layout;
   const { player, stats, survivedSeconds, mode } = hudState;
 
   ctx.save();
-  // Frosted abyssal backing bar
-  roundRectPath(ctx, hudRect.x, hudRect.y, hudRect.w, hudRect.h, 24);
-  ctx.fillStyle = 'rgba(5, 20, 38, 0.78)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(135, 223, 214, 0.34)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  const row1Y = hudRect.y + 40;
-  const row2Y = hudRect.y + 96;
-
-  // Stage pill (left)
-  const stageText = '第' + player.stage + '阶 ' + player.name;
-  ctx.textAlign = 'left';
+  drawPanel(ctx, hudRect.x, hudRect.y, hudRect.w, hudRect.h, UI.panelR, 'hud');
+  const left = hudRect.x + hud.pad;
+  const right = hudRect.x + hudRect.w - hud.pad;
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffcf80';
-  ctx.font = '700 32px ' + font;
-  ctx.fillText(stageText, hudRect.x + 14, row1Y, hudRect.w * 0.36);
 
-  const nextLabel =
-    player.stage < MAX_STAGE && player.xpToNext
-      ? '→' + getStageConfig(player.stage + 1).name
-      : '终阶';
-  ctx.fillStyle = 'rgba(135, 223, 214, 0.88)';
-  ctx.font = '600 28px ' + font;
-  ctx.fillText(nextLabel, hudRect.x + 22 + hudRect.w * 0.36, row1Y, hudRect.w * 0.22);
+  // 行 1：当前阶（主信息，金色）
+  ctx.textAlign = 'left';
+  const stageNo = '第' + player.stage + '阶 ';
+  setFitFont(ctx, stageNo + player.name, '700', hud.stageSize, hud.innerW - hud.heartsW - 14, font, 20);
+  ctx.fillStyle = UI.creamDim;
+  ctx.fillText(stageNo, left, hud.row1);
+  ctx.fillStyle = UI.gold;
+  ctx.fillText(player.name, left + ctx.measureText(stageNo).width, hud.row1);
 
-  // 3 Lives (vector hearts)
-  const heartStep = Math.min(36, hudRect.w * 0.10);
-  const heartStartX = muteBtn.x - heartStep * 3;
   const heartScale = hurtPulse > 0 ? 1 + Math.sin(hurtPulse * Math.PI * 3) * 0.16 : 1;
+  const heartX0 = right - hud.heartSize / 2 - hud.heartStep * (player.maxLives - 1);
   for (let i = 0; i < player.maxLives; i++) {
-    drawHeart(ctx, heartStartX + i * heartStep, row1Y, heartStep * 0.78 * heartScale, i < player.lives);
+    drawHeart(ctx, heartX0 + i * hud.heartStep, hud.row1, hud.heartSize * heartScale, i < player.lives);
   }
+
+  // 行 2：经验条
+  const finalStage = mode === 'freeroam' || player.stage >= MAX_STAGE;
+  const pct = !finalStage && player.xpToNext ? player.xp / player.xpToNext : 1;
+  if (finalStage) {
+    drawProgress(ctx, left, hud.barY, hud.innerW, hud.barH, 1, 'gold');
+  } else {
+    drawProgress(ctx, left, hud.barY, hud.barW, hud.barH, pct, 'gold');
+    ctx.textAlign = 'right';
+    ctx.font = '600 ' + hud.xpSize + 'px ' + font;
+    ctx.fillStyle = UI.cream;
+    ctx.fillText(Math.floor(player.xp) + '/' + player.xpToNext, right, hud.barY + hud.barH / 2 + 1);
+  }
+
+  // 行 3：下一阶（左）与吞噬 · 计时（右），次要信息用浅灰
+  ctx.font = '500 ' + hud.captionSize + 'px ' + font;
+  ctx.textAlign = 'left';
+  if (finalStage) {
+    ctx.fillStyle = UI.gold;
+    ctx.font = '600 ' + hud.roamSize + 'px ' + font;
+    ctx.fillText('神龙腾海 · 自由遨游', left, hud.row3);
+    ctx.font = '500 ' + hud.captionSize + 'px ' + font;
+  } else {
+    ctx.fillStyle = UI.caption;
+    ctx.fillText('下一阶 ', left, hud.row3);
+    const lw = ctx.measureText('下一阶 ').width;
+    ctx.fillStyle = UI.teal;
+    ctx.fillText(getStageConfig(player.stage + 1).name, left + lw, hud.row3);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = UI.caption;
+  ctx.fillText('吞 ' + stats.eatenCount + ' · ' + formatTime(survivedSeconds), right, hud.row3);
 
   drawButton(ctx, font, muteBtn, '', muted ? 'muted' : 'sound', muted ? 'vermilion' : 'jade', muteState);
-
-  const barX = hudRect.x + 14;
-  const barW = hudRect.w * 0.45;
-  const barH = 26;
-  const barY = row2Y - barH * 0.5;
-  const pct =
-    player.stage < MAX_STAGE && player.xpToNext
-      ? Math.max(0, Math.min(1, player.xp / player.xpToNext))
-      : 1;
-
-  roundRectPath(ctx, barX, barY, barW, barH, 13);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.fill();
-
-  if (pct > 0.01) {
-    const fillW = Math.max(20, barW * pct);
-    roundRectPath(ctx, barX, barY, fillW, barH, 13);
-    ctx.fillStyle = player.stage >= MAX_STAGE ? '#ffcf80' : '#58cfc4';
-    ctx.fill();
-  }
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = player.stage === MAX_STAGE ? '#42260d' : '#ffffff';
-  ctx.font = '700 22px ' + font;
-  const xpLabel =
-    mode === 'freeroam' || player.stage >= MAX_STAGE
-      ? '神龙腾海 · 自由遨游'
-      : Math.floor(player.xp) + ' / ' + player.xpToNext;
-  ctx.fillText(xpLabel, barX + barW * 0.5, row2Y + 1, barW - 12);
-
-  // Eaten count & timer
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255, 245, 217, 0.92)';
-  ctx.font = '600 28px ' + font;
-  ctx.fillText('吞 ' + stats.eatenCount + '   ' + formatTime(survivedSeconds), hudRect.x + hudRect.w - 14, row2Y + 1, hudRect.w - barW - 44);
-
   ctx.restore();
 }
 
 /**
- * Draws the Game Over card purely in Canvas 2D inside `app.box`.
+ * 三条命耗尽结算卡：红色细说明 → 大标题 → 三格数据 → 卡内主按钮。
  */
 export function drawGameOverOverlay(ctx, font, layout, hudState, restartState) {
-  const { cx, goCard, goRestartBtn } = layout;
+  const { cx, goCard, goRestartBtn, go } = layout;
   const { player, stats, survivedSeconds } = hudState;
 
   ctx.save();
-  roundRectPath(ctx, goCard.x, goCard.y, goCard.w, goCard.h, 32);
-  ctx.fillStyle = 'rgba(8, 18, 34, 0.90)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 118, 108, 0.55)';
-  ctx.lineWidth = 2.6;
-  ctx.stroke();
-
+  drawPanel(ctx, goCard.x, goCard.y, goCard.w, goCard.h, 32, 'go');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Keep the text and stats above the expanded restart target on short screens.
-  const contentScale = Math.min(1, (goRestartBtn.y - goCard.y - 12) / 348);
   ctx.save();
   ctx.translate(cx, goCard.y);
-  ctx.scale(contentScale, contentScale);
+  ctx.scale(go.contentScale, go.contentScale);
   ctx.translate(-cx, -goCard.y);
-  ctx.fillStyle = '#ff8a80';
-  ctx.font = '600 28px ' + font;
-  ctx.fillText('三条命耗尽 · 止步深海', cx, goCard.y + 72, goCard.w - 48);
+  ctx.fillStyle = UI.danger;
+  ctx.font = '600 ' + go.captionSize + 'px ' + font;
+  ctx.fillText('三条命耗尽 · 止步深海', cx, goCard.y + 58);
 
-  const killer = stats.killedByName || '高阶生物';
-  ctx.fillStyle = '#fff5d9';
-  ctx.font = '700 46px ' + font;
-  ctx.fillText('被' + killer + '吞噬', cx, goCard.y + 146, goCard.w - 48);
+  ctx.fillStyle = UI.cream;
+  ctx.font = '700 ' + go.titleSize + 'px ' + font;
+  ctx.fillText('被' + (stats.killedByName || '高阶生物') + '吞噬', cx, goCard.y + 122, goCard.w - 64);
 
-  // 3 stat boxes
-  const statGap = 14;
-  const statW = (goCard.w - 64 - statGap * 2) / 3;
-  const statH = 128;
-  const statY = goCard.y + 220;
+  const statGap = 12;
+  const statH = 118;
+  const statY = goCard.y + 178;
   const items = [
     ['达到阶段', '第' + player.stage + '阶 ' + player.name],
     ['存活时间', formatTime(survivedSeconds)],
     ['吞噬数量', stats.eatenCount + ' 只'],
   ];
-
   for (let i = 0; i < items.length; i++) {
-    const sx = goCard.x + 32 + i * (statW + statGap);
-    roundRectPath(ctx, sx, statY, statW, statH, 18);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    const sx = goCard.x + 28 + i * (go.statW + statGap);
+    roundRectPath(ctx, sx, statY, go.statW, statH, 14);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(135, 223, 214, 0.24)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = UI.hairline;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-
-    ctx.fillStyle = 'rgba(135, 223, 214, 0.82)';
-    ctx.font = '500 24px ' + font;
-    ctx.fillText(items[i][0], sx + statW * 0.5, statY + statH * 0.33, statW - 14);
-
-    ctx.fillStyle = '#fff5d9';
-    ctx.font = '700 30px ' + font;
-    ctx.fillText(items[i][1], sx + statW * 0.5, statY + statH * 0.7, statW - 14);
+    ctx.fillStyle = UI.caption;
+    ctx.font = '500 ' + go.statLabelSize + 'px ' + font;
+    ctx.fillText(items[i][0], sx + go.statW / 2, statY + statH * 0.32);
+    setFitFont(ctx, items[i][1], '700', go.statValueSize, go.statW - 20, font, 16);
+    ctx.fillStyle = UI.cream;
+    ctx.fillText(items[i][1], sx + go.statW / 2, statY + statH * 0.68);
   }
-
   ctx.restore();
+
   drawButton(ctx, font, goRestartBtn, '重新开始', 'restart', 'vermilion', restartState);
   ctx.restore();
 }
 
 /**
- * Draws the 「化龙」 Victory Settlement UI over the held Shenlong poster
- * (smoothly fades in during 4.5s..5.5s merge, buttons only interactive in 'result' phase).
+ * 「化龙」结算：底部单张结算卡（阶名 → 化龙 → 题词 → 用时/吞噬 → 纪录）+ 主/次两枚按钮。
+ * 演出 4.5–5.5s 合帧阶段淡入，只有 result 阶段按钮可点。
  */
 export function drawVictoryOverlay(
   ctx,
@@ -272,14 +295,7 @@ export function drawVictoryOverlay(
   const alpha = phase === 'result' ? 1 : Math.max(0, Math.min(1, mergeProgress));
   if (alpha <= 0.01) return;
 
-  const { cx, w, vicRestartBtn, vicContinueBtn } = layout;
-  const boxTop = layout.hudRect.y;
-  const panelW = Math.min(540, w - 24);
-  const panelH = 224;
-  const panelX = cx - panelW / 2;
-  const panelY = vicRestartBtn.y - panelH - 22;
-
-  // Ease-out eaten count roll-up during merge (matching web hud.js)
+  const { cx, vicCard: card, vic, vicRestartBtn, vicContinueBtn } = layout;
   const rollT = phase === 'result' ? 1 : Math.max(0, Math.min(1, (mergeProgress - 0.26) / 0.58));
   const rolledEaten = rollT >= 1 ? eaten : Math.round(eaten * (1 - Math.pow(1 - rollT, 3)));
 
@@ -288,73 +304,62 @@ export function drawVictoryOverlay(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Top header block (keeps middle dragon unobstructed)
-  const headerScale = Math.min(1, (panelY - boxTop - 12) / 220, w / 304);
+  drawPanel(ctx, card.x, card.y, card.w, card.h, 32, 'vic');
   ctx.save();
-  ctx.translate(cx, boxTop);
-  ctx.scale(headerScale, headerScale);
-  ctx.translate(-cx, -boxTop);
-  roundRectPath(ctx, cx - 150, boxTop + 14, 300, 50, 25);
-  ctx.fillStyle = 'rgba(18, 8, 16, 0.72)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 207, 128, 0.65)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.translate(cx, card.y);
+  ctx.scale(vic.scale, vic.scale);
+  ctx.translate(-cx, -card.y);
+  const y = card.y;
 
-  ctx.fillStyle = '#ffcf80';
-  ctx.font = '700 28px ' + font;
-  ctx.fillText('第 8 阶 · 神龙', cx, boxTop + 40);
+  drawGlow(ctx, cx, y + 112, 150, 'red');
+  ctx.fillStyle = UI.gold;
+  ctx.font = '600 ' + vic.captionSize + 'px ' + font;
+  ctx.fillText('第 8 阶 · 神龙', cx, y + 42);
+  const capHalf = estimateTextWidth('第 8 阶 · 神龙', vic.captionSize) / 2 + 18;
+  drawHairRule(ctx, cx, y + 42, capHalf, 64);
 
-  ctx.fillStyle = '#fff5d9';
-  ctx.font = '700 78px ' + font;
+  ctx.font = '700 84px ' + font;
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#601c0c';
-  ctx.lineWidth = 9;
-  ctx.strokeText('化龙', cx, boxTop + 130);
-  ctx.fillText('化龙', cx, boxTop + 128);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(90, 20, 8, 0.9)';
+  ctx.strokeText('化龙', cx, y + 114);
+  ctx.fillStyle = '#ffe9b0';
+  ctx.fillText('化龙', cx, y + 112);
 
-  const subtitleW = Math.min(452, w - 24);
-  roundRectPath(ctx, cx - subtitleW / 2, boxTop + 170, subtitleW, 50, 25);
-  ctx.fillStyle = 'rgba(48, 10, 8, 0.78)';
-  ctx.fill();
-  ctx.fillStyle = '#ffe3a0';
-  ctx.font = '600 29px ' + font;
-  ctx.fillText('始于一尾蝌蚪，今已龙腾九天', cx, boxTop + 195, subtitleW - 28);
+  ctx.fillStyle = UI.creamDim;
+  ctx.font = '500 ' + vic.subSize + 'px ' + font;
+  ctx.fillText('始于一尾蝌蚪，今已龙腾九天', cx, y + 178);
 
-  ctx.restore();
-
-  // Bottom settlement panel above the 2 action buttons
-  roundRectPath(ctx, panelX, panelY, panelW, panelH, 28);
-  ctx.fillStyle = 'rgba(14, 10, 22, 0.84)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 207, 128, 0.48)';
-  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(card.x + 28, y + 214);
+  ctx.lineTo(card.x + card.w - 28, y + 214);
+  ctx.moveTo(cx, y + 236);
+  ctx.lineTo(cx, y + 324);
+  ctx.strokeStyle = UI.hairline;
+  ctx.lineWidth = 1;
   ctx.stroke();
 
-  // 2 main stats: 通关用时 & 吞噬数量
-  const colW = panelW * 0.5;
-  ctx.fillStyle = 'rgba(255, 207, 128, 0.8)';
-  ctx.font = '500 26px ' + font;
-  ctx.fillText('通关用时', panelX + colW * 0.5, panelY + 48);
-  ctx.fillText('吞噬数量', panelX + colW * 1.5, panelY + 48);
+  const colW = card.w / 2;
+  ctx.fillStyle = UI.caption;
+  ctx.font = '500 ' + vic.labelSize + 'px ' + font;
+  ctx.fillText('通关用时', card.x + colW * 0.5, y + 252);
+  ctx.fillText('吞噬数量', card.x + colW * 1.5, y + 252);
+  ctx.fillStyle = UI.cream;
+  ctx.font = '700 ' + vic.valueSize + 'px ' + font;
+  ctx.fillText(formatTime(seconds), card.x + colW * 0.5, y + 302);
+  ctx.fillText(String(rolledEaten) + ' 只', card.x + colW * 1.5, y + 302);
 
-  ctx.fillStyle = '#fff9ea';
-  ctx.font = '700 44px ' + font;
-  ctx.fillText(formatTime(seconds), panelX + colW * 0.5, panelY + 104);
-  ctx.fillText(String(rolledEaten) + ' 只', panelX + colW * 1.5, panelY + 104);
-
-  // Best record row
   const recStr =
     bestSeconds !== null && bestSeconds >= 0
       ? '最快纪录 ' + formatTime(bestSeconds) + (isNewRecord ? ' · 新纪录' : '')
       : '本局纪录 ' + formatTime(seconds);
-  ctx.fillStyle = isNewRecord ? '#ffcf80' : 'rgba(135, 223, 214, 0.9)';
-  ctx.font = '700 28px ' + font;
-  ctx.fillText(recStr, cx, panelY + 178, panelW - 36);
+  ctx.fillStyle = isNewRecord ? UI.gold : UI.teal;
+  ctx.font = '600 ' + vic.recordSize + 'px ' + font;
+  ctx.fillText(recStr, cx, y + 360);
+  ctx.restore();
 
   const enabled = phase === 'result';
   drawButton(ctx, font, vicRestartBtn, '再来一局', 'restart', 'vermilion', enabled ? restartState : 'disabled');
   drawButton(ctx, font, vicContinueBtn, '继续遨游', 'wave', 'sea', enabled ? continueState : 'disabled');
-
   ctx.restore();
 }
