@@ -55,11 +55,13 @@ export function computeFeedLayout(box, designPerCss) {
   const chainW = Math.min(w - 16, 560);
   const chainH = Math.round(chainW / 10);
   const chainY = btnY - chainH - 42;
-  const titleW = Math.min(w - 8, 640);
-  const titleY = box.top + 14 + titleW * 0.10;
+  // 1200 × 300 透明字标，短屏上为试玩状态和进化链留出空间。
+  const titleW = Math.min(w - 8, 640, h * 0.72);
+  const titleH = titleW / 4;
+  const titleY = box.top + 14 + titleH / 2;
   return {
-    w, cx, k, titleY, titleW,
-    subY: titleY + titleW * 0.10 + 23,
+    w, cx, k, titleY, titleW, titleH,
+    subY: titleY + titleH / 2 + 31,
     statusY: chainY - 48,
     chainRect: { x: cx - chainW / 2, y: chainY, w: chainW, h: chainH },
     tapBtn: { x: cx - btnW / 2, y: btnY, w: btnW, h: hit },
@@ -217,7 +219,7 @@ export function createScene() {
 
       if (!app.box) return;
       const layout = computeLayout();
-      const { cx, w, k, titleY, titleW, subY, statusY, chainRect, tapBtn } = layout;
+      const { cx, w, k, titleY, titleW, titleH, subY, statusY, chainRect, tapBtn } = layout;
       const font = app.font;
       const pCfg = getStageConfig(sim.player.stage);
 
@@ -227,7 +229,6 @@ export function createScene() {
 
       // 2. 顶部主标题与副标题（位于安全区上部，避免遮挡中央神龙主体）
       if (titleImg) {
-        const titleH = titleW * titleImg.height / titleImg.width;
         ctx.drawImage(titleImg, cx - titleW / 2, titleY - titleH / 2, titleW, titleH);
       } else {
         ctx.font = '700 ' + Math.floor(titleW / 8.5) + 'px ' + font;
@@ -236,13 +237,16 @@ export function createScene() {
         ctx.fillStyle = '#ffebae';
         ctx.fillText(app.title, cx, titleY, titleW);
       }
-      const subW = Math.min(w - 28, 382);
+      const subW = Math.min(w - 28, 322);
       roundRectPath(ctx, cx - subW / 2, subY - 23, subW, 46, 23);
-      ctx.fillStyle = 'rgba(48, 10, 8, 0.76)';
+      ctx.fillStyle = 'rgba(48, 10, 8, 0.84)';
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 208, 118, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.fillStyle = '#ffe3a0';
       ctx.font = '600 ' + Math.round(27 * k) + 'px ' + font;
-      ctx.fillText('扶摇出海 · 八阶吞噬化龙', cx, subY, subW - 32);
+      ctx.fillText('一尾蝌蚪 · 八阶化龙', cx, subY, subW - 32);
 
       // 3. 当前试玩状态 + 进度条（安全区下中部，与中央神龙错开）
       const statusW = Math.min(w - 24, 480);

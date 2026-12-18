@@ -1,5 +1,5 @@
 /// <reference path="./.dy/dy.d.ts" />
-// 小鱼吞噬进化神龙 · 抖音小站入口（Canvas 2D 双场景架构）：
+// 神龙：吞噬进化 · 抖音小站入口（Canvas 2D 双场景架构）：
 // - Feed（scenes/feed.js）与详情页（scenes/detail.js）拆成两个独立文件，共享 dy-session.js
 // - 同步初始化取 dy.deferFeedReady()，首屏出画且点按可用后调用 ready()
 // - 生命周期仅注册 dy.onLifecycleChange(fn)
@@ -14,7 +14,7 @@ import { createScene as createFeedScene } from './scenes/feed.js';
 
 const ready = dy.deferFeedReady();
 
-const TITLE = '小鱼吞噬进化神龙';
+const TITLE = '神龙：吞噬进化';
 const W = 720;
 const H = 1560;
 const FALLBACK = { left: 56, top: 196, right: W * 0.8, bottom: H * 0.75 };

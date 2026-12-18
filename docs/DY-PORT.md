@@ -1,14 +1,15 @@
-# 《小鱼吞噬进化神龙》抖音小站适配说明（`douyin/`）
+# 《神龙：吞噬进化》抖音小站适配说明（`douyin/`）
 
 本文记录将已上线网页版（仓库 `zhangsscc99/bigfish`，基线 `fef52b2`，线上 `https://openfolio.uk/bigfish/`）适配为 **抖音小站移动端竖屏互动内容（Canvas 2D）** 的架构设计、资源取舍、与网页版差异清单、验收数据及本地预览方式。
 
 > **网页版零改动保证**：根目录及 `src/`、`public/`、`index.html`、`package.json`、`vite.config.js`、`assets/` 均未做任何修改；所有抖音小站代码与资源隔离在 `douyin/`，复用的核心玩法/渲染模块由 `scripts/sync-shared-dy.mjs` 单向逐字节同步并附 SHA-256 校验（`douyin/shared/sha256.json`）。
 
-## 本轮改名与按钮调整
+## 本轮定名与封面
 
-本轮从 `bf15b05` 开始，回退标签为 `rollback-douyin-before-ui`。抖音小站本地名称 **小鱼吞噬进化神龙** 已写入 `index.html` 的页面标题、`main.js` 的 `TITLE` 和 `openplay.json` 的 `title`。已核对 ZIP 内的 `project.config.json`，其 `projectname` 与新名称一致。未修改平台草稿。
+本轮以 `lane/douyin-ui` 的 `692ccd6` 为基线，在 `lane/douyin-rename` 交付。远端回退标签 `rollback-douyin-before-rename` 指向同一基线。抖音小站使用全角冒号，名称为 **神龙：吞噬进化**。`openplay.json` 的 `title`、`index.html` 的页面标题、`main.js` 的 `TITLE` 和验收 ZIP 中 `project.config.json` 的 `projectname` 一致。平台草稿未改动。
 
-- Feed 使用以 Ma Shan Zheng 排印的透明金字字标 `assets/cover/title.png`，按安全区宽度等比缩放。字标解码前用同名文字兜底。保留神龙背景、八阶进化链和平台主按钮「进入详情」。
+- Feed 的 `assets/cover/title.png` 为 1200×300 透明字标，以 Ma Shan Zheng 排印。「神龙」用大字，双菱形金点表示全角冒号，「吞噬进化」用较小的字接在右侧。金色渐变与朱红描边衬出笔画。按安全区宽高等比缩放，图片解码前在同一位置绘制同名文字。
+- 副文案为「一尾蝌蚪 · 八阶化龙」。保留八阶进化链、「轻点吞噬试玩」和平台主按钮「进入详情」。详情开局在 HUD 下方显示同名题字，第 2 秒开始淡出，第 2.5 秒消失，不阻塞操作。若提前升阶，题名让位给升阶提示。
 - `dy-buttons.js` 缓存离屏绘制的渐变底板、内嵌细线和金边。失败重开与再来一局用朱红切角配回转箭头，继续遨游用海蓝切角配波浪，Feed 试玩用青碧云纹胶囊配小鱼。音量徽章以声波和叉号区分两态。详情分包加载与重试也沿用这套画法。
 - 悬停提亮，按下缩至 95% 并下沉 4 个设计单位，文字加深色描边。Feed 单击后保留 150 ms 的按压反馈。结算淡入期降低饱和度和亮度，演出结束后才接受新按下。移出后松手、取消、布局变化及切页都不会触发原操作。没有新增弹窗或 Toast。
 
@@ -59,12 +60,12 @@
 
 ## 3. 资源体积与分包统计
 
-- 源码目录总计：按 CLI check 统计为 `56` 个文件，`5,055,883 B`（约 `4.82 MiB`）
-  - 主包素材 `douyin/assets/`：**576 KB**（Stage 1–3 PNG 图集 + 封面 `ascension.jpg` 120 KB + 字标 `title.png` 179 KB + 进化链 `evolution.png` 17 KB + 5 轨 MP3 30.7 KB）
+- 源码目录总计：按 CLI check 统计为 `56` 个文件，`5,078,371 B`（约 `4.84 MiB`）
+  - 主包素材 `douyin/assets/`：**596 KB**（Stage 1–3 PNG 图集 + 封面 `ascension.jpg` 120 KB + 字标 `title.png` 200 KB + 进化链 `evolution.png` 17 KB + 5 轨 MP3 30.7 KB）
   - 随包字体 `douyin/fonts/`：**120 KB**（`NotoSansSC-Subset.otf` 109 KB + `OFL-NotoSansSC.txt`）
   - 详情分包素材 `douyin/detail/assets/`：**4.0 MB**（Stage 4–8 PNG 图集 1.77 MB + `dragon-ascension.mp4` 2.17 MB + `shenlong.jpg` 121 KB）
   - 共享核心逻辑 `douyin/shared/`：**80 KB**
-- 验收 ZIP 为 **4,900,374 B（4.67 MiB）**，转换产物为 5,205,380 B。SHA-256 为 `28775aafabf9370280933bf1cf919e5675a208ceb11c4089d90882bcd2cdb296`。
+- 验收 ZIP 为 **4,919,920 B（4.69 MiB）**，转换产物为 5,226,163 B。CLI 统计的主包与详情分包压缩大小分别为 765,222 B 和 4,148,052 B。SHA-256 为 `aa36b32e6aa1ddb356a12b1527694ca628ecd86bb80cdc6f4da0d62b28ef232c`。
 
 
 ---
@@ -82,7 +83,7 @@ node scripts/sync-shared-dy.mjs --check
 python3 scripts/build-dy-assets.py
 ```
 
-本轮未改根目录构建脚本。重新生成字体子集时，需在原字符集上补入「经验」二字，保留本轮字标 PNG。
+本轮未改根目录构建脚本。重建素材时请保留本轮字标 PNG，字体子集需包含「经验」二字。重建后按第 5.1 节复核字体和视频的元数据。
 
 ### 4.2 规则单测
 
@@ -105,7 +106,7 @@ bash ~/.codex/skills/douyin-interact-bridge-skill/scripts/web-preview.sh selftes
 bash ~/.codex/skills/douyin-interact-bridge-skill/scripts/web-preview.sh selftest /tmp/bigfish-douyin.zip --scene detail --dpr 1 --evidence /tmp/dy-selftest-detail
 
 # 4. 启动常驻本地模拟器预览（用浏览器打开输出的 http://127.0.0.1:8784/#cli=... 地址即可试玩）
-env -u NODE_CHANNEL_FD ~/.local/bin/douyin-interact-bridge-cli preview /tmp/bigfish-douyin.zip --scene feed --no-open
+env -u NODE_CHANNEL_FD ~/.local/bin/douyin-interact-bridge-cli preview douyin --no-open
 ```
 
 ---
@@ -115,23 +116,26 @@ env -u NODE_CHANNEL_FD ~/.local/bin/douyin-interact-bridge-cli preview /tmp/bigf
 ### 5.1 静态校验与回归
 
 - 抖音小站CLI 1.2.0 的 `check douyin --json` 退出码 0，`ok: true`，`errors: []`，Canvas 2D 性能告警 0 条。转换产物共 6 条提示，详见下表。
-- `cd douyin && node --test` 通过 **11/11**，失败 0，跳过 0，用时 43.55 ms。原 8 项涵盖进化、受击、移动与边缘预警、化龙、自由遨游、摇杆和设计单位热区。新增 3 项覆盖 CSS 热区、模拟器实际布局与跨阶段误触。`node scripts/sync-shared-dy.mjs --check` 核对 5 个共享模块，逐字节一致。
+- `cd douyin && node --test` 通过 **13/13**，失败 0，跳过 0，用时 43.72 ms。原 11 项覆盖进化、受击、移动与预警、化龙、自由遨游、摇杆、热区与跨阶段误触。新增 2 项覆盖全角冒号与名称一致性、两种尺寸下的字标比例和按钮间距。`node scripts/sync-shared-dy.mjs --check` 核对 5 个共享模块，逐字节一致。
 
 | 转换产物位置（dy-web-chunks） | 规则 | 提示 |
 |---|---|---|
 | chunk-KKV2WCPR.js 第 105 行 | api.escape | 离屏画布 getContext 跨函数传递 |
-| index.js 第 2827 行 | api.escape | document.createElement 跨函数传递 |
-| index.js 第 2870 行 | api.escape | dy.getSafeArea().safeArea 跨函数传递 |
-| index.js 第 2949 行 | api.ignored | dy.vibrateShort 在模拟器中为空实现 |
-| index.js 第 2978 行 | api.escape | 主画布 getContext 跨函数传递 |
-| index.js 第 3112 行 | api.escape | dy 跨函数传递 |
+| index.js 第 2831 行 | api.escape | document.createElement 跨函数传递 |
+| index.js 第 2874 行 | api.escape | dy.getSafeArea().safeArea 跨函数传递 |
+| index.js 第 2953 行 | api.ignored | dy.vibrateShort 在模拟器中为空实现 |
+| index.js 第 2982 行 | api.escape | 主画布 getContext 跨函数传递 |
+| index.js 第 3116 行 | api.escape | dy 跨函数传递 |
 
-5 条 api.escape 表示静态类型分析未覆盖，仍需真机确认。相对基线多一条离屏画布提示。
+5 条 api.escape 表示静态类型分析未覆盖，仍需真机确认。提示类型和数量与基线一致。
 
-**外链扫描**。原样运行 `grep -rn 'https\?://' douyin/` 并非只命中 SDK。除平台 SDK 的存档地址外，还有字体及 OFL 许可里的 Adobe 和 SIL 网址、MP4 内的 x264 编码器信息，以及本地忽略的 CLI 构建缓存。保留署名、许可与编码信息。对受版本管理的可执行源码和配置运行以下命令，仅命中 `douyin-interact-bridge-sdk.js` 第 603 行，业务外链 0 条。
+**外链扫描**。将 CLI 自动生成的 `douyin/.douyin-interact-bridge-cli/build/` 移到工程外留档后，原命令仅命中 `douyin-interact-bridge-sdk.js` 第 603 行的存档接口，业务外链 0 条。重新执行 check 或 pack 会再生成含平台运行时代码的缓存，需区分源码和生成目录。
+
+- 字体 CFF 署名及 OFL 文件头的网址采用域名形式，保留 Adobe 署名、许可正文及字体 name 表。与基线比对，286 个字符映射、812 个字形轮廓及水平度量均一致。
+- MP4 用 FFmpeg 流复制去除 x264 写入的编码器说明（唯一的 SEI），逐帧核对 132 帧的解码校验值和时间戳均一致。
 
 ```bash
-git grep -nI -E 'https?://' -- 'douyin/*.js' 'douyin/*.mjs' 'douyin/*.html' 'douyin/*.json'
+grep -rn 'https\?://' douyin/
 ```
 
 ### 5.2 热区与安全区
@@ -146,26 +150,34 @@ git grep -nI -E 'https?://' -- 'douyin/*.js' 'douyin/*.mjs' 'douyin/*.html' 'dou
 | 再来一局、继续遨游 | 各 140.67 × 88.19，间隔 10.82 |
 | 详情加载失败重试 | 270.51 × 88.19 |
 
-模拟器 Feed 画布为 390×761，详情画布为 390×844。两者分别采用 181 和 163 个设计单位作为最小热区边长。测试在 320×568、360×780、375×812、390×844、414×896、430×932 下各跑 DPR 1 和 2，6 个热区共 72 组，全部 ≥88×88 CSS px，越界 0 组。另按模拟器实测快照复核 6 个热区。分包失败重试仅测布局，未人为破坏分包触发下载失败。
+模拟器 Feed 画布为 390×761，详情画布为 390×844。两者分别采用 181 和 163 个设计单位作为最小热区边长。测试在 320×568、360×740、360×780、375×812、390×844、414×896、430×932 下各跑 DPR 1 和 2，6 个热区共 84 组，全部 ≥88×88 CSS px，越界 0 组。另按模拟器实测快照复核 6 个热区。分包失败重试仅测布局，未人为破坏分包触发下载失败。
 
-### 5.3 同一 ZIP 的模拟器与触控验收
+**两种尺寸的封面复核**。390×844 使用官方默认模拟器。360×740 为 Playwright 补充模拟，按默认宿主相同的顶、底、右侧留边调整手机框、入口位置及内存中的安全区快照。Feed 画布实测为 360×657，详情为 360×740。两个尺寸均点击试玩后从平台入口进入详情并保留 10 点经验。以下为 CSS px。
 
-- `preview --no-open` 自检通过，运行错误 0，启动通知 15 ms，首次帧回调 54 ms，首个可交互帧 35 ms，Feed 卡片展示 83 ms。
-- 官方 `web-preview.sh selftest` 读取 [actions.json](dy-shots/actions.json)，DPR 1、2 均通过启动、5 个操作和同实例 Feed → 详情 → Feed → 详情，合计 **10/10**。独立详情冷启动按工具支持范围跑 DPR 1，首帧 45 ms。两条命令退出码均为 0，均为 `ok: true`、`report.errors: []`。截图非黑像素比例 0.722–1.000，亮度标准差 28.4–62.1。
+| 宿主 | 字标横向范围 | 字标纵向范围 | 试玩热区 | 热区底边至平台入口 |
+|---|---|---|---|---|
+| 390×844 | 21.34–327.05 | 122.83–199.26 | 193.18 × 88.30 | 7.81 |
+| 360×740 | 30.07–297.32 | 121.90–188.71 | 166.78 × 88.02 | 6.74 |
+
+### 5.3 模拟器与触控验收
+
+- `preview douyin --no-open` 自检通过，运行错误 0，启动通知 15 ms，首次帧回调 54 ms，首个可交互帧 42 ms，Feed 卡片展示 78 ms。
+- 官方 `web-preview.sh selftest` 读取 [actions.json](dy-shots/actions.json)，DPR 1、2 均通过启动、5 个操作和同实例 Feed → 详情 → Feed → 详情，合计 **10/10**。Feed 与详情均显式通知就绪。4 组画面比较均无 DPR 布局偏差。独立详情冷启动按工具支持范围跑 DPR 1，首帧回调 44 ms，可交互帧 39 ms。两条命令退出码均为 0，均为 `ok: true`、`report.errors: []`。截图非黑像素比例 0.722–1.000，亮度标准差 29.8–62.8。
 
 | 官方检查区域像素变化占比 | DPR 1 | DPR 2 |
 |---|---:|---:|
-| Feed 试玩进度 | 25.07% | 25.12% |
-| 关闭音效 | 100% | 100% |
-| 恢复音效 | 100% | 100% |
-| 海面动态 | 6.59% | 5.75% |
-| 摇杆拖动 | 11.27% | 9.63% |
+| Feed 试玩进度 | 25.09% | 25.12% |
+| 关闭音效 | 100.00% | 100.00% |
+| 恢复音效 | 100.00% | 100.00% |
+| 海面动态 | 5.84% | 5.75% |
+| 摇杆拖动 | 8.30% | 6.99% |
 
-Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与详情摇杆拖动各采 120 个 rAF 间隔，分别为 **60.0 和 60.0 fps**，两者 p50 均 16.7 ms、p95 均 16.8 ms。页面和控制台错误均为 0。数据为桌面模拟器帧回调采样。
+Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与详情摇杆拖动各采 120 个 rAF 间隔，分别为 **60.0 和 60.0 fps**，两者 p50 均为 16.7 ms，p95 分别为 16.7 和 16.8 ms。页面和控制台错误均为 0。数据为桌面模拟器帧回调采样。
 
 | 触控路径 | 实际结果 |
 |---|---|
 | Feed 点试玩，再点平台主按钮 | 吞噬 0 → 1、经验 0 → 10，进入详情后两项保留 |
+| Feed 试玩 3 次后进入详情并触发同阶碰撞 | 携带 30 点经验，开局 0.82 秒时已升至第 2 阶，提示与题名无重叠 |
 | 点击音量徽章，再点热区左上角 | 静音 false → true → false，第二次落点 (262, 113) 在图标外、热区内 |
 | 失败后按住重开移出松手，再正常点击 | 前者保持 gameover，后者回到 playing、第 1 阶、3 命、吞噬 0 |
 | 化龙淡入期按下、结算后松开，再点按钮间隙 | 两次均停留在结算页 |
@@ -175,13 +187,14 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 
 ### 5.4 截图对照
 
-三轮看图依次检查了字标和按钮、结算文字对比与边距、Feed 点击反馈和小屏间距。新图为 780×1688 PNG。四张 `before-*` 与 `bf15b05` 逐字节一致。
+逐轮看图后收紧「神龙」字距，为冒号留白，给副文案加细金边。新图共 16 张，默认尺寸为 780×1688 PNG，小屏为 720×1480 PNG。四张 `before-*` 保留早期版本 `bf15b05` 的画面，本轮直接基线可从 `692ccd6` 查看。
 
 | 画面 | 调整前 | 调整后 |
 |---|---|---|
 | Feed | [原图](dy-shots/before-01-feed-home.png) | [首页](dy-shots/01-feed-home.png) · [触摸反馈](dy-shots/05-feed-tap.png) |
 | 详情 | [原图](dy-shots/before-02-detail-start.png) | [开局](dy-shots/02-detail-start.png) · [按下](dy-shots/06-sound-press.png) · [静音](dy-shots/07-muted.png) |
-| 升阶和摇杆 | [原图](dy-shots/before-03-evolved-stage2.png) | [第 2 阶](dy-shots/03-evolved-stage2.png) |
+| 360×740 补充模拟 | — | [Feed](dy-shots/14-feed-360x740.png) · [详情开局](dy-shots/15-detail-360x740.png) |
+| 升阶和摇杆 | [原图](dy-shots/before-03-evolved-stage2.png) | [第 2 阶](dy-shots/03-evolved-stage2.png) · [开局升阶时隐藏题名](dy-shots/16-early-evolution.png) |
 | 失败结算 | — | [正常](dy-shots/08-gameover.png) · [按下重开](dy-shots/09-restart-press.png) |
 | 化龙结算 | [原图](dy-shots/before-04-victory-settlement.png) | [正常](dy-shots/04-victory-settlement.png) · [禁用](dy-shots/10-disabled.png) · [按下再来一局](dy-shots/11-replay-press.png) · [按下继续遨游](dy-shots/12-continue-press.png) · [自由遨游](dy-shots/13-freeroam.png) |
 

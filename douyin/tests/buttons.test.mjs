@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { insideRect, retryRect } from '../dy-buttons.js';
 import { computeDetailLayout } from '../dy-hud.js';
@@ -16,8 +17,35 @@ function checkHit(rect, box, scale) {
   assert.ok(!insideRect({ x: rect.x - 1, y: rect.y + 1 }, rect));
 }
 
+test('神龙：吞噬进化 uses the same full-width colon in metadata, page and scene title', () => {
+  const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const title = '神龙：吞噬进化';
+  const manifest = name => JSON.parse(read(name + '.json'));
+  assert.equal(manifest('openplay').title, title);
+  assert.equal(read('index.html').match(/<title>(.*?)<\/title>/)[1], title);
+  assert.equal(read('main.js').match(/const TITLE = ['"](.+?)['"]/)[1], title);
+});
+
+test('Feed wordmark, subtitle and tap target clear the host entry on both phone layouts', () => {
+  const png = readFileSync(new URL('../assets/cover/title.png', import.meta.url));
+  const aspect = png.readUInt32BE(16) / png.readUInt32BE(20);
+  // Host navigation takes 83 CSS px, with a further 141 px below the safe area.
+  for (const [width, height] of [[390, 844], [360, 740]]) {
+    const scale = 1560 / (height - 83);
+    const box = { left: 0, top: 116 * scale, right: 360 + (width / 2 - 61) * scale, bottom: (height - 224) * scale };
+    const feed = computeFeedLayout(box, scale);
+    const { cx, titleW, titleH, titleY, subY, statusY, tapBtn } = feed;
+    assert.equal(titleW / titleH, aspect);
+    assert.ok(cx - titleW / 2 >= box.left && cx + titleW / 2 <= box.right);
+    assert.ok(titleY - titleH / 2 >= box.top && titleY + titleH / 2 < subY - 24);
+    assert.ok(subY + 24 < statusY - 30);
+    checkHit(tapBtn, box, scale);
+    assert.ok(tapBtn.y + tapBtn.h < box.bottom);
+  }
+});
+
 test('all six touch targets fit the safe box in CSS pixels across screen sizes and DPRs', () => {
-  for (const [width, height] of [[320, 568], [360, 780], [375, 812], [390, 844], [414, 896], [430, 932]]) {
+  for (const [width, height] of [[320, 568], [360, 740], [360, 780], [375, 812], [390, 844], [414, 896], [430, 932]]) {
     for (const dpr of [1, 2]) {
       const scale = dpr / Math.min(width * dpr / 720, height * dpr / 1560);
       const box = { left: 56, top: 196, right: 576, bottom: 1170 };
