@@ -49,3 +49,20 @@ cd ~/bigfish-wt/ocean
 2. 动画（可选）：叠加一层缓慢流动的光池/焦散（两帧或相位微移），或只让静态底图 + 现有浮游微粒漂浮。
 3. 体积：参考目前首屏 600KB 预算，贴图需 WebP 压缩并计入来源/字节；抖音版需过 `check`。
 4. 性能：Canvas 平铺 `drawImage` 应保持 60fps（沿用现 `OceanBackground` 缓存思路）。
+## 补充：浅蓝版（用户选定方向「海底就用浅蓝」）
+
+之前三方案（A 深蓝 / B 青碧 / C 暮金）均偏「程序化纹理感」；按用户「算了 海底那就用浅蓝」改做浅蓝方案，仍为 Blender Cycles 真实光追（非贴图噪波）：
+
+- 场景 `scripts/blender/ocean_bg_lightblue.py`：
+  - 水面：340×340 网格，4 层 fBm 位移（大涌浪 + 风浪 + 细波），Principled 玻璃透射 IOR 1.333，染色 `(0.42, 0.76, 0.98)`
+  - 水底：平面位于 −1.2，浅蓝白沙材质（噪声 + 细粒 bump），**启用 Cycles shadow caustics**（sun 为 caustics light，水面为 caster，沙底为 receiver）→ 真实折射汇聚出的焦散光网
+  - 天空：浅蓝背景光 (0.6,0.8,1.0)×0.45；太阳 3.6、角 1.4°；Standard 色调映射，曝光 −0.35
+  - 采样 128 + OIDN 降噪
+- 实测像素（720×1560）：RGB 均值 (128.5, 186.4, 224.8)，标准差 ≈ (9.3, 11.4, 11.2) —— 浅蓝天蓝、高光不过曝、低对比柔和不抢角色
+- 输出：`docs/ocean-bg-review/shallow-blue-phone.jpg`（720×1560）、`shallow-blue-tile.jpg`（1024²）、`shallow-blue-mock.jpg`（合成游戏精灵示意）
+- 重新生成：
+  ```bash
+  cd ~/bigfish-wt/ocean
+  /Applications/Blender.app/Contents/MacOS/Blender -b -P scripts/blender/ocean_bg_lightblue.py -- docs/ocean-bg-review
+  ```
+- 状态：**待确认后接入**（网页版 `src/game/oceanBg.js` + 抖音 `douyin/shared/game/oceanBg.js`；需做无缝平铺与体积控制，未动游戏代码）。
