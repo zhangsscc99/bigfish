@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <link rel="icon" type="image/webp" href="./cover/goldfish.webp" />
+    <link rel="icon" type="image/svg+xml" href="./cover/sun.svg" />
     <title>大鱼吞噬进化 · 扶摇出海</title>
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/ui/cover.css" />
@@ -102,17 +102,20 @@
         </h1>
 
         <div class="cover-scene" aria-hidden="true">
-          <img class="cover-kun" src="./cover/kun.webp" alt="" fetchpriority="high" />
-          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
-          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
-          <img class="cover-fish" src="./cover/goldfish.webp" alt="" />
+          <img src="./cover/ascension.webp" alt="" width="1080" height="1920" fetchpriority="high" />
         </div>
 
         <div class="cover-actions">
-          <img class="cover-chain" src="./cover/evolution.webp" width="1280" height="128"
-            alt="八阶进化，从蝌蚪到青蛙、金鱼、鲨鱼、鲸鱼、鲲、鹏，最终化为神龙" />
+          <div class="cover-evolution">
+            <img class="cover-chain" src="./cover/evolution.webp" width="1280" height="128"
+              alt="八阶进化，从蝌蚪到青蛙、金鱼、鲨鱼、鲸鱼、鲲、鹏，最终化为神龙" />
+            <div class="cover-labels" aria-hidden="true">
+              <span>蝌蚪</span><span>青蛙</span><span>金鱼</span><span>鲨鱼</span>
+              <span>鲸鱼</span><span>鲲</span><span>鹏</span><span>神龙</span>
+            </div>
+          </div>
           <button id="btn-start" type="button">开始游戏</button>
-          <p>拖动摇杆游动 · 吞噬同阶或低阶生物</p>
+          <p>拖动虚拟摇杆 · 吞噬同阶或低阶生物</p>
         </div>
       </section>
 

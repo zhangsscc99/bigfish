@@ -38,6 +38,7 @@ async function capture(browser, directory, baseline) {
           const [nav] = performance.getEntriesByType('navigation');
           const resources = performance.getEntriesByType('resource');
           return {
+            requests: resources.length + 1,
             bytes: resources.reduce((total, r) => total + r.decodedBodySize, nav.decodedBodySize),
             fcp: performance.getEntriesByName('first-contentful-paint')[0].startTime,
             load: nav.loadEventEnd,
@@ -64,7 +65,7 @@ async function capture(browser, directory, baseline) {
         }
         await page.close();
       }
-      console.log(name, Object.fromEntries(['bytes', 'fcp', 'load'].map(key =>
+      console.log(name, Object.fromEntries(['requests', 'bytes', 'fcp', 'load'].map(key =>
         [key, median(runs.map(run => run[key]))])));
     }
   } finally {
