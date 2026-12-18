@@ -6,6 +6,14 @@
 export const MAX_STAGE = 8;
 
 /**
+ * Minimum celebration dwell (in ms) after evolving to Stage 8 Shenlong before
+ * launching the full-screen dragon ascension ceremony.
+ * Keeps a 300ms margin above the 2.5s floor so players can watch and steer the
+ * newly evolved Shenlong in the live ocean alongside the "腾海化龙 · 终阶达成" toast.
+ */
+export const DRAGON_CEREMONY_DELAY_MS = 2800;
+
+/**
  * Uniform display magnification applied across all 8 stages relative to the initial MVP framing
  * (1.75× larger on screen while preserving exact 1.00..19.11 relative lengths & 1.30× Kun->Peng->Shenlong ratios).
  */
@@ -202,6 +210,7 @@ export const BALANCE = {
   dangerRadiusMultiplier: 0.78, // Forgiving core radius against predators (> player stage)
   startGraceSeconds: 3.5, // Opening safe window so players never die immediately
   evolveInvulnSeconds: 1.6, // Brief post-evolution shimmer shield
+  dragonCeremonyDelayMs: DRAGON_CEREMONY_DELAY_MS, // Dwell time after reaching Stage 8 before ceremony overlay starts
   targetCreatureCount: 16,
   maxPredatorsStage1: 2,
   maxPredatorsDefault: 3,

@@ -1083,27 +1083,148 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     });
   };
 
-  const winDragon = async ({ steer = false, verifyLazyPrefetch = false, minFloorSeconds = null } = {}) => {
+  const winDragon = async ({
+    steer = false,
+    verifyLazyPrefetch = false,
+    minFloorSeconds = null,
+    measureDelay = false,
+  } = {}) => {
     const pre = await feedToPreVictory({ verifyLazyPrefetch });
     if (steer) {
       const { cx, cy } = await getJoystickCenter(page);
       await ptrDown(page, cdp, isMobile, cx - 48, cy);
       check(await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector().active), 'Steer into the final bite');
     }
-    const won = await page.evaluate((minSec) => {
+    const evolveRes = await page.evaluate((minSec) => {
       const dbg = window.__BIGFISH_DEBUG__;
       if (minSec !== null) {
         const cur = dbg.getState().survivedSeconds;
         const pad = minSec + 0.15 - cur;
         if (pad > 0) dbg.stepSeconds(pad);
       }
+      if (window.__DRAGON_DELAY_OBSERVER__) {
+        try {
+          window.__DRAGON_DELAY_OBSERVER__.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      const ov = document.getElementById('overlay-victory');
+      const probe = {
+        evolvedPerfMs: null,
+        ceremonyStartedPerfMs: null,
+        ceremonyStartedWallMs: null,
+      };
+      window.__DRAGON_DELAY_PROBE__ = probe;
+      const obs = new MutationObserver(() => {
+        if (probe.ceremonyStartedPerfMs === null && ov?.dataset.phase === 'ceremony') {
+          probe.ceremonyStartedPerfMs = performance.now();
+          probe.ceremonyStartedWallMs = Date.now();
+        }
+      });
+      if (ov) obs.observe(ov, { attributes: true, attributeFilter: ['data-phase'] });
+      window.__DRAGON_DELAY_OBSERVER__ = obs;
+
       dbg.resetPerfStats();
       dbg.clearCreatures();
       dbg.spawnCreature({ stage: 7, offsetX: 0.1, offsetY: 0, vx: 0, vy: 0 });
-      dbg.stepSeconds(0.12);
-      return dbg.getState();
+      // Advance a single physics tick (1/60s) so the real collision evolves Stage 7->8
+      // without artificially fast-forwarding the post-evolution celebration dwell timer.
+      dbg.stepSeconds(1 / 60);
+      probe.evolvedPerfMs = performance.now();
+      return {
+        evolved: dbg.getState(),
+        delayConfigMs: dbg.getBalance().dragonCeremonyDelayMs,
+        ceremonyStats: dbg.getCeremonyStats(),
+        phase: ov?.dataset.phase || null,
+      };
     }, minFloorSeconds);
-    return { ...pre, won, wonAt: Date.now() };
+
+    const { evolved, delayConfigMs } = evolveRes;
+    check(
+      Number.isFinite(delayConfigMs) && delayConfigMs >= 2500,
+      `Configured dragonCeremonyDelayMs must be >= 2500ms, got ${delayConfigMs}`
+    );
+    checkEq(evolved.player.stage, 8, 'Final bite must evolve immediately to Stage 8 Shenlong');
+    checkEq(evolved.player.slug, 'shenlong', 'Stage 8 slug must be shenlong');
+    checkEq(evolved.mode, 'playing', 'Game must stay in live playing ocean during post-evolution dragon dwell');
+    check(
+      evolved.victoryPending && evolved.victoryDelayTimer >= 2.5,
+      `Post-evolution dwell timer must be active and >= 2.5s, got pending=${evolved.victoryPending}, timer=${evolved.victoryDelayTimer}`
+    );
+    check(
+      evolved.toast && evolved.toast.text === '腾海化龙 · 终阶达成',
+      `Dragon evolution toast "腾海化龙 · 终阶达成" must be visible during dwell, got ${JSON.stringify(evolved.toast)}`
+    );
+    check(!await page.locator('#overlay-victory').isVisible(), 'Victory ceremony overlay must NOT cover screen immediately upon evolving');
+    check(
+      !evolveRes.ceremonyStats.playing && evolveRes.phase === null,
+      `Ceremony must not start immediately after evolution, got phase=${evolveRes.phase}, playing=${evolveRes.ceremonyStats.playing}`
+    );
+
+    if (measureDelay) {
+      check(await page.locator('#virtual-joystick').isVisible(), 'Joystick must stay visible and usable during Shenlong dwell');
+      await page.waitForTimeout(1000);
+      const mid1 = await page.evaluate(() => ({
+        state: window.__BIGFISH_DEBUG__.getState(),
+        ceremonyStats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+        phase: document.getElementById('overlay-victory')?.dataset.phase || null,
+        victoryHidden: document.getElementById('overlay-victory')?.classList.contains('hidden') ?? true,
+      }));
+      const swimDist = Math.hypot(mid1.state.player.x - evolved.player.x, mid1.state.player.y - evolved.player.y);
+      checkEq(mid1.state.mode, 'playing', 'At ~1.0s post-evolution, game must still be in live playing mode');
+      checkEq(mid1.state.player.stage, 8, 'Player must remain Stage 8 Shenlong during dwell');
+      check(mid1.state.victoryPending, 'victoryPending must remain true at ~1.0s post-evolution');
+      check(mid1.victoryHidden && mid1.phase === null && !mid1.ceremonyStats.playing, 'Ceremony must still not have started at ~1.0s');
+      check(
+        swimDist > 2 && mid1.state.player.animFrame !== evolved.player.animFrame,
+        `Shenlong must remain controllable and animated in live ocean during dwell (dist=${swimDist.toFixed(2)}u, anim=${evolved.player.animFrame.toFixed(1)}->${mid1.state.player.animFrame.toFixed(1)})`
+      );
+      checkEq(mid1.state.survivedSeconds, evolved.survivedSeconds, 'Completion clock must freeze at the exact moment of evolving to Shenlong');
+      check(
+        mid1.state.player.alive && mid1.state.player.lives === evolved.player.lives,
+        'Shenlong must remain invulnerable with no life loss or death during dwell'
+      );
+
+      await page.waitForTimeout(1000);
+      const mid2 = await page.evaluate(() => ({
+        state: window.__BIGFISH_DEBUG__.getState(),
+        ceremonyStats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+        phase: document.getElementById('overlay-victory')?.dataset.phase || null,
+        victoryHidden: document.getElementById('overlay-victory')?.classList.contains('hidden') ?? true,
+      }));
+      checkEq(mid2.state.mode, 'playing', 'At ~2.0s post-evolution (<2.5s), game must still be in live playing mode');
+      check(mid2.victoryHidden && mid2.phase === null && !mid2.ceremonyStats.playing, 'Ceremony must still not have started at ~2.0s (<2.5s)');
+      check(
+        mid2.state.player.alive && mid2.state.player.lives === evolved.player.lives,
+        'Shenlong must still have zero life loss or death at ~2.0s'
+      );
+    }
+
+    await page.locator('#overlay-victory[data-phase="ceremony"]').waitFor({ timeout: 5500 });
+    const afterDelay = await page.evaluate(() => {
+      if (window.__DRAGON_DELAY_OBSERVER__) {
+        try {
+          window.__DRAGON_DELAY_OBSERVER__.disconnect();
+        } catch {
+          // ignore
+        }
+        window.__DRAGON_DELAY_OBSERVER__ = null;
+      }
+      const probe = window.__DRAGON_DELAY_PROBE__ || {};
+      const endPerf = probe.ceremonyStartedPerfMs ?? performance.now();
+      const endWall = probe.ceremonyStartedWallMs ?? Date.now();
+      return {
+        won: window.__BIGFISH_DEBUG__.getState(),
+        delayMs: probe.evolvedPerfMs !== null ? Math.round(endPerf - probe.evolvedPerfMs) : -1,
+        wonAt: endWall,
+      };
+    });
+    check(
+      afterDelay.delayMs >= 2500 && afterDelay.delayMs <= 4500,
+      `Measured Stage-8 evolution to ceremony start delay must be >= 2500ms (and <= 4500ms), got ${afterDelay.delayMs}ms`
+    );
+    return { ...pre, evolved, won: afterDelay.won, wonAt: afterDelay.wonAt, delayMs: afterDelay.delayMs };
   };
 
   const assertNoSkipControls = async (targetPage, ctxLabel) => {
@@ -1129,16 +1250,17 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const continueBtn = page.locator('#btn-vic-continue');
   const tap = (button) => (isMobile ? button.tap() : button.click());
 
-  const { before, portraitSrc, won, wonAt, ceremonyStats: preStats } = await winDragon({
+  const { before, portraitSrc, won, wonAt, delayMs: dragonDelayMs, ceremonyStats: preStats } = await winDragon({
     steer: true,
     verifyLazyPrefetch: true,
+    measureDelay: true,
   });
   check(!await page.evaluate(() => window.__BIGFISH_DEBUG__.getInputVector().active), 'Winning must release active joystick input');
   await ptrUp(page, cdp, isMobile);
   check(portraitSrc?.endsWith('dragon-victory/shenlong.webp'), 'Last-bite prefetch should select the new portrait');
   checkEq(before.player.stage, 7, 'Last bite must start at Peng');
   checkEq(before.player.xp, 3240, 'One more Peng should complete the evolution');
-  checkEq(won.mode, 'victory', 'Real final bite should immediately freeze the game');
+  checkEq(won.mode, 'victory', 'After dragon dwell delay, game should enter victory and freeze');
   check(await victory.isVisible(), 'Victory overlay must be visible upon ascending to Shenlong');
   check(!await page.locator('#virtual-joystick').isVisible(), 'Joystick must hide during victory');
   await assertNoSkipControls(page, 'ceremony');
@@ -1401,7 +1523,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(fresh.survivedSeconds < 1 && !await victory.isVisible(), 'Restart resets the clock and closes victory');
 
   // Re-trigger victory after restart: verify ceremony is still non-skippable and runs full ~5.5s before entering result
-  const { wonAt: replayWonAt } = await winDragon({ minFloorSeconds: Math.floor(won.survivedSeconds) });
+  const { wonAt: replayWonAt, delayMs: replayDelayMs } = await winDragon({
+    minFloorSeconds: Math.floor(won.survivedSeconds),
+  });
   const phaseAfterRestart = await victory.getAttribute('data-phase');
   checkEq(phaseAfterRestart, 'ceremony', 'Restarting and winning again must re-trigger native ceremony');
   await page.waitForTimeout(450);
@@ -1431,7 +1555,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
 
   // Verify reduced-motion still plays the full ~5.5s ending animation (never skips) while disabling extra CSS animations
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { wonAt: rmWonAt } = await winDragon();
+  const { wonAt: rmWonAt, delayMs: rmDelayMs } = await winDragon();
   checkEq(await victory.getAttribute('data-phase'), 'ceremony', 'Reduced motion must still play full ceremony animation');
   check(!await restart.isVisible() && await restart.isDisabled(), 'Reduced motion must not expose result actions prematurely');
   await page.waitForTimeout(500);
@@ -1481,11 +1605,14 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         for (let i = 0; i < count; i++) {
           dbg.clearCreatures();
           dbg.spawnCreature({ stage: cfg.stage, offsetX: 0.1, offsetY: 0, vx: 0, vy: 0 });
-          dbg.stepSeconds(0.12);
+          dbg.stepSeconds(cfg.stage === 7 && i === count - 1 ? 1 / 60 : 0.12);
         }
       }
     });
-    await fbPage.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 4000 });
+    await fbPage.waitForTimeout(1200);
+    const fbMidMode = await fbPage.evaluate(() => window.__BIGFISH_DEBUG__.getState().mode);
+    checkEq(fbMidMode, 'playing', 'Fallback path must also honor the post-evolution dragon dwell delay');
+    await fbPage.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 6500 });
     await assertNoSkipControls(fbPage, 'fallback');
     const fbVisible = await fbPage.locator('#btn-vic-restart').isVisible();
     const fbEnabled = await fbPage.locator('#btn-vic-restart').isEnabled();
@@ -1508,6 +1635,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
 
   console.log(
     `[PASS 9b] Dragon ceremony (${playbackSummary.mode}/${playbackSummary.endedReason}, 0 <video>, non-skippable): ` +
+      `dragonDelay=${dragonDelayMs}ms (replay=${replayDelayMs}ms, reducedMotion=${rmDelayMs}ms), ` +
       `prefetch=${preStats?.prefetchDurationMs ?? 'n/a'}ms, startup=${playbackSummary.startupLatencyMs ?? 'n/a'}ms, ` +
       `frames=${playbackSummary.f1}->${playbackSummary.f2} (${playbackSummary.t1.toFixed(2)}->${playbackSummary.t2.toFixed(2)}s), ` +
       `elapsed=${ceremonyElapsedMs}ms (replay=${replayElapsedMs}ms, reducedMotion=${rmElapsedMs}ms), ` +
@@ -1547,7 +1675,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       }
       return { livesAfterHit, finalState: dbg.getState() };
     });
-    await waitForMode(page, 'victory', 3000);
+    checkEq(vicCheck.finalState.mode, 'playing', 'Desktop 1->8 evolution must dwell in playing mode before victory');
+    check(vicCheck.finalState.victoryPending, 'Desktop 1->8 evolution must set victoryPending during dwell');
+    await waitForMode(page, 'victory', 6000);
     const vicVisible = await page.locator('#overlay-victory').isVisible();
     const vicText = await page.locator('#overlay-victory').textContent();
     check(vicVisible, 'Victory overlay should appear upon reaching Stage 8 (神龙)');
@@ -1790,6 +1920,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
         dbg.stepSeconds(0.12, { x: 1, y: 0 });
       }
+    }
+    if (dbg.getState().victoryPending) {
+      dbg.stepSeconds(dbg.getState().victoryDelayTimer + 0.1);
     }
     if (dbg.getState().mode === 'victory') {
       dbg.continueFreeRoam();
@@ -2229,6 +2362,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
             dbg.stepSeconds(0.12, { x: 1, y: 0 });
           }
         }
+        if (dbg.getState().victoryPending) {
+          dbg.stepSeconds(dbg.getState().victoryDelayTimer + 0.1);
+        }
         if (dbg.getState().mode === 'victory') {
           dbg.continueFreeRoam();
         }
@@ -2532,6 +2668,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
               dbg.spawnCreature({ stage: st, offsetX: 0.25, offsetY: 0, vx: 0, vy: 0 });
               dbg.stepSeconds(0.12, { x: 1, y: 0 });
             }
+          }
+          if (dbg.getState().victoryPending) {
+            dbg.stepSeconds(dbg.getState().victoryDelayTimer + 0.1);
           }
           if (dbg.getState().mode === 'victory') dbg.continueFreeRoam();
           dbg.setInvuln(180);
