@@ -12,7 +12,7 @@
   text-align: center;
   font-family: "Songti SC", "STSong", SimSun, serif;
 }
-.vic-sky, .vic-clouds, .vic-sparks, .vic-flare, #btn-vic-skip {
+.vic-sky, .vic-clouds, .vic-sparks {
   position: absolute;
   inset: 0;
 }
@@ -76,7 +76,7 @@
   transform: translate(-50%, -50%);
   text-shadow: 0 2px 5px #340413;
 }
-.vic-rank, #btn-vic-skip strong {
+.vic-rank {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -85,15 +85,14 @@
   letter-spacing: .21em;
   font-weight: 700;
 }
-.vic-rank::before, .vic-rank::after,
-#btn-vic-skip strong::before, #btn-vic-skip strong::after {
+.vic-rank::before, .vic-rank::after {
   content: "";
   width: 4.5em;
   height: .58em;
   background: linear-gradient(90deg, transparent, var(--gilt));
   clip-path: polygon(0 42%,75% 42%,81% 0,87% 42%,92% 42%,96% 20%,100% 50%,96% 80%,92% 58%,87% 58%,81% 100%,75% 58%,0 58%);
 }
-.vic-rank::after, #btn-vic-skip strong::after { transform: scaleX(-1); }
+.vic-rank::after { transform: scaleX(-1); }
 .vic-title {
   position: relative;
   margin: .18em auto .06em;
@@ -204,72 +203,73 @@
 }
 .vic-actions button:hover { filter: brightness(1.09); }
 .vic-actions button:focus-visible::before { border-width: 2px; opacity: .85; }
-#btn-vic-skip:focus-visible span { border-color: #ffe6a5; }
+#btn-vic-skip:focus-visible { border-color: #ffe6a5; box-shadow: 0 0 0 2px #ffe6a566; }
 .vic-actions button:active { transform: scale(.97); }
 
-/* The skip target covers the reveal. Results are removed from tab order until it ends. */
-#btn-vic-skip {
-  display: none;
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: none;
-  color: #fff1be;
-}
-#btn-vic-skip span {
-  position: absolute;
-  top: max(20px, env(safe-area-inset-top));
-  right: max(20px, env(safe-area-inset-right));
-  font: 14px sans-serif;
-  padding: 8px 6px 8px 14px;
-  border: 1px solid #ffe6a575;
-  border-radius: 20px;
-  background: #2b0a12a6;
-}
-#btn-vic-skip strong {
-  position: absolute;
-  bottom: 6%;
-  white-space: nowrap;
-  width: 100%;
-  font-size: min(6vw, 7vh);
-  text-shadow: 0 0 18px #ec571a, 0 3px 4px #440412;
-  animation: vic-rise .72s .48s both;
-}
-#overlay-victory[data-phase="reveal"] { animation: vic-enter .3s both; }
-@keyframes vic-enter { from { opacity: .15; } }
-[data-phase="reveal"] .vic-results { display: none; }
-[data-phase="reveal"] #btn-vic-skip { display: block; }
-[data-phase="reveal"] .vic-scene { transform: translateY(-4%) scale(.87); }
-[data-phase="reveal"] .vic-sky::before, [data-phase="result"] .vic-sky::before {
-  content: "";
+/* Full-screen Blender ascension ceremony video stage */
+.vic-ceremony {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle, #fa6517, #80101a 38%, #180815 88%);
+  z-index: 5;
+  display: none;
+  background: #0c0612;
 }
-[data-phase="result"] .vic-sky::before { animation: vic-fade .55s both; }
-@keyframes vic-fade { to { opacity: 0; } }
-[data-phase="reveal"] .vic-flare {
-  background: linear-gradient(90deg, transparent 34%,#ffc448b3 47%,#ffffd7 50%,#ffc448b3 53%, transparent 66%);
-  animation: vic-beam .75s both;
+#vic-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center 42%;
+  background: #0c0612;
+  pointer-events: none;
 }
-[data-phase="reveal"] .vic-sun { animation: vic-burst 1.2s both; }
-[data-phase="reveal"] #vic-dragon { animation: vic-arrive 1.9s both; }
-[data-phase="result"] .vic-scene { animation: vic-settle .55s cubic-bezier(.2,.75,.28,1) both; }
-[data-phase="result"] .vic-results { animation: vic-award .46s .1s both; }
-@keyframes vic-beam {
-  0% { transform: scaleX(.06); }
-  28% { transform: scaleX(.9); }
-  100% { transform: scaleX(6); opacity: 0; }
+
+/* Dedicated top-right skip button (>=44px touch target). Results stay hidden during video. */
+#btn-vic-skip {
+  position: absolute;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 10;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 92px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #ffe6a58c;
+  border-radius: 999px;
+  background: #1d0711b8;
+  color: #fff1be;
+  font: 600 14px/1 -apple-system, "PingFang SC", sans-serif;
+  letter-spacing: .06em;
+  box-shadow: 0 4px 16px #00000066;
 }
-@keyframes vic-arrive {
-  0%, 12% { opacity: 0; transform: translateY(27%) scale(.46); }
-  38% { opacity: 1; transform: translateY(-2%) scale(1.05); }
-  62% { transform: scale(.98); }
+#btn-vic-skip:hover { background: #330c1dd4; border-color: #ffe6a5cc; }
+#btn-vic-skip:active { transform: scale(.96); }
+
+[data-phase="video"] .vic-ceremony { display: block; }
+[data-phase="video"] #btn-vic-skip { display: inline-flex; }
+[data-phase="video"] .vic-results { display: none; }
+[data-phase="video"] .vic-sky,
+[data-phase="video"] .vic-scene,
+[data-phase="video"] .vic-clouds,
+[data-phase="video"] .vic-sparks { visibility: hidden; }
+[data-phase="video"] .vic-sparks { animation-play-state: paused; }
+
+[data-phase="result"] .vic-ceremony {
+  display: block;
+  pointer-events: none;
+  animation: vic-ceremony-out .34s ease-out both;
 }
-@keyframes vic-burst { from { transform: rotate(-45deg) scale(.18); opacity: 0; } }
-@keyframes vic-rise { from { transform: translateY(45%); opacity: 0; } }
+[data-phase="result"] .vic-scene { animation: vic-settle .48s cubic-bezier(.2,.75,.28,1) both; }
+[data-phase="result"] .vic-results { animation: vic-award .44s .06s both; }
+
+@keyframes vic-ceremony-out {
+  0% { opacity: 1; visibility: visible; }
+  100% { opacity: 0; visibility: hidden; }
+}
 @keyframes vic-embers { from { transform: translateY(11%); opacity: .5; } to { transform: translateY(-11%); } }
-@keyframes vic-settle { from { transform: translateY(-4%) scale(.87); } }
+@keyframes vic-settle { from { opacity: .2; transform: translateX(var(--shift)) scale(.94); } }
 @keyframes vic-award { from { transform: translate(-50%,-43%); opacity: 0; } }
 
 @media (max-aspect-ratio: 1/1) {
@@ -286,15 +286,7 @@
   .vic-stats { margin-top: 1.45em; padding: 1.12em 0 .7em; }
   .vic-actions { margin-top: 1.6em; }
   .vic-actions button { font-size: max(14px, 2em); }
-  [data-phase="reveal"] .vic-scene { transform: scale(.98); }
-  [data-phase="reveal"] .vic-sun { inset: -21%; }
-  [data-phase="result"] .vic-sun { animation: vic-recede .55s both; }
-  @keyframes vic-recede { from { transform: scale(1.224); } }
-  [data-phase="reveal"] .vic-clouds { transform: translateY(28vh); }
-  [data-phase="result"] .vic-clouds { animation: vic-lift .55s both; }
-  @keyframes vic-lift { from { transform: translateY(28vh); } }
-  #btn-vic-skip strong { bottom: 13%; font-size: min(8vw, 5vh); gap: .55em; }
-  @keyframes vic-settle { from { transform: scale(.98); } }
+  @keyframes vic-settle { from { opacity: .2; transform: translateY(-24vh) scale(.94); } }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   #overlay-victory { --unit: min(1.09vw, 1.86vh); }

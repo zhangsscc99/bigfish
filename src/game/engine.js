@@ -244,6 +244,7 @@ export class GameEngine {
       getRenderAngle: (slug, heading) => computeCreatureRenderAngle(slug, heading),
       getInputVector: () => this.input.getVector(),
       getPerfStats: () => this.getPerfStats(),
+      getCeremonyStats: () => this.hud.getCeremonyStats(),
       resetPerfStats: () => this.resetPerfStats(),
       getSpriteMemoryStats: () => this.spriteLoader.getMemoryStats(),
       setPerfOverlay: (enabled) => this.setPerfOverlay(Boolean(enabled)),

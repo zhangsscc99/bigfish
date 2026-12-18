@@ -149,11 +149,18 @@
         </div>
         <div class="vic-clouds"></div>
         <div class="vic-sparks"></div>
-        <div class="vic-flare"></div>
-        <button id="btn-vic-skip" type="button" aria-label="跳过演出">
-          <span>跳过  〉〉</span>
-          <strong>扶摇直上</strong>
-        </button>
+        <div class="vic-ceremony" aria-hidden="true">
+          <video
+            id="vic-video"
+            muted
+            playsinline
+            webkit-playsinline
+            preload="none"
+            disablepictureinpicture
+            controlslist="nodownload nofullscreen noremoteplayback"
+          ></video>
+        </div>
+        <button id="btn-vic-skip" type="button" aria-label="跳过演出">跳过 〉〉</button>
         <div class="vic-results">
           <div class="vic-rank">第 8 阶 · 神龙</div>
           <h2 class="vic-title">化龙<span>神龙通关</span></h2>
