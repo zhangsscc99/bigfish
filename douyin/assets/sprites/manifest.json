@@ -1,0 +1,153 @@
+{
+  "ppu": 50.0,
+  "sourcePpu": 100.0,
+  "scale": 0.5,
+  "frameCount": 36,
+  "fps": 20,
+  "stages": {
+    "tadpole": {
+      "stage": 1,
+      "slug": "tadpole",
+      "name": "蝌蚪",
+      "cellSize": 72,
+      "worldSpan": 1.44,
+      "measuredLengthUnits": 0.98,
+      "still": "assets/sprites/tadpole-still.png",
+      "sheets": [
+        "assets/sprites/tadpole-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": false
+    },
+    "frog": {
+      "stage": 2,
+      "slug": "frog",
+      "name": "青蛙",
+      "cellSize": 88,
+      "worldSpan": 1.76,
+      "measuredLengthUnits": 1.4,
+      "still": "assets/sprites/frog-still.png",
+      "sheets": [
+        "assets/sprites/frog-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": false
+    },
+    "goldfish": {
+      "stage": 3,
+      "slug": "goldfish",
+      "name": "金鱼",
+      "cellSize": 128,
+      "worldSpan": 2.56,
+      "measuredLengthUnits": 1.98,
+      "still": "assets/sprites/goldfish-still.png",
+      "sheets": [
+        "assets/sprites/goldfish-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": false
+    },
+    "shark": {
+      "stage": 4,
+      "slug": "shark",
+      "name": "鲨鱼",
+      "cellSize": 232,
+      "worldSpan": 4.64,
+      "measuredLengthUnits": 3.98,
+      "still": "detail/assets/sprites/shark-still.png",
+      "sheets": [
+        "detail/assets/sprites/shark-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": true
+    },
+    "whale": {
+      "stage": 5,
+      "slug": "whale",
+      "name": "鲸鱼",
+      "cellSize": 240,
+      "worldSpan": 6.4,
+      "measuredLengthUnits": 5.64,
+      "still": "detail/assets/sprites/whale-still.png",
+      "sheets": [
+        "detail/assets/sprites/whale-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": true
+    },
+    "kun": {
+      "stage": 6,
+      "slug": "kun",
+      "name": "鲲",
+      "cellSize": 256,
+      "worldSpan": 12.16,
+      "measuredLengthUnits": 11.3,
+      "still": "detail/assets/sprites/kun-still.png",
+      "sheets": [
+        "detail/assets/sprites/kun-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": true
+    },
+    "peng": {
+      "stage": 7,
+      "slug": "peng",
+      "name": "鹏",
+      "cellSize": 256,
+      "worldSpan": 19.68,
+      "measuredLengthUnits": 14.68,
+      "still": "detail/assets/sprites/peng-still.png",
+      "sheets": [
+        "detail/assets/sprites/peng-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": true
+    },
+    "shenlong": {
+      "stage": 8,
+      "slug": "shenlong",
+      "name": "神龙",
+      "cellSize": 256,
+      "worldSpan": 19.68,
+      "measuredLengthUnits": 19.1,
+      "still": "detail/assets/sprites/shenlong-still.png",
+      "sheets": [
+        "detail/assets/sprites/shenlong-sheet-0.png"
+      ],
+      "cols": 6,
+      "rows": 6,
+      "framesPerSheet": 36,
+      "frameCount": 36,
+      "fps": 20,
+      "subpackage": true
+    }
+  }
+}
