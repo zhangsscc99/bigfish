@@ -13,7 +13,7 @@ import { buttonFace, estimateTextWidth, insideRect, rectInBox, rectsIntersect } 
 import { HUD_WORST, computeDetailLayout } from '../dy-hud.js';
 import { DyVirtualJoystick } from '../dy-joystick.js';
 import { createScene as createDetail } from '../scenes/detail.js';
-import { FEED_CTA, FEED_SUBTITLE, STAGE_LABELS, STATUS_WORST, computeFeedLayout } from '../scenes/feed.js';
+import { FEED_CTA, FEED_HINT, FEED_SUBTITLE, STAGE_LABELS, computeFeedLayout } from '../scenes/feed.js';
 
 const center = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
@@ -59,26 +59,23 @@ function checkFeedLayout(name, box, dpc) {
   const L = computeFeedLayout(box, dpc);
   const msg = name + ' ' + JSON.stringify(box);
   checkHit(L.tapBtn, box, dpc);
-  // 信息条（当前阶 + 经验）与进化链矩形不相交，二者都在进化卡内
-  assert.ok(!rectsIntersect(L.statusRect, L.chainRect), 'status vs chain ' + msg);
-  assert.ok(L.statusRect.y + L.statusRect.h + 12 <= L.chainRect.y, 'status/chain gap ' + msg);
-  for (const r of [L.statusRect, L.chainRect, L.barRect]) {
-    assert.ok(r.x >= L.card.x && r.y >= L.card.y && r.x + r.w <= L.card.x + L.card.w + 1e-6 && r.y + r.h <= L.card.y + L.card.h + 1e-6, 'inside card ' + msg);
+  // 已去掉旧「墨玉谍 HUD 卡」，Feed 与网页版封面同构：字标 → 副题 → 神龙主视觉 → 八阶链 → 朱红试玩按钮 → 底部提示
+  assert.equal(L.card, undefined, 'old Feed HUD card removed ' + msg);
+  assert.equal(L.statusRect, undefined, 'old Feed status strip removed ' + msg);
+  for (const r of [L.titleRect, L.subRect, L.chainRect, L.tapBtn, L.hintRect]) {
+    assert.ok(rectInBox(r, box), 'in box ' + msg);
   }
-  // 卡片、字标、副题、按钮都完整落在安全区内，并上下错开
-  for (const r of [L.card, L.titleRect, L.subRect, L.tapBtn, L.statusRect, L.chainRect]) assert.ok(rectInBox(r, box), 'in box ' + msg);
-  assert.ok(L.card.y + L.card.h <= L.tapBtn.y, 'card above tap ' + msg);
   assert.ok(L.titleRect.y + L.titleRect.h <= L.subRect.y, 'title above subtitle ' + msg);
-  assert.ok(L.subRect.y + L.subRect.h + 100 <= L.card.y, 'dragon breathing room ' + msg);
-  // 关键文字宽度 ≤ 容器宽度（最坏文案）
-  assert.ok(estimateTextWidth(STATUS_WORST.stage, L.stageSize) <= L.stageMaxW, 'stage text ' + msg);
-  assert.ok(estimateTextWidth(STATUS_WORST.eaten, L.eatenSize) <= L.eatenW, 'eaten text ' + msg);
-  assert.ok(estimateTextWidth(STATUS_WORST.xp, L.xpSize) <= L.xpW, 'xp text ' + msg);
-  assert.ok(L.iconD + 14 + L.stageMaxW + 16 + L.eatenW <= L.statusRect.w + 1e-6, 'status row ' + msg);
-  assert.ok(L.barRect.w + 14 + L.xpW <= L.statusRect.w + 1e-6, 'bar row ' + msg);
-  for (const label of STAGE_LABELS) assert.ok(estimateTextWidth(label, L.labelSize) <= L.nodeW - 6, 'chain label ' + label + ' ' + msg);
-  assert.ok(L.labelSize >= 19 && L.stageSize >= 22, 'legible sizes ' + msg);
+  assert.ok(L.subRect.y + L.subRect.h + 160 <= L.chainRect.y, 'dragon breathing room ' + msg);
+  assert.ok(L.chainRect.y + L.chainRect.h <= L.tapBtn.y, 'chain above tapBtn ' + msg);
+  assert.ok(L.tapBtn.y + L.tapBtn.h <= L.hintRect.y, 'tapBtn above hint ' + msg);
+  // 关键文字宽度 ≤ 容器宽度
   assert.ok(estimateTextWidth(FEED_SUBTITLE, L.subSize) <= L.subRect.w - 40, 'subtitle ' + msg);
+  assert.ok(estimateTextWidth(FEED_HINT, L.hintSize) <= L.hintRect.w + 1e-6, 'hint ' + msg);
+  for (const label of STAGE_LABELS) {
+    assert.ok(estimateTextWidth(label, L.chainLabelSize) <= (L.chainRect.w * 116) / 1280, 'chain label ' + label + ' ' + msg);
+  }
+  assert.ok(L.chainLabelSize >= 19, 'legible chain size ' + msg);
   const face = buttonFace(L.tapBtn, FEED_CTA);
   assert.ok(estimateTextWidth(FEED_CTA, 30) + 1.25 * 30 <= face.w - face.h, 'cta ' + msg);
   return L;
@@ -113,16 +110,21 @@ test('神龙：吞噬进化 uses the same full-width colon in metadata, page and
   assert.equal(read('main.js').match(/const TITLE = ['"](.+?)['"]/)[1], title);
 });
 
-test('Feed status strip never overlaps the 8-stage chain and all text fits on 390/360/412 hosts', () => {
+test('Feed matches web cover without the old HUD card and all text fits on 390/360/412 hosts', () => {
   const png = readFileSync(new URL('../assets/cover/title.png', import.meta.url));
   const aspect = png.readUInt32BE(16) / png.readUInt32BE(20);
   for (const [name, { box, designPerCss }] of Object.entries(FEED_HOSTS)) {
     const L = checkFeedLayout(name, box, designPerCss);
-    assert.equal(L.titleW / L.titleH, aspect);
-    // 实际手机上的最小字号（CSS px）：进化链名称 / 已吞 / 经验 ≥ 10.5，当前阶 ≥ 14
-    for (const s of [L.labelSize, L.eatenSize, L.xpSize]) assert.ok(s / designPerCss >= 10.5, name + ' small text ' + s);
-    assert.ok(L.stageSize / designPerCss >= 14, name + ' stage text');
+    assert.equal(L.titleRect.w / L.titleRect.h, aspect);
+    // 副题、进化链标签与底部提示在 Feed 上保持可读，按钮使用朱红釉且文案一致
+    assert.ok(L.subSize >= 22 && L.hintSize >= 20, name + ' subtitle/hint size');
+    assert.equal(FEED_SUBTITLE, COVER_SUBTITLE);
+    assert.equal(FEED_HINT, COVER_HINT);
+    assert.deepEqual(STAGE_LABELS, COVER_STAGE_LABELS);
   }
+  const feedSrc = readFileSync(new URL('../scenes/feed.js', import.meta.url), 'utf8');
+  assert.ok(feedSrc.includes("'vermilion'"), 'Feed CTA keeps vermilion enamel style');
+  assert.ok(!/大鱼吞噬进化|扶摇出海|小鱼吞噬进化神龙/.test(feedSrc), 'No old title residue in Feed');
   // 390×844 实测快照：试玩热区 181 设计单位 = 88.3 CSS px
   assert.equal(computeFeedLayout(FEED_HOSTS['390x844'].box, FEED_HOSTS['390x844'].designPerCss).tapBtn.h, 181);
 });
