@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * End-to-end Playwright verification suite for 大鱼吞噬进化 (Web MVP).
+ * End-to-end Playwright verification suite for 神龙：吞噬进化 (Web MVP).
  * Serves the production `dist/` directory locally and verifies:
  *  - Virtual joystick control via Mouse (Desktop 1280x720) & real Touch (Mobile 390x844)
  *  - Keyboard Arrow keys & WASD completely disabled (no movement)
@@ -358,6 +358,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     const hint = el.querySelector('p');
     const chain = el.querySelector('.cover-evolution').getBoundingClientRect();
     return {
+      docTitle: document.title,
       brand: title.getAttribute('aria-label'),
       lettering: title.querySelector('img').alt + ' · ' + title.querySelector('span').innerText,
       stages: [...el.querySelectorAll('.cover-labels span')].map(s => s.innerText).join('→'),
@@ -375,7 +376,8 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         rect.right <= innerWidth && document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === start,
     };
   });
-  checkEq(titleScreen.brand, '大鱼吞噬进化 · 扶摇出海', 'Accessible cover title');
+  checkEq(titleScreen.docTitle, '神龙：吞噬进化', 'Document title');
+  checkEq(titleScreen.brand, '神龙：吞噬进化 · 一尾蝌蚪 · 八阶化龙', 'Accessible cover title');
   checkEq(titleScreen.lettering, titleScreen.brand, 'Visible brand must match the accessible title');
   checkEq(titleScreen.stages, '蝌蚪→青蛙→金鱼→鲨鱼→鲸鱼→鲲→鹏→神龙', 'Visible evolution labels');
   check(titleScreen.singleLine && titleScreen.hint.includes('虚拟摇杆') && !/方向键|WASD/i.test(titleScreen.hint),
