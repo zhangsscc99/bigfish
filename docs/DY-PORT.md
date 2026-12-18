@@ -271,3 +271,33 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `douyin-interact-bridge-cli pack --out /tmp/bigfish-douyin-align.zip`：**5,227,501 B（4.99 MiB）**，SHA-256 `0880835bb881f942a2b6ce343701fd8ad54e7050f578a5c234e4d2c7feda9a0d`。
 - 模拟器 390×844 与 360×740 实测全流程（`errors: []`），截图保存于 `docs/dy-shots/align-{390,360}-{feed,detail-cover,detail-playing,late-stage,gameover,ceremony,victory,freeroam}.png`。
 
+---
+
+## 11. 2026-12-19 Feed 页面对齐网页版封面（`lane/feed-align`）
+
+以基线 `abd6df2`（回退标签 `rollback-before-feedalign`）为起点，按用户纠正（「我说的是 feed 页面呀」），将 **Feed 页面（`douyin/scenes/feed.js`）本身**全面对齐网页版封面与已对齐的详情页首屏，去掉旧版「墨玉谍 HUD 卡」与压到标题/顶栏的大图背景。
+
+### 11.1 改动与文件清单
+
+| 文件 | 变更说明 |
+|---|---|
+| `douyin/assets/cover/{clouds,orbit}.png`（由 `douyin/detail/assets/cover/` `git mv`） | 祥云与星轨环移入主包，Feed 与详情页首屏共同复用，零重复打包 |
+| `douyin/dy-cover.js` | 改为从 `assets/cover/` 加载 `clouds.png`、`orbit.png`；抽出公共函数 `drawCoverBackdrop(ctx, app, coverLayout, time)`（深绛霞光底 + 祥云 + 星轨环 + 羽化红日盘龙 + 金色星火 + 红金书法主标题「神龙：吞噬进化」+ 副题「一尾蝌蚪 · 八阶化龙」+ 八阶进化链无黑框 + 底部提示「拖动虚拟摇杆 · 吞噬同阶或低阶生物」）；`drawDetailCover` 复用该函数并保留金色「开始游戏」按钮（详情首屏零回归） |
+| `douyin/scenes/feed.js` | 移除旧「墨玉谍 HUD 卡」及全屏压顶大图；复用 `dy-cover.js` 的 `computeCoverLayout` 与 `drawCoverBackdrop`；仅保留平台所需交互外壳：**朱红釉「轻点吞噬试玩」胶囊按钮**（`drawButton(..., 'vermilion', ...)`，热区 ≥88×88 CSS px、严格在 `app.box` 安全区内、仅独立单击有效）；点击后保留波纹与瞬态 `+N 经验` 飘字反馈，进度无缝衔接至详情页 |
+| `douyin/tests/buttons.test.mjs` | 保留详情/HUD/结算/防误触全部既有断言；更新 Feed 布局断言为验证旧卡片已移除、字标→副题→神龙留白（≥160）→八阶链→朱红试玩按钮→提示文案全部落在安全区内且不重叠、文字不溢出、朱红样式与无旧名残留 |
+| `docs/dy-shots/feed-{390,360}-{feed,detail-cover,detail-playing}.png`、`docs/dy-shots/feed-{390,360}-report.json` | 390×844 与 360×740 双尺寸模拟器实测截图与报告 |
+
+### 11.2 保留的平台外壳说明
+
+- **「轻点吞噬试玩」按钮**：按用户要求保持朱红釉（`vermilion`），热区在 390×844 为 181 设计单位（88.3 CSS px），在 360×740 为 209 设计单位（88.0 CSS px），位于安全区内，不与右侧互动栏或底部「进入详情」重叠。
+- **「进入详情」按钮**：由抖音平台/模拟器容器渲染（非 `scenes/feed.js` 自绘，按容器规范禁止作者自定义样式），保持原样保留。
+
+### 11.3 验收结果（2026-12-19）
+
+- `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**13/13 通过**（0 失败、0 跳过）。
+- `douyin-interact-bridge-cli check /tmp/dy-feedalign-stage --json`：`ok: true`、`errors: []`、`container: passed`（10 条既有忽略提示；APFS 暂存目录规避 ExFAT `._*`）。
+- `douyin-interact-bridge-cli pack /tmp/dy-feedalign-stage --out /tmp/bigfish-douyin-feedalign.zip --json`：**5,223,410 B（4.98 MiB）**，SHA-256 `ac590c3b6cd001e55fb92f208fd2db9bd5a22df7835e0d3d77487f869b58cbd7`。
+- 模拟器 390×844 与 360×740 实测：`errors: []`；Feed 单击试玩（`eaten: 1, xp: 10`）成功无缝带入详情首屏与开局游玩。
+- 截图视觉复核：`docs/dy-shots/feed-390-feed.png`、`docs/dy-shots/feed-360-feed.png` 与网页版封面/详情首屏一眼同款，龙首与标题/顶栏无重叠，无旧 HUD 卡，无裁切，无旧名残留；`feed-{390,360}-detail-cover.png` 无回归。
+
+

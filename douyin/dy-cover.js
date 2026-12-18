@@ -1,7 +1,7 @@
-// 详情页首屏（封面/标题页），对齐网页版 index.html + src/ui/cover.css 竖屏构图：
+// 封面/标题页公共渲染模块（Feed 场景与详情页首屏共用），对齐网页版 index.html + src/ui/cover.css 竖屏构图：
 // 顶部红金主标题「神龙：吞噬进化」+ 副题「一尾蝌蚪 · 八阶化龙」
 // 中部化龙主视觉（深红霞光底 + 祥云 + 星轨环 + 羽化神龙日轮 + 上升金芒）
-// 底部八阶进化链（蝌蚪→…→神龙）+ 金色「开始游戏」按钮（热区 >= 88x88 CSS px）+ 提示文案
+// 底部八阶进化链（蝌蚪→…→神龙）+ 主操作按钮（Feed 朱红「轻点吞噬试玩」/ 详情金色「开始游戏」）+ 提示文案
 
 import { estimateTextWidth, fitSize, minHit, roundRectPath, setFitFont } from './dy-panels.js';
 
@@ -124,11 +124,11 @@ export function ensureDetailCoverAssets(onLoad) {
   load('assets/cover/evolution.png', (img) => {
     chainImg = img;
   });
-  load('detail/assets/cover/clouds.png', (img) => {
+  load('assets/cover/clouds.png', (img) => {
     cloudsImg = img;
     cloudsCanvas = bakeFadedClouds(img);
   });
-  load('detail/assets/cover/orbit.png', (img) => {
+  load('assets/cover/orbit.png', (img) => {
     orbitImg = img;
   });
   load('detail/assets/cover/start-btn.png', (img) => {
@@ -345,7 +345,7 @@ function drawStartButton(ctx, font, face, state) {
   ctx.restore();
 }
 
-export function drawDetailCover(ctx, app, coverLayout, time, startBtnState) {
+export function drawCoverBackdrop(ctx, app, coverLayout, time) {
   const cw = app.canvas.width;
   const ch = app.canvas.height;
   const font = app.font;
@@ -453,10 +453,7 @@ export function drawDetailCover(ctx, app, coverLayout, time, startBtnState) {
     ctx.fillText(COVER_STAGE_LABELS[i], colCx, labelY);
   }
 
-  // 8. 金色「开始游戏」按钮
-  drawStartButton(ctx, font, L.startFace, startBtnState);
-
-  // 9. 底部操作提示
+  // 8. 底部操作提示
   setFitFont(ctx, COVER_HINT, '500', L.hintSize, L.hintRect.w, font, 18);
   ctx.lineJoin = 'round';
   ctx.lineWidth = 3;
@@ -464,4 +461,9 @@ export function drawDetailCover(ctx, app, coverLayout, time, startBtnState) {
   ctx.strokeText(COVER_HINT, L.cx, L.hintY);
   ctx.fillStyle = '#ffebbd';
   ctx.fillText(COVER_HINT, L.cx, L.hintY);
+}
+
+export function drawDetailCover(ctx, app, coverLayout, time, startBtnState) {
+  drawCoverBackdrop(ctx, app, coverLayout, time);
+  drawStartButton(ctx, app.font, coverLayout.startFace, startBtnState);
 }
