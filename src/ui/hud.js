@@ -529,6 +529,10 @@ export class HudController {
           }
           this.elXpText.textContent = `${xpInt} / ${player.xpToNext}`;
         } else {
+          if (mode === 'playing' && player.stage === MAX_STAGE) {
+            this._scheduleCeremonyPrefetch();
+            this._loadDragon();
+          }
           if (prev.xpWidth !== '100%') {
             prev.xpWidth = '100%';
             this.elXpFill.style.width = '100%';

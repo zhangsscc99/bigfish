@@ -28,7 +28,10 @@
 
 ### 化龙结算
 
-鹏吃到最后一口、经验达到 3,600 进化为第 8 阶「神龙」的瞬间，模拟立即切到 `victory`。这一刻的用时、吞噬数量和剩余生命随即锁定，摇杆归零并隐藏，海面停止更新和重绘（不扣命、不卡逻辑）。玩家松开原先按住摇杆的手指，或在演出播放期间点击/触摸任意位置，均不会提前结束动画或误触结算按钮。
+鹏吃到最后一口、经验达到 3,600 进化为第 8 阶「神龙」后，会先留在活海面中展示神龙本体并等待 `DRAGON_CEREMONY_DELAY_MS = 2800` ms（2.80 秒，留 300 ms 余量确保实测 ≥ 2.5 秒），随后再切入 `victory` 播放全屏化龙演出。等待期间通关用时在化龙瞬间即锁定、相机平滑拉远至神龙视野、横幅「腾海化龙 · 终阶达成」完整展示、玩家可继续操控神龙畅游且全程无敌（绝不扣命/死亡）；2.80 秒到期切入 `victory` 时，吞噬数量与剩余生命锁定，摇杆归零并隐藏，海面停止更新和重绘。玩家松开原先按住摇杆的手指，或在演出播放期间点击/触摸任意位置，均不会提前结束动画或误触结算按钮。
+
+- **化龙演出延迟常量**：`DRAGON_CEREMONY_DELAY_MS = 2800`（定义于 [stages.js](../src/config/stages.js)，同步至 `BALANCE.dragonCeremonyDelayMs` 与 `douyin/shared/config/stages.js`），含义为进化至第 8 阶神龙后到全屏化龙演出动画开始播放之间的活海面展示停留毫秒数（`2800 ms`，严格保证实测间隔 `≥ 2500 ms`）。
+- **化龙延迟可机器验证验收**：运行 `npm run build && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node e2e/verify-game.mjs`（以及 `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`）。E2E PASS 9b 通过页面内 `MutationObserver` + 单调时钟 `performance.now()` 采样从升至 8 阶神龙瞬间到 `#overlay-victory[data-phase="ceremony"]` 出现的真实毫秒间隔，并在 1.0s、2.0s 中段校验神龙活海面可控游动、「腾海化龙 · 终阶达成」提示可见、无扣命/死亡及演出未提前启动，断言桌面与手机端主流程/重开/减弱动效三次实测间隔均 `≥ 2500 ms`（且 `≤ 4500 ms`）。
 
 - **主演出**使用网页内嵌 Canvas 2D 和 WebP 帧序列。播放器按时间戳以 24 fps 推进 132 帧（5.50 秒），F126–F131 共用同一张图。画布保持 720×1280，逐帧原尺寸绘制。网页无需加载 MP4，也没有 `<video>` 元素。
 - **结算主视觉**取自[成片末帧 F131](../assets/fx/dragon-ascension/frame-131.png)。正俯视神龙头朝上，尾朝下，竖向 S 形龙身、朱红日轮、金阵和云海都保留原构图。金色「化龙」书法、红印、阶位和副标放在手机龙尾下方，桌面放在龙身右侧。

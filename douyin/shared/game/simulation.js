@@ -1,5 +1,6 @@
 import {
   BALANCE,
+  DRAGON_CEREMONY_DELAY_MS,
   MAX_STAGE,
   SPAWN_TABLES,
   STAGES,
@@ -39,6 +40,7 @@ export class GameSimulation {
     this.survivedSeconds = 0;
     this.startGraceTimer = 0;
     this.deathTimer = 0;
+    this.victoryDelayTimer = 0;
     this.hurtFlashTimer = 0;
     this.shakeTimer = 0;
 
@@ -153,6 +155,7 @@ export class GameSimulation {
     this.survivedSeconds = 0;
     this.startGraceTimer = BALANCE.startGraceSeconds;
     this.deathTimer = 0;
+    this.victoryDelayTimer = 0;
     this.hurtFlashTimer = 0;
     this.shakeTimer = 0;
     this.player = this._createInitialPlayer();
@@ -190,7 +193,9 @@ export class GameSimulation {
   continueFreeRoam() {
     if (this.mode !== 'victory') return;
     this.mode = 'freeroam';
+    this.victoryDelayTimer = 0;
     this.player.invulnTimer = 0;
+    this.player.invulnKind = 'none';
     this.callbacks.onModeChange?.(this.mode);
   }
 
@@ -522,8 +527,16 @@ export class GameSimulation {
     }
 
     // Active playing or freeroam
-    if (this.mode === 'playing') {
+    if (this.mode === 'playing' && this.victoryDelayTimer <= 0) {
       this.survivedSeconds += clampedDt;
+    }
+    if (this.victoryDelayTimer > 0) {
+      this.victoryDelayTimer = Math.max(0, this.victoryDelayTimer - clampedDt);
+      if (this.victoryDelayTimer === 0) {
+        this.mode = 'victory';
+        this.callbacks.onModeChange?.(this.mode);
+        return;
+      }
     }
     if (this.startGraceTimer > 0) {
       this.startGraceTimer = Math.max(0, this.startGraceTimer - clampedDt);
@@ -774,7 +787,11 @@ export class GameSimulation {
           this._handleEatCreature(c, cCfg);
           if (this.mode === 'victory') break;
         }
-      } else if (this.mode === 'playing' && this.player.invulnTimer <= 0) {
+      } else if (
+        this.mode === 'playing' &&
+        this.victoryDelayTimer <= 0 &&
+        this.player.invulnTimer <= 0
+      ) {
         // Predator: higher stage -> deduct 1 life (never eaten by player; only dies when 0 lives remain)
         const dangerThreshold = (pCfg.hitRadius + cCfg.hitRadius) * BALANCE.dangerRadiusMultiplier;
         if (dist <= dangerThreshold) {
@@ -827,8 +844,7 @@ export class GameSimulation {
 
       if (this.player.stage === MAX_STAGE) {
         this.player.xp = 0;
-        this.mode = 'victory';
-        this.callbacks.onModeChange?.(this.mode);
+        this.victoryDelayTimer = DRAGON_CEREMONY_DELAY_MS / 1000;
         break;
       }
     }
@@ -917,7 +933,7 @@ export class GameSimulation {
    */
   _computeEdgeWarnings() {
     this.warnings = [];
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.victoryDelayTimer > 0) return;
 
     const { halfW, halfH, ppu } = this.getHalfViewUnits();
     const viewShort = this.camera.viewShortUnits;
@@ -1047,8 +1063,18 @@ export class GameSimulation {
       time: this.time,
       survivedSeconds: this.survivedSeconds,
       startGraceTimer: this.startGraceTimer,
+      victoryDelayTimer: this.victoryDelayTimer,
+      victoryPending: this.victoryDelayTimer > 0,
       hurtFlashTimer: this.hurtFlashTimer,
       shakeTimer: this.shakeTimer,
+      toast: this.toast
+        ? {
+            text: this.toast.text,
+            subtext: this.toast.subtext,
+            timer: this.toast.timer,
+            maxTimer: this.toast.maxTimer,
+          }
+        : null,
       player: {
         x: this.player.x,
         y: this.player.y,

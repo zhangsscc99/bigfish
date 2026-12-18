@@ -3,13 +3,13 @@
   "files": {
     "douyin/shared/config/stages.js": {
       "source": "src/config/stages.js",
-      "bytes": 7846,
-      "sha256": "af0e7e217167537386c54501b36942f2903c12ef1d0a0d0f8f68cbe83479234d"
+      "bytes": 8331,
+      "sha256": "7d271393e3c8626720b8f7e2bfc33775dac90b5aed0600d9b912d8c754b4999a"
     },
     "douyin/shared/game/simulation.js": {
       "source": "src/game/simulation.js",
-      "bytes": 35439,
-      "sha256": "c6236245f82e1a12a531fd4d13d6ceeac4012267f842561f7ff6c04dd1cd557a"
+      "bytes": 36299,
+      "sha256": "04609594378bfdec79494d749780a1b4cd571cf678f63c705d2970a8417d54db"
     },
     "douyin/shared/game/oceanBg.js": {
       "source": "src/game/oceanBg.js",

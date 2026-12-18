@@ -4,7 +4,14 @@ import test from 'node:test';
 import { CEREMONY_DURATION_SEC, CEREMONY_MERGE_START_SEC, DyCeremonyPlayer } from '../dy-ceremony.js';
 import { computeDetailLayout, formatTime } from '../dy-hud.js';
 import { computeJoystickStep } from '../dy-joystick.js';
-import { BALANCE, JOYSTICK_CONFIG, MAX_STAGE, STAGES, getStageConfig } from '../shared/config/stages.js';
+import {
+  BALANCE,
+  DRAGON_CEREMONY_DELAY_MS,
+  JOYSTICK_CONFIG,
+  MAX_STAGE,
+  STAGES,
+  getStageConfig,
+} from '../shared/config/stages.js';
 import { GameSimulation } from '../shared/game/simulation.js';
 
 test('8-stage evolution chain config matches web specification', () => {
@@ -161,7 +168,10 @@ test('non-skippable 5.5s dragon ascension ceremony transitions ceremony -> mergi
   assert.equal(ceremony.mergeProgress, 1);
 });
 
-test('evolving from stage 7 Peng to stage 8 Shenlong triggers victory and allows free roam', () => {
+test('evolving from stage 7 Peng to stage 8 Shenlong dwells >= 2.5s before victory and allows free roam', () => {
+  assert.ok(DRAGON_CEREMONY_DELAY_MS >= 2500, `DRAGON_CEREMONY_DELAY_MS must be >= 2500, got ${DRAGON_CEREMONY_DELAY_MS}`);
+  assert.equal(BALANCE.dragonCeremonyDelayMs, DRAGON_CEREMONY_DELAY_MS);
+
   const sim = new GameSimulation();
   sim.setViewport(390, 844);
   sim.startNewGame(99);
@@ -172,8 +182,33 @@ test('evolving from stage 7 Peng to stage 8 Shenlong triggers victory and allows
   sim.spawnTestCreature({ stage: 7, offsetX: 0.2, offsetY: 0 });
   sim.step(1 / 60, { x: 0, y: 0, active: false });
 
+  // Immediately after evolving: Stage 8 Shenlong is active in live ocean with >= 2.5s ceremony delay
   assert.equal(sim.player.stage, 8);
+  assert.equal(sim.mode, 'playing');
+  assert.ok(sim.victoryDelayTimer >= 2.5, `Expected victoryDelayTimer >= 2.5s, got ${sim.victoryDelayTimer}`);
+  assert.equal(sim.toast?.text, '腾海化龙 · 终阶达成');
+
+  // During the first 2.4s (< 2.5s): still playing, Shenlong can swim, completion clock is locked, invulnerable
+  const lockedSurvived = sim.survivedSeconds;
+  const startX = sim.player.x;
+  const startLives = sim.player.lives;
+  sim.player.invulnTimer = 0; // Verify victoryDelayTimer alone still blocks any hit/death
+  for (let i = 0; i < 144; i++) {
+    sim.step(1 / 60, { x: 1, y: 0, active: true });
+  }
+  assert.equal(sim.mode, 'playing', 'Must stay in playing mode before 2.5s has elapsed');
+  assert.ok(sim.player.x > startX + 20, 'Shenlong must remain controllable during dwell');
+  assert.equal(sim.survivedSeconds, lockedSurvived, 'Completion clock must freeze at evolution moment');
+  assert.equal(sim.player.lives, startLives, 'Lives must never decrease during dragon dwell');
+  assert.equal(sim.player.alive, true);
+
+  // Advance past the remaining dwell delay -> transitions to victory
+  const remainingSteps = Math.ceil((sim.victoryDelayTimer + 0.1) * 60);
+  for (let i = 0; i < remainingSteps; i++) {
+    sim.step(1 / 60, { x: 1, y: 0, active: true });
+  }
   assert.equal(sim.mode, 'victory');
+  assert.equal(sim.victoryDelayTimer, 0);
 
   // Victory freezes world until player chooses Continue Free Roam
   const frozenX = sim.player.x;
