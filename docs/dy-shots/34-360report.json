@@ -1,0 +1,84 @@
+{
+ "size": "360",
+ "steps": [
+  {
+   "shot": "docs/dy-shots/34-360feed.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-360feed-press.png"
+  },
+  {
+   "feedTap": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "feed",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-360feed-tap.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-360detail-start.png"
+  },
+  {
+   "detailStart": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 30,
+    "lives": 3,
+    "eaten": 3,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-360mute-press.png"
+  },
+  {
+   "afterMute": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 30,
+    "lives": 3,
+    "eaten": 3,
+    "muted": true,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-360muted.png"
+  },
+  {
+   "afterUnmute": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 30,
+    "lives": 3,
+    "eaten": 3,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  }
+ ],
+ "feedTapCss": {
+  "x": 116.03846153846155,
+  "y": 480.29423076923075,
+  "w": 185.30769230769232,
+  "h": 88.02115384615382
+ },
+ "muteCss": {
+  "x": 272.7692307692307,
+  "y": 162,
+  "w": 88.23076923076928,
+  "h": 88.23076923076923
+ },
+ "errors": []
+}

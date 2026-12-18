@@ -1,0 +1,198 @@
+{
+ "size": "390",
+ "steps": [
+  {
+   "shot": "docs/dy-shots/34-390feed.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-390feed-press.png"
+  },
+  {
+   "feedTap": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 10,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "feed",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390feed-tap.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-390detail-start.png"
+  },
+  {
+   "detailStart": {
+    "mode": "playing",
+    "stage": 2,
+    "xp": 20,
+    "lives": 3,
+    "eaten": 6,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390mute-press.png"
+  },
+  {
+   "afterMute": {
+    "mode": "playing",
+    "stage": 2,
+    "xp": 20,
+    "lives": 3,
+    "eaten": 6,
+    "muted": true,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390muted.png"
+  },
+  {
+   "afterUnmute": {
+    "mode": "playing",
+    "stage": 2,
+    "xp": 30,
+    "lives": 3,
+    "eaten": 7,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "late": {
+    "mode": "playing",
+    "stage": 5,
+    "xp": 446,
+    "lives": 3,
+    "eaten": 12,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390late-stage.png"
+  },
+  {
+   "gameover": {
+    "mode": "gameover",
+    "stage": 5,
+    "xp": 446,
+    "lives": 0,
+    "eaten": 12,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390gameover.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-390restart-press.png"
+  },
+  {
+   "afterRestart": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "merging": {
+    "mode": "victory",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "detail",
+    "phase": "merging"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390victory-disabled.png"
+  },
+  {
+   "victory": {
+    "mode": "victory",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 1,
+    "muted": false,
+    "scene": "detail",
+    "phase": "result"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390victory.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-390continue-press.png"
+  },
+  {
+   "afterContinue": {
+    "mode": "freeroam",
+    "stage": 8,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 18,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  },
+  {
+   "shot": "docs/dy-shots/34-390freeroam.png"
+  },
+  {
+   "shot": "docs/dy-shots/34-390replay-press.png"
+  },
+  {
+   "afterReplay": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle"
+   }
+  }
+ ],
+ "feedTapCss": {
+  "x": 111.87179487179488,
+  "y": 583.7532051282052,
+  "w": 214.64102564102558,
+  "h": 88.29551282051284
+ },
+ "muteCss": {
+  "x": 302.8128205128205,
+  "y": 162,
+  "w": 88.18717948717949,
+  "h": 88.18717948717949
+ },
+ "detailFps": {
+  "n": 121,
+  "fps": 60.3,
+  "p50": 16.7,
+  "p95": 16.8
+ },
+ "errors": []
+}
