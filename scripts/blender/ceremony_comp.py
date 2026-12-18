@@ -81,7 +81,7 @@ def mountains(x, y, t, day, haze, sea):
         yield ink, rgb(h)
 
 
-def sky(x, y, f, scale, wide):
+def sky(x, y, f, scale):
     t = f / FPS
     dawn = ease((f - 14) / 37)
     reveal = ease((f - 34) / 38)
@@ -89,14 +89,9 @@ def sky(x, y, f, scale, wide):
     sea = 0.315 + 0.067 * t + 0.125 * reveal
     cy = -0.19 + 0.12 * ease(f / 38) - 0.053 * pull
     above = ease((f - 33) / 16)
-    if wide:
-        cy += above * (0.055 - 0.035 * pull)
-    else:
-        cy -= above * (0.043 + 0.032 * pull)
+    cy -= above * (0.043 + 0.032 * pull)
     dy = y - cy
-    radius = 0.134 + 0.12 * ease(f / 31) + 0.24 * reveal - 0.15 * pull
-    if not wide:
-        radius -= 0.047 * pull
+    radius = 0.134 + 0.12 * ease(f / 31) + 0.24 * reveal - 0.197 * pull
     r = np.sqrt(x * x + dy * dy)
     angle = np.arctan2(dy, x)
     # As the flash clears, look down into the rotating cloud deck. Hold the
@@ -341,7 +336,7 @@ def composite(base, hero, alpha, x, y, scale, cy, radius, f):
         spread = cv.dilate(soft, np.ones((5, 5), np.uint8))
         shade = cv.resize(blur(spread, scale * 0.004), shape[::-1])
         base *= 1 - rgb(0.76 * shade * ease((f - 35) / 9))
-    sweep = np.exp(-(((x + 0.32 * (y - cy) - 0.92 + 0.062 * (f - 74)) / 0.074) ** 2))
+    sweep = np.exp(-(((0.24 * x - y - 0.92 + 0.062 * (f - 74)) / 0.074) ** 2))
     hero += rgb(sweep * 0.4 + roar * 0.034) * GOLD
     hero += rgb(rim) * IVORY * (1.22 + early + surge * 4)
     base = mix(base, hero, alpha)
@@ -376,42 +371,40 @@ def composite(base, hero, alpha, x, y, scale, cy, radius, f):
     return base
 
 
-def framing(t, w, h, scale, wide):
+def framing(t, w, h):
+    # Return the screen centre and projected height of the RGBA plate.
     if t < 34:
-        return w / 2, h / 2, 2.4 * scale
-    # Advance out of the column, accelerate into the roar, glide to rest.
+        # Leave clearance for the right wing at full extension.
+        bank = ease(t / 10) * (1 - ease((t - 11) / 7))
+        return w * (0.5 - 0.04 * bank), h / 2, h
+    # Rise out of the column, then make room under the tail for results.
     rise = ease((t - 33) / 19)
     strike = ease((t - 48) / 20)
     settle = ease((t - 68) / 28)
     hold = ease((t - 88) / 20)
-    dx = -0.065 * rise + 0.075 * strike - 0.01 * settle
-    if wide:
-        width = 0.31 + 0.38 * rise + 0.18 * strike - 0.15 * settle + 0.055 * hold
-        dy = 0.055 - 0.12 * rise + 0.048 * strike - 0.03 * settle - 0.044 * hold
-    else:
-        width = 0.46 + 0.40 * rise + 0.115 * strike - 0.085 * settle + 0.06 * hold
-        dy = 0.065 - 0.245 * rise + 0.092 * strike - 0.13 * settle + 0.035 * hold
-    return w * (0.5 + dx), h / 2 + dy * scale, w * width
+    # Counter the reach of the outstretched talons during the second bend.
+    dx = 0.015 * rise - 0.06 * strike + 0.045 * settle + 0.018 * hold
+    height = 0.39 + 0.39 * rise + 0.195 * strike - 0.255 * settle + 0.025 * hold
+    cy = 0.62 - 0.10 * rise - 0.02 * strike - 0.104 * settle - 0.005 * hold
+    return w * (0.5 + dx), h * cy, h * height
 
 
-def frame(file, wide, small):
+def frame(file, small):
     f = int(file.stem)
     # Last six frames are held, including the atmosphere.
     t = min(f, 126)
     if t > 110:
         t -= (t - 110) ** 2 / 32
-    scale = (840 + 240 * ease((t - 33) / 24) if wide else 1080) / (3 if small else 1)
-    w, h = (1920, 1080) if wide else (1080, 1920)
-    if small:
-        w, h = w // 3, h // 3
+    w, h = (360, 640) if small else (1080, 1920)
+    scale = w
     x = (np.arange(w, dtype="f")[None, :] - w / 2) / scale
     y = (np.arange(h, dtype="f")[:, None] - h / 2) / scale
-    base, cy, radius = sky(x, y, t, scale, wide)
+    base, cy, radius = sky(x, y, t, scale)
     layer = cv.imread(str(file), -1)
     if layer is None:
         raise FileNotFoundError(file)
-    cx, center_y, span = framing(t, w, h, scale, wide)
-    ratio = span / layer.shape[1]
+    cx, center_y, span = framing(t, w, h)
+    ratio = span / layer.shape[0]
     mat = np.array(
         [
             [ratio, 0, cx - ratio * layer.shape[1] / 2],
@@ -437,9 +430,8 @@ def frame(file, wide, small):
     return np.uint8(clip(base) * 255 + 0.5)
 
 
-def encode(folder, wide, crf):
-    cut = "landscape" if wide else "portrait"
-    movie = OUT / f"dragon-ascension-{cut}.mp4"
+def encode(folder, crf):
+    movie = OUT / "dragon-ascension-portrait.mp4"
     subprocess.run(
         [
             "ffmpeg",
@@ -517,10 +509,10 @@ def run(args):
         args.preview.mkdir(parents=True, exist_ok=True)
         for f in args.frames or CONTACT:
             name = f"{f:03d}.png"
-            im = frame(args.folder / name, args.wide, True)
+            im = frame(args.folder / name, True)
             Image.fromarray(im).save(args.preview / name)
         return
-    cache = args.folder / ("landscape" if args.wide else "portrait")
+    cache = args.folder / "portrait"
     cache.mkdir(exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     for i in args.frames or range(LENGTH):
@@ -528,29 +520,24 @@ def run(args):
         if args.resume and (cache / name).exists():
             continue
         print(cache.name, name, flush=True)
-        im = frame(args.folder / name, args.wide, False)
+        im = frame(args.folder / name, False)
         if not cv.imwrite(
             str(cache / name), cv.cvtColor(im, cv.COLOR_RGB2BGR), [cv.IMWRITE_PNG_COMPRESSION, 1]
         ):
             raise OSError(cache / name)
     if not args.frames:
-        movie = encode(cache, args.wide, args.crf)
-        if not args.wide:
-            for i in KEYS:
-                with Image.open(cache / f"{i:03d}.png") as still:
-                    still.save(OUT / f"frame-{i:03d}.png")
-            contact(movie)
+        movie = encode(cache, args.crf)
+        for i in KEYS:
+            with Image.open(cache / f"{i:03d}.png") as still:
+                still.save(OUT / f"frame-{i:03d}.png")
+        contact(movie)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--preview", type=Path)
-    parser.add_argument("--wide", action="store_true")
     parser.add_argument("--resume", action="store_true", help="Reuse already graded PNG files")
     parser.add_argument("--frames", nargs="+", type=int, help="Grade selected frames only")
-    parser.add_argument("--crf", type=int)
-    args = parser.parse_args()
-    if args.crf is None:
-        args.crf = 22 if args.wide else 23
-    run(args)
+    parser.add_argument("--crf", type=int, default=23)
+    run(parser.parse_args())

@@ -36,7 +36,7 @@ cam.data.clip_end = 150
 render = scene.render
 render.fps = 24
 render.image_settings.compression = 15
-# Keep the wide canvas for the Peng and a tighter full-body pass for the dragon.
+# Restrict the render border to the Peng pass.
 render.use_crop_to_border = False
 render.border_min_x, render.border_max_x = 0.11, 0.89
 scene.cycles.samples = 3 if args.preview else 64
@@ -75,6 +75,9 @@ def prepare(group):
     root = next(o for o in group.objects if o.type == "EMPTY")
     root.location = (0, 0, 0)
     root.scale = (1,) * 3 if group == bird else (0.02,) * 3
+    if group == snake:
+        # Rotate the entire swimming rig in the XY plane: snout +X -> +Y.
+        root.rotation_euler = (0, 0, tau / 4)
     for obj in root.children:
         m = obj.data
         data = np.empty((len(m.vertices), 3), "f")
@@ -132,17 +135,17 @@ def shoot(f):
         light("Sky", (4, -5, 3), (1, 0.64, 0.45), 2.1)
         cam.data.ortho_scale = span * 2.4
     else:
-        render.resolution_x, render.resolution_y = (600, 384) if args.preview else (1800, 1152)
+        render.resolution_x, render.resolution_y = (448, 700) if args.preview else (1344, 2100)
         # One travelling wave from the reveal to the sprite's rest pose.
         swim_time = f - max(0, f - 88) ** 2 / 40
         phase = tau * (swim_time - 98) / (98 - 44)
         roar = ramp(f, 51, 66) - ramp(f, 66, 92)
-        # Fixed orthographic -Z, no roll or pitch. Frame both cuts in compositing.
-        cam.location = (-286 * 0.02, 0, 58)
+        # Fixed orthographic -Z. Turn the lights with the rig to keep the dorsal highlights.
+        cam.location = (0, -286 * 0.02, 58)
         span = 930 * 0.02
-        light("Apricot", (-5 + 9 * roar, 8, 6), (1, 0.88, 0.70), 3.65 + 0.65 * roar)
-        light("Rim", (-2, -6, 2.5), (1, 0.59, 0.27), 3.45 + 0.65 * cos(swim_time * 0.14))
-        light("Sky", (6, -4, 4), (0.76, 0.85, 1), 1.85)
+        light("Apricot", (-8, -5 + 9 * roar, 6), (1, 0.88, 0.70), 3.65 + 0.65 * roar)
+        light("Rim", (6, -2, 2.5), (1, 0.59, 0.27), 3.45 + 0.65 * cos(swim_time * 0.14))
+        light("Sky", (4, 6, 4), (0.76, 0.85, 1), 1.85)
         cam.data.ortho_scale = span
     for m, part, raw, motion in models[peng]:
         if peng:
