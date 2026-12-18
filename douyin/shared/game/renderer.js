@@ -151,7 +151,7 @@ export class GameRenderer {
 
     // 1. Infinite deep-sea background
     const stageProgress = (sim.player.stage - 1) / (MAX_STAGE - 1);
-    this.bg.render(ctx, width, height, camX, camY, ppu, sim.time, stageProgress, this.dpr);
+    this.bg.render(ctx, width, height, camX, camY, ppu, sim.time, stageProgress, this.dpr, sim.mode !== 'title');
 
     // 2. Shockwaves (evolution / death) — zero per-item save/restore
     const shockwaves = sim.shockwaves;

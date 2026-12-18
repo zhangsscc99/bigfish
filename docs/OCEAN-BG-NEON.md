@@ -110,3 +110,23 @@ cd ~/bigfish-wt/ocean
   --samples 128 \
   --save-blend assets/blender/ocean-bg-neon.blend
 ```
+
+
+## 7. 接入实现（2026-12-18，`lane/ocean-bg-int`）
+
+**资产（同一张 1536² 光追 tile，两端按容器规则落盘）**
+- 网页版：`public/assets/ocean/ocean-bg.webp`（1536×1536，WebP Q88，**78,912 B**），运行时 `assets/ocean/ocean-bg.webp`
+- 抖音版：`douyin/detail/assets/ocean/ocean-bg.jpg`（1536×1536，JPEG Q90，**208,415 B**），运行时 `detail/assets/ocean/ocean-bg.jpg`
+  - 原因：`douyin-interact-bridge-cli check` 的构建会把 `.webp` 素材自动转成 `.png` 但**不改 JS 内引用**（实测 build 后只剩 `ocean-bg.png`），JPEG 则原样保留；故抖音详情分包用 JPEG（无透明需求、208 KB），网页版继续用 WebP。
+
+**`src/game/oceanBg.js`（v2，`douyin/shared/game/oceanBg.js` 逐字节同步）**
+- 世界空间无缝平铺：`ox=posMod(camX*ppu*dpr, tileDev)`，tile 按 `min(源宽 1536, max(视口宽,高)*dpr)` 预缩放为设备像素源（最多 1 次预缩放），每帧 1:1 拷贝。
+- **屏幕级双缓冲**：把上一帧背景按相机位移整屏平移拷贝，只对**新露出的窄边条**重新平铺（相机位移一般 0–2 px/帧）；换尺寸/换 DPR/大幅跳变（换阶 ppu 变化、tile 环绕跳变）自动整屏重铺。实测 CPU 4× 下与旧预烘焙渐变性能持平（S4→S5 60 fps / p95 16.8 ms）。
+- 兜底：tile 解码前 / 加载失败显示纯色 `#173a56`（不黑屏不白闪，`onerror` 可重试）。
+- 懒加载：`render(..., active = sim.mode !== 'title')`；**网页版标题页不请求**（首屏保持 16 请求 / 587.7–589.0 KB），点开始进入游戏后才拉 1 次 77 KB tile；抖音详情页无封面遮挡，构造即加载。
+- 保留原 3 层视差浮游微粒（9 次 fill）与海流细线（1 次 stroke）；去掉旧深蓝渐变/假 caustic 精灵。
+
+**验收（2026-12-18，Mac）**
+- 网页版 E2E（`e2e/verify-game.mjs`，新增 3 条断言 × 2 视口：标题页不请求海洋 tile、开局后请求 1 次、200 且 40–250 KiB）：**Desktop 331 + Mobile 369 = 700 条断言 × 连跑 2 次全绿**；首屏 16 请求 / 589.0 KB；Mobile 61 fps（Desktop 60.2）；CPU 4× 探针 S4→S5 60 fps、S6→S7 60 fps、Cold S7/S8 60 fps、>33ms 0 帧。
+- 抖音版：`douyin-interact-bridge-cli check douyin --json` → `ok:true`、`errors: []`（9 条既有忽略级 warning）；`cd douyin && node --test` 13/13；`pack` zip **5,133,429 B (4.9 MiB)**；模拟器 390×844 实测详情页请求 `detail/assets/ocean/ocean-bg.jpg` 200 / 208,415 B、开局画面为浅蓝焦散海底（`docs/dy-shots/dy-smoke-playing.png`）、无黑屏/纯色兜底、无 console 报错。
+- 兼容性坑：抖音 SDK 的 `Image()` 不允许写 `img.decoding`（`api.runtime-filtered` 报错）——已移除该赋值。

@@ -203,7 +203,7 @@
   - 预取 `stageNum` 生物时按 `Math.max(playerStage, stageNum - 2)` 计算目标物理像素（保证 `≥ 1.25×` 实际物理绘制像素），直接拉取单张离线 Lanczos 预烘焙 Mip（如手机 S7 鹏仅下 `peng-mip-256.webp` 485 KB / 9.2 MB RGBA，较原 4 张 `2952²` 2.74 MB / 133 MB 降约 **14×**），彻底消除主线程 Canvas 2D 重采样与 `>4096` 纹理风险。
   - 通过 `fetch → blob → createImageBitmap` 离主线程解码，再经全局串行 rAF 节拍队列切为 36 张独立小帧 `ImageBitmap`（单帧仅 `0.25–1.3 MB`，首次上屏 GPU 上传 `< 1 ms`）并立即 `.close()` 释放整表；升阶缩图与 `pruneUnusedStages()` 同样调用 `.close()` 确定性回收显存。
 - **进化瞬间零卡顿细节优化**（[oceanBg.js](../src/game/oceanBg.js) / [renderer.js](../src/game/renderer.js) / [engine.js](../src/game/engine.js)）：
-  - `OceanBackground` 在 resize 时一次预烘焙常规与深海两张静态基底画布，S5→S6 进化色阶切换 0 ms 重建；
+  - `OceanBackground`（2026-12-18 起）改用 Blender Cycles 光追烘焙的 1536² **深海浅蓝**无缝贴图（`public/assets/ocean/ocean-bg.webp`，77 KB；抖音版 `detail/assets/ocean/ocean-bg.jpg` 208 KB）：网页版标题页 0 请求、点开始才懒加载（首屏仍 16 请求 / 约 589 KB）；tile 预缩放为设备像素后放进屏幕级双缓冲，逐帧只做一次整屏平移拷贝 + 重铺新露出的窄边条（尺寸/DPR/大幅跳变时整屏重铺），解码前/失败时纯色 `#173a56` 兜底；保留 3 层视差浮游微粒与海流细线。手机 CPU 4× 下 S4→S5 60 fps / p95 16.8 ms（详见 docs/OCEAN-BG-NEON.md §7）；
   - `GameRenderer` 将进化横幅（`_drawToast`）缓存为小离屏画布，避免进化后 2.3 秒逐帧中文字体排版光栅化；
   - `GameEngine` 帧耗时统计上限由 `250 ms` 放宽至 `2000 ms`，确保真实卡顿尖峰不再被吞掉。
 

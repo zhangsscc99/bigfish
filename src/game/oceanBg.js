@@ -1,17 +1,25 @@
 /**
- * Procedural infinite deep-sea background renderer.
- * Uses world-space modular tiling so swimming indefinitely in any direction
- * provides crisp parallax motion cues with zero world boundaries.
+ * Infinite deep-sea background renderer — v2 neon "deep-sea ray-traced" tile.
  *
- * Lossless mobile optimization:
- * - Static deep-sea base radial gradient + peripheral vignette are baked into
- *   a single full-DPR opaque offscreen canvas (rebuilt only on resize or deep-stage
- *   tonal shift), eliminating 2 full-screen per-pixel radial gradients every frame.
- * - Caustic ribbons use a single pre-baked radial bloom sprite, viewport-culled.
- * - Wave contour lines are batched into 1 single path stroke.
- * - Three parallax plankton/mote layers are batched into 3 tint paths per layer
- *   (9 fill() calls total instead of ~200 individual draw calls, with zero transparent
- *   tile overdraw).
+ * World-space seamless tiling of the 1536² baked Cycles ocean tile
+ * (docs/OCEAN-BG-NEON.md) with the original parallax plankton / current lines kept
+ * on top for motion cues while swimming.
+ *
+ * Mobile-friendly (software-canvas safe):
+ * - Tile decoded once (no `img.decoding` — Douyin's SDK Image forbids writing it),
+ *   then blitted 1:1 from a device-resolution tile source
+ *   (no per-frame resampling).
+ * - Background is cached in a screen-sized double buffer: each frame the previous
+ *   frame is copied shifted by the camera delta (1 opaque copy) and only the thin
+ *   newly-exposed strips are re-tiled — so the per-frame cost is ~2 screen blits,
+ *   on par with the old pre-baked gradient, even under CPU 4× throttling.
+ * - Screen resize / zoom jumps / tile wrap jumps fall back to a full re-tile.
+ * - Current contour lines batched into 1 path stroke; three parallax mote layers
+ *   batched into 3 fill() calls per layer (9 fills total).
+ * - Fallback: flat deep-blue fill before decode / on failure (no flash, no crash).
+ * - Lazy: web builds only request the tile once gameplay starts
+ *   (`active = sim.mode !== 'title'`), keeping the title screen's 17-req /
+ *   600 KiB budget untouched. Douyin detail page requests it immediately.
  */
 
 function posMod(n, m) {
@@ -26,6 +34,7 @@ const LAYER_CONFIG = [
 
 const MOTE_TINTS = ['#ffcf80', '#87dfd6', '#b7e8f5'];
 const TWO_PI = Math.PI * 2;
+const FALLBACK_FILL = '#173a56';
 
 // Deterministic pseudo-random table for plankton / light motes, pre-grouped by [layer][tintIdx]
 const MOTE_COUNT = 54;
@@ -51,118 +60,180 @@ for (let i = 0; i < MOTE_COUNT; i++) {
   });
 }
 
-function createCausticSprite() {
-  const size = 160;
-  const half = size * 0.5;
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  // Unit-normalized caustic bloom (scaled via ctx.globalAlpha = 0.042 + pulse * 0.020 at draw time)
-  const g = ctx.createRadialGradient(half, half, 3, half, half, half);
-  g.addColorStop(0, 'rgba(135, 223, 214, 1)');
-  g.addColorStop(0.6, 'rgba(52, 134, 178, 0.42)');
-  g.addColorStop(1, 'rgba(8, 33, 60, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  return c;
+function isDouyinHost() {
+  return typeof dy !== 'undefined' && typeof dy.createOffscreenVideo === 'function';
+}
+
+export function oceanTileUrl() {
+  // Web build serves public/assets at the site root (vite base './').
+  // Douyin detail subpackage places its runtime assets under detail/assets/.
+  // Douyin CLI build rewrites .webp assets to .png without touching JS references,
+  // so the detail subpackage ships a JPEG tile (jpeg is kept as-is by the pipeline).
+  return isDouyinHost()
+    ? 'detail/assets/ocean/ocean-bg.jpg'
+    : 'assets/ocean/ocean-bg.webp';
 }
 
 export class OceanBackground {
   constructor() {
-    this._causticSprite = createCausticSprite();
+    this._tile = null;
+    this._tileRequested = false;
 
-    this._baseCanvas = document.createElement('canvas');
-    this._baseDeepCanvas = document.createElement('canvas');
-    this._cachedW = 0;
-    this._cachedH = 0;
-    this._cachedDpr = 0;
+    // Device-resolution tile source (Image at native 1536² or a downscaled canvas).
+    this._src = null;
+    this._srcDev = 0;
+
+    // Screen-sized double buffer (device pixels).
+    this._bufA = null;
+    this._bufB = null;
+    this._bufW = 0;
+    this._bufH = 0;
+    this._bufKey = '';
+    this._prevOx = null;
+    this._prevOy = 0;
+
+    // Douyin detail page has no title cover to protect — start decoding right away.
+    if (isDouyinHost()) this._ensureTile();
   }
 
-  _bakeBaseGradient(canvas, width, height, dpr, deepShift) {
-    const pw = Math.max(1, Math.floor(width * dpr));
-    const ph = Math.max(1, Math.floor(height * dpr));
-    if (canvas.width !== pw || canvas.height !== ph) {
-      canvas.width = pw;
-      canvas.height = ph;
+  _ensureTile() {
+    if (this._tileRequested || this._tile) return;
+    this._tileRequested = true;
+    const img = new Image();
+    img.onload = () => {
+      this._tile = img;
+      this._src = null;
+    };
+    img.onerror = () => {
+      this._tileRequested = false; // keep the flat fallback; retry next activate
+    };
+    img.src = oceanTileUrl();
+  }
+
+  _ensureSource(devTile) {
+    const img = this._tile;
+    if (!img) return null;
+    const native = img.naturalWidth || img.width || 1536;
+    if (devTile >= native) {
+      this._src = img;
+      this._srcDev = native;
+      return img;
     }
-    const bctx = canvas.getContext('2d', { alpha: false });
-    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const grad = bctx.createRadialGradient(
-      width * 0.5,
-      height * 0.42,
-      Math.min(width, height) * 0.08,
-      width * 0.5,
-      height * 0.5,
-      Math.hypot(width, height) * 0.68
-    );
-    grad.addColorStop(0, deepShift ? '#0c2e4f' : '#0b2a4a');
-    grad.addColorStop(0.55, '#08203a');
-    grad.addColorStop(1, '#041120');
-    bctx.fillStyle = grad;
-    bctx.fillRect(0, 0, width, height);
-
-    const vig = bctx.createRadialGradient(
-      width * 0.5,
-      height * 0.5,
-      Math.min(width, height) * 0.36,
-      width * 0.5,
-      height * 0.5,
-      Math.hypot(width, height) * 0.58
-    );
-    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(2, 9, 18, 0.42)');
-    bctx.fillStyle = vig;
-    bctx.fillRect(0, 0, width, height);
+    if (this._src && this._srcDev === devTile) return this._src;
+    const c = this._src && this._src.tagName === 'CANVAS' ? this._src : document.createElement('canvas');
+    c.width = devTile;
+    c.height = devTile;
+    const sctx = c.getContext('2d');
+    sctx.imageSmoothingEnabled = true;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(img, 0, 0, devTile, devTile);
+    this._src = c;
+    this._srcDev = devTile;
+    return c;
   }
 
-  _ensureStaticCaches(width, height, dpr) {
-    if (width === this._cachedW && height === this._cachedH && dpr === this._cachedDpr) {
-      return;
-    }
-
-    // Bake both normal & deep-stage base gradients once on resize so S5->S6 evolution pays 0ms rebuild
-    this._bakeBaseGradient(this._baseCanvas, width, height, dpr, false);
-    this._bakeBaseGradient(this._baseDeepCanvas, width, height, dpr, true);
-
-    this._cachedW = width;
-    this._cachedH = height;
-    this._cachedDpr = dpr;
-  }
-
-  render(ctx, width, height, camX, camY, ppu, time, stageProgress, dpr = 1) {
-    const deepShift = stageProgress > 0.65;
-    this._ensureStaticCaches(width, height, dpr);
-
-    // 1. Cached deep-sea base gradient + peripheral vignette (single fast opaque blit)
-    ctx.drawImage(deepShift ? this._baseDeepCanvas : this._baseCanvas, 0, 0, width, height);
-
-    // 2. Soft drifting ocean caustic ribbons (pre-baked radial bloom sprite, viewport-culled)
-    const causticTile = 440;
-    const causticScale = 0.28;
-    const cOffX = posMod(camX * ppu * causticScale + time * 14, causticTile);
-    const cOffY = posMod(camY * ppu * causticScale + time * 9, causticTile);
-
-    for (let gx = -causticTile; gx <= width + causticTile; gx += causticTile) {
-      const cx = gx - cOffX + 180;
-      if (cx + 165 < 0 || cx - 165 > width) continue;
-      for (let gy = -causticTile; gy <= height + causticTile; gy += causticTile) {
-        const cy = gy - cOffY + 160;
-        if (cy + 165 < 0 || cy - 165 > height) continue;
-        const pulse = 0.5 + 0.5 * Math.sin(time * 0.75 + (gx + gy) * 0.01);
-        const r = 130 + pulse * 35;
-        ctx.globalAlpha = 0.042 + pulse * 0.02;
-        ctx.drawImage(this._causticSprite, cx - r, cy - r, r * 2, r * 2);
+  // Paint the tiled ocean into a device-pixel context over a region (1:1 pixel copies).
+  _paintRegion(bctx, rx0, ry0, rw, rh, ox, oy, tileDev, src) {
+    const x1 = rx0 + rw;
+    const y1 = ry0 + rh;
+    for (let tx = -ox; tx < x1; tx += tileDev) {
+      const ix0 = Math.max(rx0, tx);
+      const ix1 = Math.min(x1, tx + tileDev);
+      if (ix1 <= ix0) continue;
+      for (let ty = -oy; ty < y1; ty += tileDev) {
+        const iy0 = Math.max(ry0, ty);
+        const iy1 = Math.min(y1, ty + tileDev);
+        if (iy1 <= iy0) continue;
+        bctx.drawImage(
+          src,
+          ix0 - tx, iy0 - ty, ix1 - ix0, iy1 - iy0,
+          ix0, iy0, ix1 - ix0, iy1 - iy0
+        );
       }
     }
-    ctx.globalAlpha = 1;
+  }
 
-    // 3. Subtle underwater current contour lines (batched into 1 single path stroke)
+  _renderTileToBuf(width, height, camX, camY, ppu, dpr) {
+    const devW = Math.max(1, Math.round(width * dpr));
+    const devH = Math.max(1, Math.round(height * dpr));
+    const native = this._tile.naturalWidth || this._tile.width || 1536;
+    const tileDev = Math.max(128, Math.min(native, Math.round(Math.max(width, height) * dpr)));
+    const src = this._ensureSource(tileDev);
+    if (!src) return null;
+
+    const ox = posMod(Math.round(camX * ppu * dpr), tileDev);
+    const oy = posMod(Math.round(camY * ppu * dpr), tileDev);
+
+    if (!this._bufA || this._bufW !== devW || this._bufH !== devH) {
+      this._bufA = document.createElement('canvas');
+      this._bufB = document.createElement('canvas');
+      this._bufA.width = this._bufB.width = devW;
+      this._bufA.height = this._bufB.height = devH;
+      this._bufW = devW;
+      this._bufH = devH;
+      this._bufKey = '';
+    }
+
+    const key = devW + '|' + devH;
+    let dx = 0;
+    let dy = 0;
+    let full = key !== this._bufKey || this._prevOx === null;
+    if (!full) {
+      dx = this._prevOx - ox;
+      dy = this._prevOy - oy;
+      // Wrap jump or big camera/zoom jump → full re-tile.
+      if (Math.abs(dx) > tileDev * 0.5) dx = dx > 0 ? dx - tileDev : dx + tileDev;
+      if (Math.abs(dy) > tileDev * 0.5) dy = dy > 0 ? dy - tileDev : dy + tileDev;
+      if (Math.abs(dx) >= devW || Math.abs(dy) >= devH) full = true;
+    }
+
+    const prev = this._bufA;
+    const dst = this._bufB;
+    const dctx = dst.getContext('2d');
+    dctx.imageSmoothingEnabled = false;
+
+    if (full) {
+      this._paintRegion(dctx, 0, 0, devW, devH, ox, oy, tileDev, src);
+    } else {
+      // Shift previous frame by camera delta (1 opaque copy), then re-tile exposed strips.
+      dctx.drawImage(prev, dx, dy);
+      if (dx > 0) this._paintRegion(dctx, 0, 0, dx, devH, ox, oy, tileDev, src);
+      else if (dx < 0) this._paintRegion(dctx, devW + dx, 0, -dx, devH, ox, oy, tileDev, src);
+      if (dy > 0) this._paintRegion(dctx, 0, 0, devW, dy, ox, oy, tileDev, src);
+      else if (dy < 0) this._paintRegion(dctx, 0, devH + dy, devW, -dy, ox, oy, tileDev, src);
+    }
+
+    this._bufA = dst;
+    this._bufB = prev;
+    this._bufKey = key;
+    this._prevOx = ox;
+    this._prevOy = oy;
+    return dst;
+  }
+
+  render(ctx, width, height, camX, camY, ppu, time, stageProgress, dpr = 1, active = true) {
+    if (active) this._ensureTile();
+
+    // 1. Deep-sea tile: world-space seamless tiling from the screen-sized cache.
+    if (this._tile) {
+      const buf = this._renderTileToBuf(width, height, camX, camY, ppu, dpr);
+      if (buf) {
+        ctx.drawImage(buf, 0, 0, width, height);
+      } else {
+        ctx.fillStyle = FALLBACK_FILL;
+        ctx.fillRect(0, 0, width, height);
+      }
+    } else {
+      // Fallback before decode / on error: flat mid deep-sea tone matching the tile palette.
+      ctx.fillStyle = FALLBACK_FILL;
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // 2. Subtle underwater current contour lines (batched into 1 single path stroke)
     const waveTile = 320;
     const wOffX = posMod(camX * ppu * 0.55, waveTile);
     const wOffY = posMod(camY * ppu * 0.55, waveTile);
-    ctx.strokeStyle = 'rgba(135, 223, 214, 0.045)';
+    ctx.strokeStyle = 'rgba(135, 223, 214, 0.05)';
     ctx.lineWidth = 1.25;
     ctx.beginPath();
     for (let gy = -waveTile; gy <= height + waveTile; gy += waveTile) {
@@ -177,7 +248,7 @@ export class OceanBackground {
     }
     ctx.stroke();
 
-    // 4. Three parallax layers of drifting plankton & micro-bubbles (batched by layer & tint: 9 fills total)
+    // 3. Three parallax layers of drifting plankton & micro-bubbles (batched by layer & tint: 9 fills total)
     for (let l = 0; l < 3; l++) {
       const { parallax, tile, scale } = LAYER_CONFIG[l];
       const ox = posMod(camX * ppu * parallax, tile);
@@ -209,5 +280,6 @@ export class OceanBackground {
       }
     }
     ctx.globalAlpha = 1;
+    void stageProgress;
   }
 }
