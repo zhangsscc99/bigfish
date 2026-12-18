@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "format": "webp",
+  "width": 720,
+  "height": 1280,
+  "fps": 24,
+  "totalFrames": 132,
+  "uniqueFrames": 127,
+  "durationSec": 5.5,
+  "mergeStartFrame": 108,
+  "mergeStartSec": 4.5,
+  "quality": 78,
+  "framePathPrefix": "frames/frame-",
+  "framePathSuffix": ".webp",
+  "padDigits": 3,
+  "totalBytes": 9103126,
+  "avgFrameBytes": 71678,
+  "minFrameBytes": 15504,
+  "maxFrameBytes": 96294,
+  "rgbaPerFrameBytes": 3686400
+}

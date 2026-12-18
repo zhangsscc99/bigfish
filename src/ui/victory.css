@@ -69,6 +69,7 @@
 
 .vic-results {
   position: absolute;
+  z-index: 8;
   width: 36em;
   font-size: var(--unit);
   top: 50%;
@@ -206,25 +207,70 @@
 #btn-vic-skip:focus-visible { border-color: #ffe6a5; box-shadow: 0 0 0 2px #ffe6a566; }
 .vic-actions button:active { transform: scale(.97); }
 
-/* Full-screen Blender ascension ceremony video stage */
+/* Full-screen web-native Canvas 2D WebP frame-sequence ascension ceremony stage.
+   Canvas stays at native 720x1280 for zero-resampling 1:1 blits; GPU compositor
+   handles viewport cover/contain scaling, edge feathering, sun-alignment glide,
+   and cross-dissolve opacity cleanly at 60fps even under CPU 4x. */
 .vic-ceremony {
+  --merge-glide: 0;
+  --merge-alpha: 1;
+  --merge-veil: 0;
   position: absolute;
   inset: 0;
   z-index: 5;
   display: none;
-  background: #0c0612;
-}
-#vic-video {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  object-position: center 42%;
-  background: #0c0612;
+  overflow: hidden;
+  background: transparent;
   pointer-events: none;
 }
+.vic-ceremony::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(62, 132, 204, 0.28), rgba(20, 48, 86, 0.14) 48%, transparent 74%),
+    linear-gradient(160deg, #070f1d, #0b182b 58%, #060c18);
+  opacity: var(--merge-alpha);
+  transition: opacity .25s ease;
+  pointer-events: none;
+}
+.vic-ceremony[data-mood="crimson"]::before {
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(206, 49, 20, 0.45), rgba(116, 19, 34, 0.25) 48%, transparent 74%),
+    linear-gradient(160deg, #100917, #4a0e1d 68%, #180817);
+}
+.vic-ceremony::after {
+  content: "";
+  position: absolute;
+  inset: 38% 0 0 0;
+  background: linear-gradient(rgba(33, 9, 19, 0), rgba(33, 9, 19, 0.82) 56%, rgba(24, 6, 16, 0.96));
+  opacity: 0;
+  pointer-events: none;
+}
+#vic-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 112%;
+  width: auto;
+  aspect-ratio: 9 / 16;
+  display: block;
+  background: transparent;
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: var(--merge-alpha);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 16%, black 84%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 16%, black 84%, transparent);
+  transform:
+    translate3d(
+      calc(-50% + var(--shift) * var(--merge-glide)),
+      calc(-46% + 10% * var(--merge-glide)),
+      0
+    )
+    scale(calc(1 + 0.18 * var(--merge-glide)));
+}
 
-/* Dedicated top-right skip button (>=44px touch target). Results stay hidden during video. */
+/* Dedicated top-right skip button (>=44px touch target). Results stay hidden during main ceremony. */
 #btn-vic-skip {
   position: absolute;
   top: max(18px, env(safe-area-inset-top));
@@ -247,33 +293,101 @@
 #btn-vic-skip:hover { background: #330c1dd4; border-color: #ffe6a5cc; }
 #btn-vic-skip:active { transform: scale(.96); }
 
-[data-phase="video"] .vic-ceremony { display: block; }
-[data-phase="video"] #btn-vic-skip { display: inline-flex; }
-[data-phase="video"] .vic-results { display: none; }
-[data-phase="video"] .vic-sky,
-[data-phase="video"] .vic-scene,
-[data-phase="video"] .vic-clouds,
-[data-phase="video"] .vic-sparks { visibility: hidden; }
-[data-phase="video"] .vic-sparks { animation-play-state: paused; }
+[data-phase="ceremony"] .vic-ceremony { display: block; background: #0c0612; }
+[data-phase="ceremony"] #btn-vic-skip { display: inline-flex; }
+[data-phase="ceremony"] .vic-results { display: none; }
+[data-phase="ceremony"] .vic-sky,
+[data-phase="ceremony"] .vic-scene,
+[data-phase="ceremony"] .vic-clouds,
+[data-phase="ceremony"] .vic-sparks { visibility: hidden; }
+[data-phase="ceremony"] .vic-sparks { animation-play-state: paused; }
 
-[data-phase="result"] .vic-ceremony {
+/* Seamless 1.0s merge phase (4.50s..5.50s / F108..F131):
+   Underlying victory sky & dragon appear right behind the gliding/dissolving canvas
+   while staggered UI elements bloom directly above the darkened tail/right zone.
+   Sharing identical animation names across merging & result prevents any restart or flicker. */
+[data-phase="merging"] .vic-ceremony {
   display: block;
+  background: transparent;
   pointer-events: none;
-  animation: vic-ceremony-out .34s ease-out both;
 }
-[data-phase="result"] .vic-scene { animation: vic-settle .48s cubic-bezier(.2,.75,.28,1) both; }
-[data-phase="result"] .vic-results { animation: vic-award .44s .06s both; }
+[data-phase="merging"] #btn-vic-skip {
+  display: inline-flex;
+  animation: vic-skip-out .48s ease-out both;
+}
 
-@keyframes vic-ceremony-out {
-  0% { opacity: 1; visibility: visible; }
-  100% { opacity: 0; visibility: hidden; }
+[data-phase="merging"] .vic-scene,
+[data-phase="result"] .vic-scene {
+  animation: vic-scene-merge .70s .24s cubic-bezier(.22, .82, .32, 1) both;
+}
+[data-phase="merging"] .vic-clouds,
+[data-phase="result"] .vic-clouds {
+  animation: vic-fade-in .74s .12s ease-out both;
+}
+[data-phase="merging"] .vic-rank,
+[data-phase="result"] .vic-rank {
+  animation: vic-rise .44s .10s cubic-bezier(.22, 1, .36, 1) both;
+}
+[data-phase="merging"] .vic-title,
+[data-phase="result"] .vic-title {
+  animation: vic-rise .48s .14s cubic-bezier(.22, 1, .36, 1) both;
+}
+[data-phase="merging"] .vic-results p,
+[data-phase="result"] .vic-results p {
+  animation: vic-rise .44s .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+[data-phase="merging"] .vic-stats,
+[data-phase="result"] .vic-stats {
+  animation: vic-rise .46s .32s cubic-bezier(.22, 1, .36, 1) both;
+}
+[data-phase="merging"] .vic-record,
+[data-phase="result"] .vic-record {
+  animation: vic-rise .44s .44s cubic-bezier(.22, 1, .36, 1) both;
+}
+[data-phase="merging"] .vic-actions,
+[data-phase="result"] .vic-actions {
+  animation: vic-rise .46s .50s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+[data-phase="result"] .vic-ceremony,
+[data-phase="instant"] .vic-ceremony { display: none; }
+
+@keyframes vic-skip-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes vic-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes vic-embers { from { transform: translateY(11%); opacity: .5; } to { transform: translateY(-11%); } }
-@keyframes vic-settle { from { opacity: .2; transform: translateX(var(--shift)) scale(.94); } }
-@keyframes vic-award { from { transform: translate(-50%,-43%); opacity: 0; } }
+@keyframes vic-scene-merge {
+  from { opacity: .28; transform: translateX(var(--shift)) scale(.95); }
+  to { opacity: 1; transform: translateX(var(--shift)) scale(1); }
+}
+@keyframes vic-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 
 @media (max-aspect-ratio: 1/1) {
   #overlay-victory { --size: min(102vw, 50vh); --unit: min(2.39vw, 1.04vh); }
+  .vic-ceremony::before { display: none; }
+  .vic-ceremony::after { opacity: var(--merge-veil); }
+  #vic-canvas {
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: center 36%;
+    -webkit-mask-image: none;
+    mask-image: none;
+    transform:
+      translate3d(0, calc(-13.5vh * var(--merge-glide)), 0)
+      scale(calc(1 + 0.04 * var(--merge-glide)));
+  }
   .vic-scene { transform: translateY(-24vh); }
   .vic-sparks { mask-image: linear-gradient(black 45%, #0004 62%); }
   .vic-sky { background: radial-gradient(circle at 50% 25%, #d64616, #740e19 36%, #240917 78%); }
@@ -286,7 +400,14 @@
   .vic-stats { margin-top: 1.45em; padding: 1.12em 0 .7em; }
   .vic-actions { margin-top: 1.6em; }
   .vic-actions button { font-size: max(14px, 2em); }
-  @keyframes vic-settle { from { opacity: .2; transform: translateY(-24vh) scale(.94); } }
+  [data-phase="merging"] .vic-scene,
+  [data-phase="result"] .vic-scene {
+    animation: vic-scene-merge .82s .08s cubic-bezier(.22, .82, .32, 1) both;
+  }
+  @keyframes vic-scene-merge {
+    from { opacity: .28; transform: translateY(-24vh) scale(.95); }
+    to { opacity: 1; transform: translateY(-24vh) scale(1); }
+  }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 500px) {
   #overlay-victory { --unit: min(1.09vw, 1.86vh); }

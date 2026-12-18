@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "build:sprites": "python3 scripts/build_sprites.py",
+    "build:ceremony": "python3 scripts/build_ceremony_frames.py",
     "dev": "vite",
-    "build": "python3 scripts/build_sprites.py --if-missing && vite build",
+    "build": "python3 scripts/build_sprites.py --if-missing && python3 scripts/build_ceremony_frames.py --if-missing && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test:e2e": "node e2e/verify-game.mjs"
   },

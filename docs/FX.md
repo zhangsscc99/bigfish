@@ -72,4 +72,4 @@ P="$D/env/bin/python"
 
 1. 到鹏阶段预取 MP4，静音内联播放一次，允许跳过。低流量、减少动态效果、加载超时或播放失败时直接显示末帧，避开 1.4 秒附近的强闪光。
 2. F108（4.50 秒）起淡入独立 UI，建议将文字和按钮放在底部 25%（1080 × 1920 下的最后 480 px），避开尾鬃。超长屏保留完整画面，用深色延展。结束时停在末帧，不循环。
-3. 完整合成序列保留在临时目录 `$D/plates/portrait/`。全部解码成 RGBA 约 1.02 GiB，客户端可直接播放 MP4。
+3. 完整合成序列保留在临时目录 `$D/plates/portrait/`。全部解码成 RGBA 约 1.02 GiB；网页端现行采用 [CEREMONY-WEB.md](CEREMONY-WEB.md) 所述的 `720×1280` WebP 帧序列（发布于 `public/fx/dragon-ascension/frames/` 与 `manifest.json`，原始 MP4 归档保留于 `assets/fx/dragon-ascension/`）+ Canvas 2D 滑动窗解码播放，不再依赖 `<video>`。

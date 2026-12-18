@@ -241,6 +241,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const consoleErrors = [];
   const pageErrors = [];
   const initialRequests = [];
+  const ceremonyRequests = [];
   const mp4Requests = [];
   let trackingInitial = true;
   let assertionCount = 0;
@@ -261,6 +262,9 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   });
   page.on('request', (req) => {
     const u = req.url();
+    if (u.includes('/fx/dragon-ascension/')) {
+      ceremonyRequests.push({ url: u.replace(baseUrl, ''), ts: Date.now() });
+    }
     if (u.includes('dragon-ascension-portrait.mp4') || u.endsWith('.mp4')) {
       mp4Requests.push({ url: u.replace(baseUrl, ''), ts: Date.now() });
     }
@@ -295,10 +299,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   const loadedUrls = initialRequests.map((r) => r.url);
   check(!loadedUrls.some((url) => url.includes('/dragon-victory/')), 'Victory art must not load on the title screen');
   check(
-    !loadedUrls.some((url) => url.includes('dragon-ascension-portrait.mp4') || url.endsWith('.mp4')) &&
+    !loadedUrls.some((url) => url.includes('/fx/dragon-ascension/')) &&
+      ceremonyRequests.length === 0 &&
       mp4Requests.length === 0,
-    'Ascension ceremony mp4 must not load on the title screen'
+    'Ascension ceremony WebP frames (and any mp4) must not load on the title screen'
   );
+  const initialVideoCount = await page.evaluate(() => document.querySelectorAll('video').length);
+  checkEq(initialVideoCount, 0, 'Page must contain zero <video> elements');
   check(
     !loadedUrls.some(
       (u) =>
@@ -891,14 +898,16 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   console.log(`[PASS 9] Performance: measured ${fpsSamples.measuredFps} fps (engine avg ${fpsSamples.engineFps} fps)`);
 
   // 9b. Feed real prey through collision detection:
-  //     - Verify Stages 1-6 and Stage 7 (0 XP) make ZERO mp4 requests
-  //     - Verify Stage 7 (>=30% XP) prefetches dragon-ascension-portrait.mp4 before final bite (and stays paused)
-  //     - Verify final bite triggers fullscreen ceremony video -> ended -> result screen (or resilient fallback)
+  //     - Verify zero <video> elements and zero .mp4 requests throughout the entire session
+  //     - Verify Stages 1-6 and Stage 7 (0 XP) make ZERO ceremony frame requests
+  //     - Verify Stage 7 (>=30% XP) prefetches ceremony manifest + WebP frames in background (stays idle/not playing)
+  //     - Verify final bite triggers native Canvas 2D 24fps WebP playback -> seamless 1.0s merging -> result screen
+  //     - Verify bounded sliding ImageBitmap window & GPU cleanup on end/skip
   //     - Verify skip (<500ms), restart, re-trigger, continue freeroam, error fallback, and reduced-motion.
   const feedToPreVictory = async ({ verifyLazyPrefetch = false } = {}) => {
     await page.evaluate(() => window.__BIGFISH_DEBUG__.startGame(274));
     if (verifyLazyPrefetch) {
-      // Advance through Stages 1-6 (up to 8/9 Kuns in Stage 6) and assert ZERO mp4 requests
+      // Advance through Stages 1-6 (up to 8/9 Kuns in Stage 6) and assert ZERO ceremony requests
       const s6State = await page.evaluate(() => {
         const dbg = window.__BIGFISH_DEBUG__;
         dbg.setInvuln(120);
@@ -913,15 +922,16 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         }
         return {
           stage: dbg.getState().player.stage,
-          videoSrc: document.getElementById('vic-video')?.getAttribute('src') || null,
+          ceremonyStats: dbg.getCeremonyStats(),
         };
       });
       await page.waitForTimeout(160);
       checkEq(s6State.stage, 6, 'Pre-prefetch check should be at Stage 6 (鲲)');
-      checkEq(s6State.videoSrc, null, 'Ceremony video src must remain unset through Stages 1-6');
-      checkEq(mp4Requests.length, 0, `Stages 1-6 must not request mp4, got ${mp4Requests.length} requests`);
+      checkEq(s6State.ceremonyStats.fetchedFrames, 0, 'Ceremony frames must remain unrequested through Stages 1-6');
+      checkEq(ceremonyRequests.length, 0, `Stages 1-6 must not request ceremony frames, got ${ceremonyRequests.length}`);
+      checkEq(mp4Requests.length, 0, `Stages 1-6 must make zero mp4 requests, got ${mp4Requests.length}`);
 
-      // Evolve Stage 6 -> Stage 7 (0 XP) and verify no same-frame mp4 prefetch contention
+      // Evolve Stage 6 -> Stage 7 (0 XP) and verify no same-frame prefetch contention
       const s7Zero = await page.evaluate(() => {
         const dbg = window.__BIGFISH_DEBUG__;
         dbg.clearCreatures();
@@ -930,13 +940,13 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         return {
           stage: dbg.getState().player.stage,
           xp: dbg.getState().player.xp,
-          videoSrc: document.getElementById('vic-video')?.getAttribute('src') || null,
+          ceremonyStats: dbg.getCeremonyStats(),
         };
       });
       await page.waitForTimeout(160);
       checkEq(s7Zero.stage, 7, 'Should evolve to Stage 7 (鹏)');
       checkEq(s7Zero.xp, 0, 'Fresh Stage 7 starts at 0 XP');
-      checkEq(mp4Requests.length, 0, 'S6->S7 evolution frame (0 XP) must not trigger mp4 prefetch yet');
+      checkEq(ceremonyRequests.length, 0, 'S6->S7 evolution frame (0 XP) must not trigger ceremony prefetch yet');
 
       // Feed 9 Pengs (3,240/3,600 XP): crosses 30% threshold (1,080 XP) & last-bite portrait threshold
       const before = await page.evaluate(() => {
@@ -948,45 +958,32 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
         }
         return dbg.getState();
       });
-      // Wait for deferred Stage 7 background prefetch to initiate before final bite
+      // Wait for deferred Stage 7 idle-paced WebP prefetch to initiate & pre-decode initial frames
       await page.waitForFunction(
         () => {
-          const v = document.getElementById('vic-video');
-          return Boolean(v && v.getAttribute('src')?.includes('fx/dragon-ascension/dragon-ascension-portrait.mp4'));
+          const st = window.__BIGFISH_DEBUG__?.getCeremonyStats();
+          return Boolean(st && st.fetchedFrames >= 4 && st.activeDecodedFrames >= 1);
         },
         null,
-        { timeout: 2500 }
+        { timeout: 5000 }
       );
-      await page.waitForFunction(
-        () => {
-          const v = document.getElementById('vic-video');
-          return Boolean(v && (v.readyState >= 2 || v.error));
-        },
-        null,
-        { timeout: 4000 }
-      ).catch(() => {});
-      const preBiteCheck = await page.evaluate(() => {
-        const v = document.getElementById('vic-video');
-        return {
-          portraitSrc: document.getElementById('vic-dragon')?.getAttribute('src') || null,
-          videoSrc: v?.getAttribute('src') || null,
-          paused: v?.paused ?? true,
-          currentTime: v?.currentTime ?? 0,
-          ceremonyStats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
-        };
-      });
+      const preBiteCheck = await page.evaluate(() => ({
+        portraitSrc: document.getElementById('vic-dragon')?.getAttribute('src') || null,
+        ceremonyStats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+      }));
       check(
-        mp4Requests.length >= 1,
-        'Stage 7 (>=30% XP) must initiate background mp4 prefetch before the final bite'
+        ceremonyRequests.length >= 2 && ceremonyRequests.some((r) => r.url.endsWith('.webp')),
+        'Stage 7 (>=30% XP) must initiate background WebP ceremony prefetch before the final bite'
       );
       check(
-        preBiteCheck.videoSrc?.endsWith('fx/dragon-ascension/dragon-ascension-portrait.mp4'),
-        `Prefetched video src must point to ceremony mp4, got ${preBiteCheck.videoSrc}`
+        preBiteCheck.ceremonyStats.fetchedFrames >= 4 && preBiteCheck.ceremonyStats.activeDecodedFrames <= 10,
+        `Prefetch should buffer frames with bounded initial decode window, got ${JSON.stringify(preBiteCheck.ceremonyStats)}`
       );
       check(
-        preBiteCheck.paused && preBiteCheck.currentTime === 0,
-        'Prefetched ceremony video must remain paused during Stage 7 gameplay'
+        !preBiteCheck.ceremonyStats.playing && preBiteCheck.ceremonyStats.currentTime === 0,
+        'Prefetched ceremony player must remain idle (not playing) during Stage 7 gameplay'
       );
+      checkEq(mp4Requests.length, 0, 'Zero mp4 requests allowed during Stage 7 prefetch');
       return { before, ...preBiteCheck };
     }
 
@@ -1005,7 +1002,6 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       return {
         before: dbg.getState(),
         portraitSrc: document.getElementById('vic-dragon')?.getAttribute('src') || null,
-        videoSrc: document.getElementById('vic-video')?.getAttribute('src') || null,
         ceremonyStats: dbg.getCeremonyStats(),
       };
     });
@@ -1035,7 +1031,6 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   };
 
   const victory = page.locator('#overlay-victory');
-  const videoEl = page.locator('#vic-video');
   const hero = page.locator('#vic-dragon');
   const skip = page.locator('#btn-vic-skip');
   const restart = page.locator('#btn-vic-restart');
@@ -1054,96 +1049,127 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   check(await victory.isVisible(), 'Victory overlay must be visible upon ascending to Shenlong');
   check(!await page.locator('#virtual-joystick').isVisible(), 'Joystick must hide during victory');
 
-  // Verify video element attributes, fullscreen cover geometry, z-index above HUD, and skip button >=44px
-  const videoInspect = await page.evaluate(() => {
-    const v = document.getElementById('vic-video');
+  // Verify native Canvas 2D ceremony stage, zero <video> elements, viewport fill, z-index above HUD, and skip button >=44px
+  const canvasInspect = await page.evaluate(() => {
+    const c = document.getElementById('vic-canvas');
+    const stage = c?.parentElement || null;
     const ov = document.getElementById('overlay-victory');
     const hud = document.getElementById('hud');
     const skipBtn = document.getElementById('btn-vic-skip');
-    const vRect = v ? v.getBoundingClientRect() : null;
+    const stageRect = stage ? stage.getBoundingClientRect() : null;
+    const cRect = c ? c.getBoundingClientRect() : null;
     const sRect = skipBtn ? skipBtn.getBoundingClientRect() : null;
     return {
-      exists: Boolean(v),
-      srcAttr: v?.getAttribute('src') || '',
-      muted: Boolean(v?.muted),
-      playsInline: Boolean(v?.playsInline),
-      controls: Boolean(v?.controls),
-      objectFit: v ? getComputedStyle(v).objectFit : '',
+      exists: Boolean(c && c.tagName === 'CANVAS'),
+      videoCount: document.querySelectorAll('video').length,
       phase: ov?.dataset.phase || null,
       overlayZ: ov ? Number(getComputedStyle(ov).zIndex) || 0 : 0,
       hudZ: hud ? Number(getComputedStyle(hud).zIndex) || 0 : 0,
-      vRect: vRect ? { w: vRect.width, h: vRect.height } : null,
+      stageRect: stageRect ? { w: stageRect.width, h: stageRect.height } : null,
+      cRect: cRect ? { w: cRect.width, h: cRect.height } : null,
       sRect: sRect ? { w: sRect.width, h: sRect.height } : null,
     };
   });
-  check(videoInspect.exists, 'Ceremony video element #vic-video must exist');
+  check(canvasInspect.exists, 'Ceremony canvas element #vic-canvas must exist');
+  checkEq(canvasInspect.videoCount, 0, 'Ceremony must NOT render any <video> element');
+  checkEq(canvasInspect.phase, 'ceremony', `Victory should start in data-phase="ceremony", got "${canvasInspect.phase}"`);
+  check(canvasInspect.overlayZ > canvasInspect.hudZ, `Victory overlay z-index (${canvasInspect.overlayZ}) must sit above HUD (${canvasInspect.hudZ})`);
+  check(await skip.isVisible() && !await restart.isVisible(), 'Skip must be the only active victory action during main ceremony');
   check(
-    videoInspect.srcAttr.endsWith('fx/dragon-ascension/dragon-ascension-portrait.mp4'),
-    `Ceremony video src must point to fx/dragon-ascension/dragon-ascension-portrait.mp4, got "${videoInspect.srcAttr}"`
+    canvasInspect.stageRect &&
+      canvasInspect.stageRect.w >= viewport.width - 2 &&
+      canvasInspect.stageRect.h >= viewport.height - 2 &&
+      canvasInspect.cRect &&
+      canvasInspect.cRect.w >= (isMobile ? viewport.width - 2 : 360) &&
+      canvasInspect.cRect.h >= viewport.height - 2,
+    `Ceremony stage must fill viewport (${viewport.width}x${viewport.height}) with full-height canvas, got stage=${JSON.stringify(canvasInspect.stageRect)} canvas=${JSON.stringify(canvasInspect.cRect)}`
   );
-  check(videoInspect.muted && videoInspect.playsInline && !videoInspect.controls, 'Video must be muted, playsinline, and without native controls');
-  checkEq(videoInspect.objectFit, 'cover', 'Video must use object-fit: cover');
-  check(videoInspect.overlayZ > videoInspect.hudZ, `Victory overlay z-index (${videoInspect.overlayZ}) must sit above HUD (${videoInspect.hudZ})`);
+  check(
+    canvasInspect.sRect && canvasInspect.sRect.w >= 44 && canvasInspect.sRect.h >= 44,
+    `Skip button touch target must be >=44x44px, got ${JSON.stringify(canvasInspect.sRect)}`
+  );
 
-  let ceremonyPerf = null;
-  let playbackSummary = { mode: 'fallback', t1: 0, t2: 0, startupLatencyMs: null, endedReason: null };
-  if (videoInspect.phase === 'video') {
-    check(await skip.isVisible() && !await restart.isVisible(), 'Skip must be the only active victory action during video ceremony');
-    check(
-      videoInspect.vRect &&
-        videoInspect.vRect.w >= viewport.width - 2 &&
-        videoInspect.vRect.h >= viewport.height - 2,
-      `Video must fill full viewport (${viewport.width}x${viewport.height}), got ${JSON.stringify(videoInspect.vRect)}`
-    );
-    check(
-      videoInspect.sRect && videoInspect.sRect.w >= 44 && videoInspect.sRect.h >= 44,
-      `Skip button touch target must be >=44x44px, got ${JSON.stringify(videoInspect.sRect)}`
-    );
-
-    // Wait briefly for video playback to advance and measure live FPS during H.264 decoding
-    await page.waitForTimeout(350);
-    const t1State = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    await page.evaluate(() => window.__BIGFISH_DEBUG__.resetPerfStats());
-    await page.waitForTimeout(1200);
-    const t2State = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    ceremonyPerf = await page.evaluate(() => window.__BIGFISH_DEBUG__.getPerfStats());
-
-    if (t2State.phase === 'video') {
-      const playingOk = t2State.currentTime > t1State.currentTime + 0.1 || !t2State.paused;
-      check(
-        playingOk,
-        `Ceremony video must be actively playing (t1=${t1State.currentTime}s, t2=${t2State.currentTime}s, paused=${t2State.paused})`
-      );
-      check(
-        ceremonyPerf.samples >= 45 && ceremonyPerf.fps >= 50,
-        'Ceremony video playback FPS too low: ' + JSON.stringify(ceremonyPerf)
-      );
-      playbackSummary = {
-        mode: 'video',
-        t1: t1State.currentTime,
-        t2: t2State.currentTime,
-        startupLatencyMs: t2State.startupLatencyMs,
-        endedReason: null,
-      };
+  // Verify Canvas 2D is actively painting non-blank WebP frames at 24fps reference timeline & >=50fps rAF
+  await page.waitForTimeout(350);
+  const t1Sample = await page.evaluate(() => {
+    const c = document.getElementById('vic-canvas');
+    const ctx = c.getContext('2d');
+    const cx = Math.floor(c.width * 0.5);
+    const cy = Math.floor(c.height * 0.45);
+    const patch = ctx.getImageData(Math.max(0, cx - 24), Math.max(0, cy - 24), 48, 48).data;
+    let sumLuma = 0;
+    let nonZeroAlpha = 0;
+    for (let i = 0; i < patch.length; i += 4) {
+      if (patch[i + 3] > 200) nonZeroAlpha++;
+      sumLuma += (patch[i] + patch[i + 1] + patch[i + 2]) / 3;
     }
+    return {
+      stats: window.__BIGFISH_DEBUG__.getCeremonyStats(),
+      meanLuma: sumLuma / (patch.length / 4),
+      nonZeroAlpha,
+    };
+  });
+  check(
+    t1Sample.stats.hasDrawnFirst && t1Sample.nonZeroAlpha > 100 && t1Sample.meanLuma > 10,
+    `Ceremony canvas must draw visible non-blank imagery, got ${JSON.stringify(t1Sample)}`
+  );
 
-    // Wait for natural video `ended` (or fallback/timeout) to reveal the result screen
-    await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 7500 });
-    const endStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    playbackSummary.endedReason = endStats.endedReason;
-    playbackSummary.startupLatencyMs = endStats.startupLatencyMs;
-    if (playbackSummary.mode === 'video') {
-      check(
-        endStats.endedReason === 'ended' || endStats.endedReason === 'hard-timeout',
-        `Expected natural video completion, got endedReason=${endStats.endedReason}`
-      );
-    }
-  } else {
-    // Headless environment without H.264 codec: verify fallback landed cleanly on result screen
-    await page.locator('#overlay-victory[data-phase="result"], #overlay-victory[data-phase="instant"]').waitFor({ timeout: 4000 });
-    const endStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    playbackSummary.endedReason = endStats.endedReason;
-  }
+  await page.evaluate(() => window.__BIGFISH_DEBUG__.resetPerfStats());
+  await page.waitForTimeout(1200);
+  const t2State = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  const ceremonyPerf = await page.evaluate(() => window.__BIGFISH_DEBUG__.getPerfStats());
+
+  check(
+    t2State.currentFrame > t1Sample.stats.currentFrame + 15 &&
+      t2State.currentTime > t1Sample.stats.currentTime + 0.8 &&
+      t2State.drawnFrames > t1Sample.stats.drawnFrames + 12,
+    `Ceremony 24fps frame timeline must advance smoothly (f=${t1Sample.stats.currentFrame}->${t2State.currentFrame}, t=${t1Sample.stats.currentTime}->${t2State.currentTime}s, drawn=${t1Sample.stats.drawnFrames}->${t2State.drawnFrames})`
+  );
+  check(
+    t2State.activeDecodedFrames <= 14 && t2State.peakDecodedFrames <= 14,
+    `Sliding ImageBitmap decode window must stay bounded (<=14 frames), got active=${t2State.activeDecodedFrames}, peak=${t2State.peakDecodedFrames}`
+  );
+  check(
+    ceremonyPerf.samples >= 45 && ceremonyPerf.fps >= 50,
+    'Ceremony canvas playback FPS too low: ' + JSON.stringify(ceremonyPerf)
+  );
+
+  // Verify seamless 1.0s merging overlap phase (4.50s..5.50s / F108..F131) before final result lock
+  await page.locator('#overlay-victory[data-phase="merging"]').waitFor({ timeout: 5000 });
+  const mergeState = await page.evaluate(() => {
+    const st = window.__BIGFISH_DEBUG__.getCeremonyStats();
+    const resEl = document.querySelector('.vic-results');
+    const cEl = document.getElementById('vic-canvas');
+    return {
+      stats: st,
+      resultsDisplayed: resEl ? getComputedStyle(resEl).display !== 'none' : false,
+      canvasDisplayed: cEl ? getComputedStyle(cEl.parentElement).display !== 'none' : false,
+    };
+  });
+  check(
+    mergeState.resultsDisplayed && mergeState.canvasDisplayed && mergeState.stats.currentFrame >= 108,
+    `Seamless merging phase must overlap canvas and settlement UI starting at F108, got ${JSON.stringify(mergeState)}`
+  );
+
+  // Wait for natural animation completion -> result screen + deterministic bitmap release
+  await page.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 3500 });
+  const endStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  checkEq(endStats.endedReason, 'ended', `Expected natural canvas ceremony completion, got endedReason=${endStats.endedReason}`);
+  checkEq(endStats.activeDecodedFrames, 0, `Decoded ImageBitmaps must be released on completion, got ${endStats.activeDecodedFrames}`);
+  checkEq(endStats.activeRgbaMB, 0, `Ceremony GPU RGBA memory must drop to 0 MB after completion, got ${endStats.activeRgbaMB}`);
+  checkEq(mp4Requests.length, 0, 'Session must make zero .mp4 requests');
+
+  const playbackSummary = {
+    mode: endStats.renderer,
+    t1: t1Sample.stats.currentTime,
+    t2: t2State.currentTime,
+    f1: t1Sample.stats.currentFrame,
+    f2: t2State.currentFrame,
+    startupLatencyMs: endStats.startupLatencyMs,
+    peakDecodedFrames: endStats.peakDecodedFrames,
+    peakRgbaMB: endStats.peakRgbaMB,
+    endedReason: endStats.endedReason,
+  };
 
   const inspectDragon = async (phase) => {
     await hero.evaluate((img) => img.decode());
@@ -1193,17 +1219,15 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   // Re-trigger victory after restart and verify skip transitions to result within 500ms
   await winDragon({ minFloorSeconds: Math.floor(won.survivedSeconds) });
   const phaseAfterRestart = await victory.getAttribute('data-phase');
-  let skipMs = 0;
-  if (phaseAfterRestart === 'video') {
-    const tSkipStart = Date.now();
-    await tap(skip);
-    await page.locator('#overlay-victory[data-phase="instant"]').waitFor({ timeout: 500 });
-    skipMs = Date.now() - tSkipStart;
-    check(skipMs <= 500, `Skip must show result screen within 500ms, took ${skipMs}ms`);
-    checkEq(await victory.getAttribute('data-phase'), 'instant', 'Skip bypasses video ceremony immediately');
-    const afterSkipVideo = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    check(afterSkipVideo.paused, 'Skipping must immediately pause ceremony video');
-  }
+  checkEq(phaseAfterRestart, 'ceremony', 'Restarting and winning again must re-trigger native ceremony');
+  const tSkipStart = Date.now();
+  await tap(skip);
+  await page.locator('#overlay-victory[data-phase="instant"]').waitFor({ timeout: 500 });
+  const skipMs = Date.now() - tSkipStart;
+  check(skipMs <= 500, `Skip must show result screen within 500ms, took ${skipMs}ms`);
+  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Skip bypasses ceremony immediately');
+  const afterSkipStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  check(!afterSkipStats.playing && afterSkipStats.activeDecodedFrames === 0, 'Skipping must stop playback and release decoded bitmaps');
   check(await restart.isVisible(), 'Result actions must be visible after skip');
   check(!await page.locator('#vic-new').isVisible(), 'Tied record should not trigger a new record');
   await tap(page.locator('#btn-vic-continue'));
@@ -1211,17 +1235,18 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
   checkEq(await page.evaluate(() => window.__BIGFISH_DEBUG__.getState().player.stage), 8, 'Continue as Shenlong');
   check(await page.locator('#virtual-joystick').isVisible(), 'Restore steering after victory');
 
-  // Verify reduced-motion bypasses video and opens static result screen directly
+  // Verify reduced-motion bypasses ceremony and opens static result screen directly
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await winDragon();
-  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Reduced motion bypasses video ceremony');
+  checkEq(await victory.getAttribute('data-phase'), 'instant', 'Reduced motion bypasses ceremony animation');
   check(!await skip.isVisible() && await restart.isVisible(), 'Reduced motion shows immediate actions');
-  check(await videoEl.evaluate((v) => v.paused), 'Reduced motion must not play ceremony video');
+  const rmStats = await page.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
+  check(!rmStats.playing && rmStats.drawnFrames === 0, 'Reduced motion must not run ceremony canvas playback');
   await inspectDragon('reduced motion');
   await tap(restart);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
 
-  // Verify video load/decode error fallback never stalls and lands on usable result screen
+  // Verify frame/manifest network failure fallback never stalls and lands on usable standalone result screen
   {
     const fbCtx = await browser.newContext({
       viewport,
@@ -1230,7 +1255,7 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
       isMobile,
     });
     const fbPage = await fbCtx.newPage();
-    await fbPage.route('**/dragon-ascension-portrait.mp4', (route) => route.abort('failed'));
+    await fbPage.route('**/fx/dragon-ascension/**', (route) => route.abort('failed'));
     await fbPage.goto(baseUrl, { waitUntil: 'networkidle' });
     await fbPage.waitForFunction(() => Boolean(window.__BIGFISH_DEBUG__), { timeout: 5000 });
     await fbPage.evaluate(() => {
@@ -1248,21 +1273,30 @@ async function runSuiteForViewport(browser, baseUrl, label, viewport, isMobile) 
     });
     await fbPage.locator('#overlay-victory[data-phase="result"]').waitFor({ timeout: 4000 });
     const fbVisible = await fbPage.locator('#btn-vic-restart').isVisible();
+    const fbDragonOk = await fbPage.locator('#vic-dragon').evaluate(async (img) => {
+      try {
+        await img.decode();
+      } catch {
+        // ignore
+      }
+      return img.naturalWidth >= 1024;
+    });
     const fbStats = await fbPage.evaluate(() => window.__BIGFISH_DEBUG__.getCeremonyStats());
-    check(fbVisible, 'Video load failure must fall back directly to usable result screen');
+    check(fbVisible && fbDragonOk, 'Ceremony frame load failure must fall back directly to usable result screen with dragon');
     check(
-      ['error', 'play-rejected', 'start-timeout', 'hard-timeout'].includes(fbStats.endedReason),
-      `Expected fallback endedReason on aborted video, got ${fbStats.endedReason}`
+      ['error', 'start-timeout', 'hard-timeout'].includes(fbStats.endedReason),
+      `Expected fallback endedReason on aborted ceremony frames, got ${fbStats.endedReason}`
     );
     await fbCtx.close();
   }
 
   console.log(
-    `[PASS 9b] Dragon ceremony (${playbackSummary.mode}/${playbackSummary.endedReason}): ` +
+    `[PASS 9b] Dragon ceremony (${playbackSummary.mode}/${playbackSummary.endedReason}, 0 <video>): ` +
       `prefetch=${preStats?.prefetchDurationMs ?? 'n/a'}ms, startup=${playbackSummary.startupLatencyMs ?? 'n/a'}ms, ` +
-      `t=${playbackSummary.t1.toFixed(2)}->${playbackSummary.t2.toFixed(2)}s, ` +
-      `videoPerf=${ceremonyPerf ? `${ceremonyPerf.fps}fps (p95 ${ceremonyPerf.p95Ms}ms, max ${ceremonyPerf.maxMs}ms, >33ms=${ceremonyPerf.longFrames33})` : 'fallback'}, ` +
-      `result=${resultPerf.fps}fps, skip=${skipMs}ms, hero=${heroWidth}px, lazy/skip/fallback/reduced-motion OK`
+      `frames=${playbackSummary.f1}->${playbackSummary.f2} (${playbackSummary.t1.toFixed(2)}->${playbackSummary.t2.toFixed(2)}s), ` +
+      `peakMem=${playbackSummary.peakDecodedFrames}f/${playbackSummary.peakRgbaMB}MB->0MB, ` +
+      `canvasPerf=${ceremonyPerf.fps}fps (p95 ${ceremonyPerf.p95Ms}ms, max ${ceremonyPerf.maxMs}ms, >33ms=${ceremonyPerf.longFrames33}), ` +
+      `result=${resultPerf.fps}fps, skip=${skipMs}ms, hero=${heroWidth}px, merge/lazy/skip/fallback/reduced-motion OK`
   );
 
   // 10. Full 1->8 Evolution Victory (Desktop) + verify lives maintained across evolution
