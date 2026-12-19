@@ -1,0 +1,265 @@
+{
+  "recordedAt": "2026-12-19T06:32:32.811Z",
+  "url": "https://openfolio.uk/bigfish/",
+  "speed": "1.00x (real-time, no speedup)",
+  "rawVideoDuration": 89.03,
+  "editedDuration": 74.97,
+  "totalCutSeconds": 12.93,
+  "xfadeSeconds": 0.16,
+  "xfadeCount": 7,
+  "hasSfx": true,
+  "sfxSource": {
+    "file": "sfx-raw.webm",
+    "bytes": 464476,
+    "mimeType": "audio/webm;codecs=opus",
+    "connects": 110,
+    "startWallMs": 1797661867845,
+    "startVSec": 4.149,
+    "error": null
+  },
+  "audioMixing": {
+    "bgmSource": "public/audio/bgm.mp3",
+    "bgmTrimStart": 0.026,
+    "bgmTrimEnd": 45.14,
+    "bgmLoopXfade": 0.12,
+    "bgmLoopSeamOutSec": 45.344,
+    "bgmSilenceHead": 0.35,
+    "bgmFadeIn": 0.8,
+    "bgmFadeOut": 0.9,
+    "bgmGain": 0.78,
+    "sfxGain": 1.55,
+    "limiter": "alimiter=limit=0.84:level=disabled:attack=5:release=50",
+    "bgmOnlyVolume": {
+      "meanDb": -19.6,
+      "maxDb": -3.8
+    }
+  },
+  "cuts": [
+    {
+      "start": 0,
+      "end": 0.5,
+      "reason": "封面初始静帧微裁（保留 2.19s 清晰可读封面至点击开始）"
+    },
+    {
+      "start": 15.4,
+      "end": 16.9,
+      "reason": "第3阶金鱼期空追（14.73–17.59s 无进食/XP进展，中段轻裁）"
+    },
+    {
+      "start": 18.3,
+      "end": 21.1,
+      "reason": "第3阶金鱼期绕行避敌（17.59–22.00s 最长无进展段，中段轻裁）"
+    },
+    {
+      "start": 30.8,
+      "end": 32,
+      "reason": "第4阶鲨鱼期空追（30.13–32.63s 无进食/XP进展，中段轻裁）"
+    },
+    {
+      "start": 48.65,
+      "end": 50.15,
+      "reason": "第6阶鲲期无目标游荡避敌（48.38–50.75s 含 wander+avoid）"
+    },
+    {
+      "start": 51.45,
+      "end": 52.95,
+      "reason": "第6阶鲲期绕行（50.75–53.55s 无进食/XP进展，中段轻裁）"
+    },
+    {
+      "start": 56.05,
+      "end": 57.55,
+      "reason": "第6阶鲲期绕行（55.34–58.23s 无进食/XP进展，中段轻裁）"
+    },
+    {
+      "start": 61.9,
+      "end": 63.7,
+      "reason": "第7阶鹏进化后空追（保留 60.35s 进化音效与横幅完整呼吸 1.55s 后轻裁）"
+    },
+    {
+      "start": 88.4,
+      "end": 89.03,
+      "reason": "结算页尾帧微裁（保留 2.50s 清晰可读结算停顿）"
+    }
+  ],
+  "keeps": [
+    {
+      "index": 0,
+      "start": 0.5,
+      "end": 15.4,
+      "dur": 14.9,
+      "outStart": 0,
+      "outEnd": 14.9
+    },
+    {
+      "index": 1,
+      "start": 16.9,
+      "end": 18.3,
+      "dur": 1.4,
+      "outStart": 14.74,
+      "outEnd": 16.14
+    },
+    {
+      "index": 2,
+      "start": 21.1,
+      "end": 30.8,
+      "dur": 9.7,
+      "outStart": 15.98,
+      "outEnd": 25.68
+    },
+    {
+      "index": 3,
+      "start": 32,
+      "end": 48.65,
+      "dur": 16.65,
+      "outStart": 25.52,
+      "outEnd": 42.17
+    },
+    {
+      "index": 4,
+      "start": 50.15,
+      "end": 51.45,
+      "dur": 1.3,
+      "outStart": 42.01,
+      "outEnd": 43.31
+    },
+    {
+      "index": 5,
+      "start": 52.95,
+      "end": 56.05,
+      "dur": 3.1,
+      "outStart": 43.15,
+      "outEnd": 46.25
+    },
+    {
+      "index": 6,
+      "start": 57.55,
+      "end": 61.9,
+      "dur": 4.35,
+      "outStart": 46.09,
+      "outEnd": 50.44
+    },
+    {
+      "index": 7,
+      "start": 63.7,
+      "end": 88.4,
+      "dur": 24.7,
+      "outStart": 50.28,
+      "outEnd": 74.98
+    }
+  ],
+  "milestones": {
+    "coverStartOutSec": 0,
+    "startClickOutSec": 2.185,
+    "dragonDelayOutSec": 64.407,
+    "ceremonyStartOutSec": 66.98,
+    "settlementStartOutSec": 72.478,
+    "stageUps": [
+      {
+        "stage": 2,
+        "name": "青蛙",
+        "eaten": 4,
+        "rawVSec": 4.881,
+        "outSec": 4.381
+      },
+      {
+        "stage": 3,
+        "name": "金鱼",
+        "eaten": 10,
+        "rawVSec": 8.918,
+        "outSec": 8.418
+      },
+      {
+        "stage": 4,
+        "name": "鲨鱼",
+        "eaten": 21,
+        "rawVSec": 23.946,
+        "outSec": 18.826
+      },
+      {
+        "stage": 5,
+        "name": "鲸鱼",
+        "eaten": 33,
+        "rawVSec": 35.201,
+        "outSec": 28.721
+      },
+      {
+        "stage": 6,
+        "name": "鲲",
+        "eaten": 43,
+        "rawVSec": 43.696,
+        "outSec": 37.216
+      },
+      {
+        "stage": 7,
+        "name": "鹏",
+        "eaten": 58,
+        "rawVSec": 60.354,
+        "outSec": 48.894
+      },
+      {
+        "stage": 8,
+        "name": "神龙",
+        "eaten": 71,
+        "rawVSec": 77.604,
+        "outSec": 64.184
+      }
+    ]
+  },
+  "outputs": {
+    "full": {
+      "path": "docs/playtest/playthrough-bgm.mp4",
+      "bytes": 33573420,
+      "MB": 32.02,
+      "duration": 74.97,
+      "totalBitrateKbps": 3582,
+      "videoLine": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 1080x1920 [SAR 1:1 DAR 9:16], 3378 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+      "audioLine": "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 195 kb/s (default)",
+      "meanDb": -19.5,
+      "maxDb": -2.8,
+      "faststart": true,
+      "moovOffset": 32,
+      "mdatOffset": 81480
+    },
+    "small": {
+      "path": "docs/playtest/playthrough-bgm-small.mp4",
+      "bytes": 11045065,
+      "MB": 10.53,
+      "duration": 74.97,
+      "totalBitrateKbps": 1178,
+      "videoLine": "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 720x1280 [SAR 1:1 DAR 9:16], 1038 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+      "audioLine": "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 131 kb/s (default)",
+      "meanDb": -19.5,
+      "maxDb": -3.2,
+      "faststart": true,
+      "moovOffset": 32,
+      "mdatOffset": 81888
+    },
+    "shots": [
+      {
+        "filename": "rt-1-cover.png",
+        "timeSec": 0.25
+      },
+      {
+        "filename": "rt-2-early.png",
+        "timeSec": 9.92
+      },
+      {
+        "filename": "rt-3-mid.png",
+        "timeSec": 31.72
+      },
+      {
+        "filename": "rt-4-dragon-delay.png",
+        "timeSec": 65.41
+      },
+      {
+        "filename": "rt-5-ceremony.png",
+        "timeSec": 69.38
+      },
+      {
+        "filename": "rt-6-settlement.png",
+        "timeSec": 74.17
+      }
+    ],
+    "contactSheet": "docs/playtest/rt-contact-sheet.png"
+  }
+}
