@@ -407,6 +407,50 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `douyin-interact-bridge-cli pack /tmp/dy-hudstyle-stage --out /tmp/bigfish-douyin-hudstyle.zip --json`：`ok: true`，ZIP **5,954,017 B（≈ 5.68 MiB）**，SHA-256 `a6e8a38f9c7848b8e46a592c8e82f6fd525cc5346648af1a297f3f92b2c1924a`。
 - 模拟器实测截图（390×844 & 360×740，`errors: []`）：`docs/dy-shots/hudstyle-{390,360}-{stage1,stage1-crop,stage1-lostlife-muted-crop,stage2-toast,stage2-toast-crop}.png` 与 `docs/dy-shots/hudstyle-{390,360}-report.json`。
 
+---
+
+## 16. 2026-12-19 Feed 页面整体居中与底部原生「进入详情」避让（`lane/feed-center`）
+
+以基线 `b4d0e06`（回退标签 `rollback-before-feedcenter`）为起点，修复真机截图（`/tmp/feed-left-shift.jpg`，581×1280）反馈的两处 Feed 布局问题：
+1. **整体左偏**：`douyin/main.js` 的全局 `layoutBox()` 扣除了右侧互动栏 `avoidArea` 后得到非对称矩形，`computeCoverLayout(box)` 用 `(box.left + box.right) / 2` 居中，导致标题、副题、神龙主视觉、八阶链、朱红 CTA 与底部提示整组相对整屏中心左偏（真机实测约 `-33 ~ -39 px`，模拟器 390×844 约 `-20.8 CSS px`）。
+2. **底部原生「进入详情」胶囊压住朱红 CTA**：真机 Android 宿主中，画布底部止于黑栏上方（`y ≈ 1166/1280`），`safeArea.bottom` 贴近作者声明上方（`y ≈ 1110/1280`），而半透明原生「进入详情」胶囊浮在 `y ≈ 1022..1084/1280`（`safeArea.bottom` 上方约 `17–59 CSS px`），未被计入 `avoidAreas`，导致原版贴底排布使 CTA 下沿与胶囊重叠约 `20 px`（≈`14–16 CSS px`）。
+
+### 16.1 改动与文件清单
+
+| 文件 | 变更说明 |
+|---|---|
+| `douyin/scenes/feed.js` | 新增导出 `FEED_DESIGN_W = 720`、`FEED_DESIGN_H = 1560`、`FEED_BOTTOM_MAX_RATIO = 0.8`（底部预留 20%，`designY ≤ 1248`）、对称兜底框 `FEED_FALLBACK_BOX = { left: 108, top: 196, right: 612, bottom: 1248 }` 及纯函数 `computeFeedBox(snapshot, designRectFn, screenW, screenH)`（扣除右/左/上/下 `avoidAreas` 与 `bottomCap` 后以整屏中心 `screenW / 2` 对称缩进）；`createScene()` 读取 `app.feedBox ?? app.box`；按钮宽限由 `safeW - 24` 微调为 `safeW - 12`（仍在对称安全区内、不压右侧互动栏）。**文案、朱红釉造型、88×88 热区及纯可点击无副作用逻辑均未变** |
+| `douyin/main.js` | **不改全局 `layoutBox()` 与 `FALLBACK`**（确保详情页与游戏内 HUD 零影响）；新增并维护独立的 `feedBox`（在 `relayout()` 同步更新），经 `app.feedBox` 仅提供给 Feed 场景 |
+| `douyin/tests/buttons.test.mjs` | 保留全部既有断言与阈值（含 `FALLBACK` 7 尺寸 × DPR 1/2）；新增右栏 `avoidArea`（模拟器 390/360/412、真机 excl-bar/incl-bar 390/412、底部胶囊在 `avoidAreas` 内）与空快照兜底测试，断言 `cx` 及 `titleRect/subRect/dragonRect/chainRect/startBtn/tapBtn/hintRect` 中心误差 `≤ 2 CSS px`、不压右栏、不压原生底部胶囊、提示高于作者声明区、热区 `≥88×88`，并断言 `main.js`/`detail.js` 隔离 |
+| `docs/dy-shots/tools/playwright-shots.mjs` | 采样时读取 `app.feedBox ?? app.box`，在报告 JSON 中输出 `feedMetrics`（各元素 CSS 坐标、中心 `cx` 及平台「进入详情」按钮位置） |
+| `docs/dy-shots/feedcenter-{390,360}-{feed,feed-tap,detail-cover,detail-playing}.png`、`docs/dy-shots/feedcenter-{390,360}-report.json` | 390×844 与 360×740 双尺寸模拟器实测截图与报告 |
+
+### 16.2 居中坐标与底部预留实测
+
+**模拟器实测（CSS px）**
+
+| 宿主 | 整屏中心 `W/2` | `title/sub/dragon/chain/tapHit/tapVis/hint` 中心 `cx` | `feedBox`（设计单位） | `tapHit` 纵向范围 | `tapVis` 纵向范围 | `hint` 纵向范围 | 平台「进入详情」纵向范围 |
+|---|---:|---:|---|---|---|---|---|
+| 390×844 | `195.00` | 全部 **`195.00`**（偏差 `0.00`） | `[85.31, 237.79, 634.69, 1248.00]` | `498.55..586.85`（高 `88.30`） | `519.77..565.63` | `588.80..605.87` | `620.00..658.00`（距 hint `14.1`） |
+| 360×740 | `180.00` | 全部 **`180.00`**（偏差 `0.00`） | `[77.44, 275.43, 642.56, 1225.21]` | `406.50..494.52`（高 `88.02`） | `430.72..470.31` | `496.21..513.48` | `516.00..554.00`（距 hint `2.5`） |
+
+**真机比例折算核验（基于 `/tmp/feed-left-shift.jpg`，581×1280，单位 CSS px）**
+
+| 假设场景 | `screenCx` / 全部元素 `cx` | 右边界 vs `avoid.left` | `tapVis` / `tapHit` / `hint` 底边 | 原生胶囊顶边 / 作者声明顶边 | 间隙（hint / tapHit / tapVis → 胶囊） |
+|---|---:|---|---|---|---|
+| 390×783（黑栏外画布） | `195.00` / **`195.00`** | `332` / `332` | `583.74` / `604.32` / `623.39` | `686` / `756` | `62.6` / `81.7` / `102.3` |
+| 390×859（全高画布） | `195.00` / **`195.00`** | `332` / `332` | `640.48` / `659.17` / `679.75` | `686` / `756` | `6.3` / `26.8` / `45.5` |
+| 412×827（黑栏外画布） | `206.00` / **`206.00`** | `350` / `350` | `619.19` / `638.27` / `658.42` | `725` / `799` | `66.6` / `86.7` / `105.8` |
+
+> 说明：模拟器和抖音真机的能力尚未完全对齐，预览结果仅供参考，实际效果以真机为准（真机 Android/iOS 的实际 `safeArea` / `avoidAreas` 与原生「进入详情」按钮高度仍需用户在真机复看）。
+
+### 16.3 验收结果（2026-12-19）
+
+- `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**20/20 通过**（0 失败、0 跳过；含新增 Feed 居中/底部避让断言及 `hud-style.test.mjs` 的 `computeDetailLayout` 零位移回归）。
+- `douyin-interact-bridge-cli check /tmp/dy-feedcenter-stage --json`（APFS 暂存目录）：`ok: true`、`errors: []`、`container: passed`、`files: 63`、`bytes: 6,176,237`（13 条既有非阻断提示，未新增本轮改动文件告警）。
+- `douyin-interact-bridge-cli pack /tmp/dy-feedcenter-stage --out /tmp/bigfish-douyin-feedcenter.zip --json`：`ok: true`、`files: 47`、ZIP **5,954,541 B（≈ 5.68 MiB）**、SHA-256 `fb4b00667ebd96c9899afe86ba1babc42732eca07230117c0f66007c34808de9`。
+- 模拟器实测（390×844 & 360×740，`errors: []`）：看图确认 Feed 标题、副题、神龙主视觉、八阶链、朱红 CTA、底部提示均以整屏中心对称居中，右侧不压互动栏图标，底部与「进入详情」间距清晰，点击无飘字且 `stage: 1, xp: 0, eaten: 0`；详情首屏封面与局内 HUD 无回归。
+
 
 
 

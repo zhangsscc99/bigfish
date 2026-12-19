@@ -26,13 +26,83 @@ export const STAGE_LABELS = COVER_STAGE_LABELS;
 export const FEED_SUBTITLE = COVER_SUBTITLE;
 export const FEED_HINT = COVER_HINT;
 export const FEED_CTA = '点击“进入详情”吞噬试玩';
+export const FEED_DESIGN_W = 720;
+export const FEED_DESIGN_H = 1560;
+// Feed 底部最大可用比例（designY <= 1560 * 0.80 = 1248）：
+// 真机（如 Android 581×1280，原生半透明「进入详情」胶囊浮在安全区上方约 17–59 CSS px 处、未计入 avoidAreas）
+// 与可能全高延伸的宿主上，预留底部 20% 区域，保证提示文案、朱红 CTA 视觉面与 88×88 热区均不被压住，
+// 也不影响已留足底部空间的模拟器（如 360×740 safe.bottom 仅 1225）及详情页/游戏内 HUD。
+export const FEED_BOTTOM_MAX_RATIO = 0.8;
+export const FEED_FALLBACK_BOX = {
+  left: 108,
+  top: 196,
+  right: FEED_DESIGN_W - 108,
+  bottom: Math.round(FEED_DESIGN_H * FEED_BOTTOM_MAX_RATIO),
+};
+
+// Feed 专属对称居中安全区（不影响 detail/HUD 的全局 layoutBox）：
+// 1. 扣除 safeArea 与 avoidAreas（右侧互动栏等），底部再不超过 screenH * FEED_BOTTOM_MAX_RATIO；
+// 2. 以整屏中心 screenW / 2 为对称轴，左右取最紧一侧同时缩进，使内容严格居中且不压右栏图标。
+export function computeFeedBox(snapshot, designRectFn, screenW = FEED_DESIGN_W, screenH = FEED_DESIGN_H) {
+  const bottomCap = Math.round(screenH * FEED_BOTTOM_MAX_RATIO);
+  if (!snapshot || !snapshot.safeArea) {
+    return {
+      left: FEED_FALLBACK_BOX.left,
+      top: FEED_FALLBACK_BOX.top,
+      right: Math.min(screenW - FEED_FALLBACK_BOX.left, FEED_FALLBACK_BOX.right),
+      bottom: Math.min(bottomCap, FEED_FALLBACK_BOX.bottom),
+    };
+  }
+  const safe = designRectFn(snapshot.safeArea);
+  let left = Math.max(0, safe.left);
+  let top = Math.max(0, safe.top);
+  let right = Math.min(screenW, safe.right);
+  let bottom = Math.min(screenH, safe.bottom, bottomCap);
+
+  const centerX = screenW * 0.5;
+  const avoids = Array.isArray(snapshot.avoidAreas) ? snapshot.avoidAreas : [];
+  for (let i = 0; i < avoids.length; i++) {
+    const avoid = designRectFn(avoids[i]);
+    const il = Math.max(left, avoid.left);
+    const it = Math.max(top, avoid.top);
+    const ir = Math.min(right, avoid.right);
+    const ib = Math.min(bottom, avoid.bottom);
+    if (il >= ir || it >= ib) continue;
+    const midY = (top + bottom) * 0.5;
+    if (avoid.left >= centerX) {
+      right = Math.min(right, avoid.left);
+    } else if (avoid.right <= centerX) {
+      left = Math.max(left, avoid.right);
+    } else if (avoid.bottom <= midY) {
+      top = Math.max(top, avoid.bottom);
+    } else if (avoid.top >= midY) {
+      bottom = Math.min(bottom, avoid.top);
+    }
+  }
+
+  const half = Math.max(0, Math.min(centerX - left, right - centerX));
+  if (half < 100 || bottom - top < 200) {
+    return {
+      left: FEED_FALLBACK_BOX.left,
+      top: FEED_FALLBACK_BOX.top,
+      right: Math.min(screenW - FEED_FALLBACK_BOX.left, FEED_FALLBACK_BOX.right),
+      bottom: Math.min(bottomCap, FEED_FALLBACK_BOX.bottom),
+    };
+  }
+  return {
+    left: centerX - half,
+    top,
+    right: centerX + half,
+    bottom,
+  };
+}
 
 export function computeFeedLayout(box, designPerCss) {
   const cover = computeCoverLayout(box, designPerCss);
   // 复用网页封面同款纵向排版；为容纳较长的 CTA 文案并避开两侧金菱卷草，
-  // 仅在安全区内将 Feed 按钮略微加宽（500 → 最多 580 设计单位，仍严格在 box 内）
+  // 仅在对称安全区内将 Feed 按钮略微加宽（500 → 最多 580 设计单位，严格在 box 内且中心不变）
   const safeW = box.right - box.left;
-  const tapW = Math.max(cover.startBtn.w, Math.min(580, safeW - 24));
+  const tapW = Math.max(cover.startBtn.w, Math.min(580, safeW - 12));
   const tapBtn = {
     x: cover.cx - tapW * 0.5,
     y: cover.startBtn.y,
@@ -57,9 +127,10 @@ export function createScene() {
   let cachedLayout = null;
 
   function computeLayout() {
-    if (cachedBox !== app.box) {
-      cachedBox = app.box;
-      cachedLayout = computeFeedLayout(app.box, app.designPerCss);
+    const activeBox = app.feedBox ?? app.box;
+    if (cachedBox !== activeBox) {
+      cachedBox = activeBox;
+      cachedLayout = computeFeedLayout(activeBox, app.designPerCss);
     }
     return cachedLayout;
   }

@@ -13,7 +13,18 @@ import { buttonFace, estimateTextWidth, insideRect, rectInBox, rectsIntersect } 
 import { HUD_WORST, computeDetailLayout } from '../dy-hud.js';
 import { DyVirtualJoystick } from '../dy-joystick.js';
 import { createScene as createDetail } from '../scenes/detail.js';
-import { createScene as createFeed, FEED_CTA, FEED_HINT, FEED_SUBTITLE, STAGE_LABELS, computeFeedLayout } from '../scenes/feed.js';
+import {
+  FEED_BOTTOM_MAX_RATIO,
+  FEED_CTA,
+  FEED_DESIGN_H,
+  FEED_DESIGN_W,
+  FEED_HINT,
+  FEED_SUBTITLE,
+  STAGE_LABELS,
+  computeFeedBox,
+  computeFeedLayout,
+  createScene as createFeed,
+} from '../scenes/feed.js';
 
 const center = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
@@ -325,4 +336,166 @@ test('Feed tap button is click-only: no chomp, no XP, no floating gain text, and
   const sessionSrc = readFileSync(new URL('../dy-session.js', import.meta.url), 'utf8');
   assert.ok(!sessionSrc.includes('carryEaten'), 'dy-session.js must not carry Feed progress into Detail');
   assert.ok(!sessionSrc.includes('carryStage'), 'dy-session.js must not carry Feed stage into Detail');
+});
+
+test('Feed centers symmetrically at W/2 under right-rail avoidAreas and clears native bottom pill & AI declaration', () => {
+  const makeTransform = (cssW, cssH) => {
+    const scale = Math.min(cssW / FEED_DESIGN_W, cssH / FEED_DESIGN_H);
+    const ox = (cssW - FEED_DESIGN_W * scale) / 2;
+    const oy = (cssH - FEED_DESIGN_H * scale) / 2;
+    const toDesign = (x, y) => ({ x: (x - ox) / scale, y: (y - oy) / scale });
+    const designRect = raw => {
+      const a = toDesign(raw.left, raw.top);
+      const b = toDesign(raw.right, raw.bottom);
+      return { left: a.x, top: a.y, right: b.x, bottom: b.y };
+    };
+    const toCssX = x => x * scale + ox;
+    const toCssY = y => y * scale + oy;
+    return { scale, dpc: 1 / scale, designRect, toCssX, toCssY };
+  };
+
+  const scenarios = [
+    {
+      name: 'sim-390x844',
+      cssW: 390,
+      cssH: 761,
+      snapshot: {
+        safeArea: { left: 12, top: 116, right: 378, bottom: 620 },
+        avoidAreas: [{ left: 329, top: 356, right: 390, bottom: 658 }],
+      },
+      pillTopCss: 620,
+      aiTopCss: 710,
+    },
+    {
+      name: 'sim-360x740',
+      cssW: 360,
+      cssH: 657,
+      snapshot: {
+        safeArea: { left: 12, top: 116, right: 348, bottom: 516 },
+        avoidAreas: [{ left: 299, top: 252, right: 360, bottom: 554 }],
+      },
+      pillTopCss: 516,
+      aiTopCss: 606,
+    },
+    {
+      name: 'sim-412x915',
+      cssW: 412,
+      cssH: 832,
+      snapshot: {
+        safeArea: { left: 12, top: 116, right: 400, bottom: 691 },
+        avoidAreas: [{ left: 351, top: 427, right: 412, bottom: 729 }],
+      },
+      pillTopCss: 691,
+      aiTopCss: 781,
+    },
+    {
+      // 真机截图 /tmp/feed-left-shift.jpg（581×1280，底栏黑条外画布 581×1166）按 390 宽折算 CSS px
+      name: 'real-android-390x783-excl-bar',
+      cssW: 390,
+      cssH: 783,
+      snapshot: {
+        safeArea: { left: 12, top: 97, right: 378, bottom: 745 },
+        avoidAreas: [{ left: 332, top: 363, right: 390, bottom: 720 }],
+      },
+      pillTopCss: 686,
+      aiTopCss: 756,
+    },
+    {
+      // 同一真机比例下假设画布延伸至底栏后方的全高宿主（390×859）
+      name: 'real-android-390x859-incl-bar',
+      cssW: 390,
+      cssH: 859,
+      snapshot: {
+        safeArea: { left: 12, top: 97, right: 378, bottom: 745 },
+        avoidAreas: [{ left: 332, top: 363, right: 390, bottom: 720 }],
+      },
+      pillTopCss: 686,
+      aiTopCss: 756,
+    },
+    {
+      // 真机截图按 412 宽 Android 折算 CSS px
+      name: 'real-android-412x827-excl-bar',
+      cssW: 412,
+      cssH: 827,
+      snapshot: {
+        safeArea: { left: 12, top: 103, right: 400, bottom: 787 },
+        avoidAreas: [{ left: 350, top: 383, right: 412, bottom: 760 }],
+      },
+      pillTopCss: 725,
+      aiTopCss: 799,
+    },
+    {
+      // 宿主把底部居中「进入详情」半胶囊也放入 avoidAreas 时，同样不压且保持居中
+      name: 'avoid-includes-bottom-pill',
+      cssW: 390,
+      cssH: 783,
+      snapshot: {
+        safeArea: { left: 12, top: 97, right: 378, bottom: 745 },
+        avoidAreas: [
+          { left: 332, top: 363, right: 390, bottom: 720 },
+          { left: 101, top: 660, right: 289, bottom: 702 },
+        ],
+      },
+      pillTopCss: 660,
+      aiTopCss: 756,
+    },
+  ];
+
+  for (const sc of scenarios) {
+    const { dpc, designRect, toCssX, toCssY } = makeTransform(sc.cssW, sc.cssH);
+    const feedBox = computeFeedBox(sc.snapshot, designRect, FEED_DESIGN_W, FEED_DESIGN_H);
+    const L = checkFeedLayout(sc.name, feedBox, dpc);
+
+    // 1. 水平居中：整屏中心误差 ≤ 2 CSS px（对称 box 下应为 0）
+    const screenCx = sc.cssW / 2;
+    assert.ok(Math.abs(toCssX(L.cx) - screenCx) <= 2, `${sc.name} cx`);
+    for (const [label, rect] of [
+      ['titleRect', L.titleRect],
+      ['subRect', L.subRect],
+      ['dragonRect', L.dragonRect],
+      ['chainRect', L.chainRect],
+      ['startBtn', L.startBtn],
+      ['tapBtn', L.tapBtn],
+      ['hintRect', L.hintRect],
+    ]) {
+      const elemCxCss = toCssX(rect.x + rect.w * 0.5);
+      assert.ok(Math.abs(elemCxCss - screenCx) <= 2, `${sc.name} ${label} center ${elemCxCss} vs ${screenCx}`);
+    }
+
+    // 2. 右侧不压互动栏（avatar / 赞 / 评论 / 收藏 / 更多）
+    const rightAvoid = designRect(sc.snapshot.avoidAreas[0]).left;
+    for (const [label, rect] of [
+      ['titleRect', L.titleRect],
+      ['subRect', L.subRect],
+      ['chainRect', L.chainRect],
+      ['tapBtn', L.tapBtn],
+      ['hintRect', L.hintRect],
+    ]) {
+      assert.ok(rect.x + rect.w <= rightAvoid + 1e-6, `${sc.name} ${label} right ${rect.x + rect.w} > avoid ${rightAvoid}`);
+    }
+
+    // 3. 底部不压原生「进入详情」半胶囊且提示与作者声明留有间距
+    const pillRectCss = { x: sc.cssW * 0.26, y: sc.pillTopCss, w: sc.cssW * 0.48, h: 42 };
+    const tapHitCss = { x: toCssX(L.tapBtn.x), y: toCssY(L.tapBtn.y), w: L.tapBtn.w / dpc, h: L.tapBtn.h / dpc };
+    const visH = Math.min(L.tapBtn.h, 94);
+    const tapVisBotCss = toCssY(L.tapBtn.y + (L.tapBtn.h + visH) * 0.5);
+    const hintBotCss = toCssY(L.hintRect.y + L.hintRect.h);
+    assert.ok(!rectsIntersect(tapHitCss, pillRectCss), `${sc.name} tapBtn hit must not intersect bottom pill`);
+    assert.ok(tapVisBotCss < sc.pillTopCss, `${sc.name} tapBtn visual bottom ${tapVisBotCss} < pill ${sc.pillTopCss}`);
+    assert.ok(hintBotCss <= sc.pillTopCss, `${sc.name} hint bottom ${hintBotCss} <= pill ${sc.pillTopCss}`);
+    assert.ok(hintBotCss < sc.aiTopCss, `${sc.name} hint bottom ${hintBotCss} < AI declaration ${sc.aiTopCss}`);
+  }
+
+  // 无快照兜底 box 同样居中且预留底部比例，且 main.js 全局 layoutBox/detail 未受影响
+  const fb = computeFeedBox(null, r => r, FEED_DESIGN_W, FEED_DESIGN_H);
+  assert.equal((fb.left + fb.right) / 2, FEED_DESIGN_W / 2);
+  assert.ok(fb.bottom <= Math.round(FEED_DESIGN_H * FEED_BOTTOM_MAX_RATIO));
+  const fbL = checkFeedLayout('feed-null-fallback', fb, 1560 / 844);
+  assert.equal(fbL.cx, FEED_DESIGN_W / 2);
+
+  const mainSrc = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
+  assert.ok(mainSrc.includes('get feedBox()'), 'main.js exposes separate feedBox');
+  assert.ok(mainSrc.includes('const FALLBACK = { left: 56, top: 196, right: W * 0.8, bottom: H * 0.75 };'), 'global FALLBACK unchanged for detail/HUD');
+  const detailSrc = readFileSync(new URL('../scenes/detail.js', import.meta.url), 'utf8');
+  assert.ok(!detailSrc.includes('feedBox'), 'detail scene does not use feedBox');
 });

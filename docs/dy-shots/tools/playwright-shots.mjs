@@ -102,7 +102,7 @@ async function grab() {
 async function geo() {
   const g = await gameFrame().evaluate(() => {
     const d = globalThis.__dy;
-    return { box: d.box, view: { ...d.view }, scene: d.scene, designPerCss: d.app.designPerCss };
+    return { box: d.box, feedBox: d.app.feedBox ?? d.box, view: { ...d.view }, scene: d.scene, designPerCss: d.app.designPerCss };
   });
   const fr = await page.locator(frameSel).boundingBox();
   g.toCss = p => ({ x: fr.x + (p.x * g.view.scale + g.view.ox) / g.view.dpr, y: fr.y + (p.y * g.view.scale + g.view.oy) / g.view.dpr });
@@ -165,8 +165,52 @@ try {
   await grab();
   await setSafe(true);
   let g = await geo();
-  log('feed box', JSON.stringify(g.box), 'dpc', g.designPerCss.toFixed(3));
-  const feed = computeFeedLayout(g.box, g.designPerCss);
+  log('feed box', JSON.stringify(g.box), 'feedBox', JSON.stringify(g.feedBox), 'dpc', g.designPerCss.toFixed(3));
+  const feed = computeFeedLayout(g.feedBox, g.designPerCss);
+  const frameBox = await page.locator(frameSel).boundingBox();
+  const enterRect = await page.evaluate(() => {
+    for (const el of document.querySelectorAll('button, [role="button"], div, span')) {
+      if (el.childElementCount === 0 && el.textContent?.trim() === '进入详情') {
+        const b = el.getBoundingClientRect();
+        if (b.width > 40) return b.toJSON();
+      }
+    }
+    return null;
+  });
+  const rel = r => {
+    const c = g.rectCss(r);
+    return {
+      x: +(c.x - frameBox.x).toFixed(2),
+      y: +(c.y - frameBox.y).toFixed(2),
+      w: +c.w.toFixed(2),
+      h: +c.h.toFixed(2),
+      cx: +(c.x - frameBox.x + c.w / 2).toFixed(2),
+    };
+  };
+  const visH = Math.min(feed.tapBtn.h, 94);
+  const tapVis = { x: feed.tapBtn.x, y: feed.tapBtn.y + (feed.tapBtn.h - visH) / 2, w: feed.tapBtn.w, h: visH };
+  report.feedMetrics = {
+    cssW: frameBox.width,
+    cssH: frameBox.height,
+    screenCx: +(frameBox.width / 2).toFixed(2),
+    feedBox: g.feedBox,
+    rawBox: g.box,
+    title: rel(feed.titleRect),
+    sub: rel(feed.subRect),
+    dragon: rel(feed.dragonRect),
+    chain: rel(feed.chainRect),
+    tapHit: rel(feed.tapBtn),
+    tapVis: rel(tapVis),
+    hint: rel(feed.hintRect),
+    enterDetailPill: enterRect ? {
+      x: +(enterRect.x - frameBox.x).toFixed(2),
+      y: +(enterRect.y - frameBox.y).toFixed(2),
+      w: +enterRect.width.toFixed(2),
+      h: +enterRect.height.toFixed(2),
+      cx: +(enterRect.x - frameBox.x + enterRect.width / 2).toFixed(2),
+    } : null,
+  };
+  log('feedMetrics', JSON.stringify(report.feedMetrics));
   report.feedTapCss = g.rectCss(feed.tapBtn);
   const s0 = await st();
   report.steps.push({ feedBeforeTap: s0 });
