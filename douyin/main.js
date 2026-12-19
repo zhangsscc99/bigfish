@@ -10,7 +10,7 @@ import { drawButton, insideRect, minHit, retryRect } from './dy-buttons.js';
 import { DyRendererBridge } from './dy-renderer-bridge.js';
 import { createGameSession } from './dy-session.js';
 import { pointerToCanvasUV } from './pointer-coordinates.js';
-import { createScene as createFeedScene } from './scenes/feed.js';
+import { computeFeedBox, createScene as createFeedScene } from './scenes/feed.js';
 
 const ready = dy.deferFeedReady();
 
@@ -46,6 +46,7 @@ applyCanvasSize();
 const ctx = canvas.getContext('2d', { alpha: false });
 let snapshot = dy.getSafeArea();
 let box = layoutBox();
+let feedBox = computeFeedBox(snapshot, designRect, W, H);
 let font = 'sans-serif';
 
 function toDesign(x, y) {
@@ -147,6 +148,9 @@ const app = {
   },
   get box() {
     return box;
+  },
+  get feedBox() {
+    return feedBox;
   },
   invalidate,
   applyDesignTransform(target) {
@@ -269,18 +273,15 @@ function relayout(sizeChanged) {
     session.sim.setViewport(view.cssW, view.cssH);
   }
   const nextBox = layoutBox();
-  const sameBox =
-    nextBox === box ||
-    (nextBox &&
-      box &&
-      nextBox.left === box.left &&
-      nextBox.top === box.top &&
-      nextBox.right === box.right &&
-      nextBox.bottom === box.bottom);
-  if (!sizeChanged && sameBox) return;
+  const nextFeedBox = computeFeedBox(snapshot, designRect, W, H);
+  const sameRect = (a, b) =>
+    a === b ||
+    (a && b && a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom);
+  if (!sizeChanged && sameRect(nextBox, box) && sameRect(nextFeedBox, feedBox)) return;
   retryPress = null;
   retryState = 'normal';
   box = nextBox;
+  feedBox = nextFeedBox;
   if (box) {
     renderer.setSafeTopCss(app.designToCssY(box.top + 136));
   }

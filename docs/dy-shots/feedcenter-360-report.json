@@ -1,0 +1,174 @@
+{
+ "size": "360",
+ "steps": [
+  {
+   "feedBeforeTap": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "feed",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/feedcenter-360-feed.png"
+  },
+  {
+   "shot": "docs/dy-shots/feedcenter-360-feed-tap.png"
+  },
+  {
+   "feedTap": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "feed",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "detailCover": {
+    "mode": "title",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/feedcenter-360-detail-cover.png"
+  },
+  {
+   "detailPlaying": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": false,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  },
+  {
+   "shot": "docs/dy-shots/feedcenter-360-detail-playing.png"
+  },
+  {
+   "afterMute": {
+    "mode": "playing",
+    "stage": 1,
+    "xp": 0,
+    "lives": 3,
+    "eaten": 0,
+    "muted": true,
+    "scene": "detail",
+    "phase": "idle",
+    "delayTimer": 0
+   }
+  }
+ ],
+ "feedMetrics": {
+  "cssW": 360,
+  "cssH": 657,
+  "screenCx": 180,
+  "feedBox": {
+   "left": 77.44292237442914,
+   "top": 275.4337899543379,
+   "right": 642.5570776255709,
+   "bottom": 1225.2054794520548
+  },
+  "rawBox": {
+   "left": 0,
+   "top": 275.4337899543379,
+   "right": 642.5570776255709,
+   "bottom": 1225.2054794520548
+  },
+  "title": {
+   "x": 63.53,
+   "y": 118.53,
+   "w": 232.95,
+   "h": 58.24,
+   "cx": 180
+  },
+  "sub": {
+   "x": 64.37,
+   "y": 179.29,
+   "w": 231.26,
+   "h": 18.11,
+   "cx": 180
+  },
+  "dragon": {
+   "x": 111.46,
+   "y": 188.02,
+   "w": 137.09,
+   "h": 190.4,
+   "cx": 180
+  },
+  "chain": {
+   "x": 63.11,
+   "y": 369.44,
+   "w": 233.79,
+   "h": 36.22,
+   "cx": 180
+  },
+  "tapHit": {
+   "x": 63.53,
+   "y": 406.5,
+   "w": 232.95,
+   "h": 88.02,
+   "cx": 180
+  },
+  "tapVis": {
+   "x": 63.53,
+   "y": 430.72,
+   "w": 232.95,
+   "h": 39.59,
+   "cx": 180
+  },
+  "hint": {
+   "x": 64.37,
+   "y": 496.21,
+   "w": 231.26,
+   "h": 17.27,
+   "cx": 180
+  },
+  "enterDetailPill": {
+   "x": 101.5,
+   "y": 516,
+   "w": 157,
+   "h": 38,
+   "cx": 180
+  }
+ },
+ "feedTapCss": {
+  "x": 108.52692307692305,
+  "y": 460.5,
+  "w": 232.94615384615392,
+  "h": 88.02115384615377
+ },
+ "startBtnCss": {
+  "x": 99.4102564102564,
+  "y": 663.948717948718,
+  "w": 237.17948717948718,
+  "h": 88.23076923076917
+ },
+ "muteBtnCss": {
+  "x": 272.7692307692307,
+  "y": 162,
+  "w": 88.23076923076928,
+  "h": 88.23076923076923
+ },
+ "errors": []
+}
