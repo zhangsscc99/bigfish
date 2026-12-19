@@ -1,0 +1,82 @@
+{
+  "size": "360",
+  "prefix": "hudstyle-360-",
+  "errors": [],
+  "layout": {
+    "box": {
+      "left": 43.7837837837838,
+      "top": 227.67567567567568,
+      "right": 646.7027027027027,
+      "bottom": 1517.837837837838
+    },
+    "designPerCss": 2.1081,
+    "safeTopCss": 179.15,
+    "hudRect": {
+      "x": 43.7837837837838,
+      "y": 227.67567567567568,
+      "w": 602.918918918919,
+      "h": 140
+    },
+    "hudRectCss": {
+      "x": 75,
+      "y": 162,
+      "w": 286,
+      "h": 66.41
+    },
+    "muteBtn": {
+      "x": 460.7027027027027,
+      "y": 227.67567567567568,
+      "w": 186,
+      "h": 186
+    },
+    "muteBtnCss": {
+      "x": 272.77,
+      "y": 162,
+      "w": 88.23,
+      "h": 88.23
+    },
+    "muteIcon": {
+      "cx": 598.7027027027027,
+      "cy": 275.2756756756757,
+      "r": 28
+    },
+    "bar": {
+      "y": 328.4756756756757,
+      "h": 14,
+      "w": 418.91891891891896,
+      "xpW": 130
+    },
+    "toastCss": {
+      "pillW": 320,
+      "pillH": 58,
+      "centerY": 221.15
+    }
+  },
+  "simButtons": [
+    {
+      "cls": "_capsuleClose_fartu_127",
+      "aria": "关闭详情",
+      "text": "",
+      "relX": 304,
+      "relY": 55,
+      "w": 44,
+      "h": 30
+    },
+    {
+      "cls": "_speaker_fartu_128",
+      "aria": "静音",
+      "text": "",
+      "relX": 318,
+      "relY": 772,
+      "w": 28,
+      "h": 28
+    }
+  ],
+  "shots": [
+    "/Volumes/Lexar/Bloodridge/wt/bigfish-hudstyle/docs/dy-shots/hudstyle-360-stage1.png",
+    "/Volumes/Lexar/Bloodridge/wt/bigfish-hudstyle/docs/dy-shots/hudstyle-360-stage1-crop.png",
+    "/Volumes/Lexar/Bloodridge/wt/bigfish-hudstyle/docs/dy-shots/hudstyle-360-stage1-lostlife-muted-crop.png",
+    "/Volumes/Lexar/Bloodridge/wt/bigfish-hudstyle/docs/dy-shots/hudstyle-360-stage2-toast.png",
+    "/Volumes/Lexar/Bloodridge/wt/bigfish-hudstyle/docs/dy-shots/hudstyle-360-stage2-toast-crop.png"
+  ]
+}
