@@ -376,6 +376,38 @@ Playwright 在官方模拟器 390×844 手机区域以 DPR 2 实点。Feed 与�
 - `douyin-interact-bridge-cli pack /tmp/dy-feedcta-stage --out /tmp/bigfish-douyin-cta.zip --json`：成功，ZIP **5,947,902 B（5.67 MiB）**，SHA-256 `e8a6ccb0784dc6f2b133c55be62740b2ad3a3588e4406be6452ca82e84787ea2`。
 - 模拟器实测（390×844 & 360×740，`errors: []`）：看图确认「点击“进入详情”吞噬试玩」完整清晰、中文双引号无方框、无裁切/重叠，点击后无飘字且 `stage: 1, xp: 0, eaten: 0` 不变。
 
+---
+
+## 15. 2026-12-19 游戏内 HUD + 进化提示条视觉精修（只优化样式，不挪布局，`lane/hud-style`）
+
+以基线 `220cce3`（回退标签 `rollback-before-hudstyle`）为起点，仅精修抖音版游戏内 HUD（`douyin/dy-hud.js`）与进化提示条（`douyin/dy-renderer.js`）的「墨玉 + 金线」视觉样式，**严格保持 `computeDetailLayout()` 及提示条全部坐标/尺寸/出现时机/文案不变**。
+
+### 15.1 布局未变核对（与基线 `220cce3` 实测完全一致）
+
+| 宿主 | `hudRect`（设计单位） | `hudRectCss`（CSS px） | `muteBtn` 热区（CSS px） | `muteIcon`（cx, cy, r） | 进度条 `(y, h, w, xpW)` | 进化提示条 `(pillW, pillH, centerY)` |
+|---|---|---|---|---|---|---|
+| 390×844 | `(55.02, 199.62, 584.08, 122)` | `(75, 162, 316, 66.01)` | `(302.81, 162, 88.19, 88.19)` | `(593.10, 241.10, 26)` | `(286.56, 14, 417.08, 113)` | `(320, 58, 221.42)` |
+| 360×740 | `(43.78, 227.68, 602.92, 140)` | `(75, 162, 286, 66.41)` | `(272.77, 162, 88.23, 88.23)` | `(598.70, 275.28, 28)` | `(328.48, 14, 418.92, 130)` | `(320, 58, 221.15)` |
+
+> 说明：截图右下角小喇叭按钮经 DOM 核实为 CLI 模拟器外壳组件（`button._speaker_fartu_128[aria-label="静音"]`，`relX=348/318, relY=772, 28×28`），位于游戏 `iframe` 之外，不属于 `douyin/` 游戏源码；本轮未作任何改动。
+
+### 15.2 样式改动点
+
+- **HUD 顶部卡片**：2× 超采样离屏烘焙深墨青玉石渐变底 + 左上丝光斜掠 + 确定性细矿物噪点 + 内阴影雕刻感 + 顶底微弱高光/压暗 + 行间极淡渐隐金线 + 双层细金线（外描边渐变金 + 内收子口 hairline）+ 顶边正中小金菱钉 + 分层柔化投影（零每帧 `shadowBlur`、零 `ctx.clip()`）。
+- **文案层级与等宽数字**：「第 N 阶」改鎏金小标；阶段名用明亮象牙白 + 锐利暗色微投影与轻光学描边（适配单一字重 `NotoSansSC-Subset.otf`）；「吞 N」标签淡金与数值亮白区分；`00:00` 与 `xp / xpToNext` 采用等宽数字右对齐绘制，避免跳动。
+- **生命心形图标**：3× 超采样离屏烘焙立体朱红→深红宝石径向渐变心形（暗金描边、弧面高光+小圆点、轻微接地投影）；失去的命改为清晰凹陷空心槽。生命胶囊底槽同步改为内凹暗玉 + 细金/玫瑰描边。
+- **经验进度条**：深凹墨玉金边槽底；填充按实际进度百分比与完整轨道宽度烘焙无缝玉青→鎏金圆头渐变（修复旧版三段式低进度橙色右帽接缝问题），叠加圆柱体明暗、顶部高光丝带与端头柔光珠点。
+- **HUD 右上喇叭按钮**：2× 超采样离屏烘焙墨玉凸面圆底（静音转为深绛玉）+ 双层金属金线边（静音为玫瑰金边）+ 上缘月牙高光 + 投影与按压缩放；重绘更清晰的喇叭轮廓与声波/叉号。
+- **进化提示条**：保持 `pillW/pillH/centerY` 与淡入淡出时机不变，扩展离屏透明留白容纳多层柔化投影；深墨青玉石底提升不透明度（`0.91–0.95`）+ 顶部阶色微光晕 + 细噪点 + 双层边框（金/阶色融合外边 + 子口细金线）+ 四隅精致金线角饰 + 顶底中心小金菱钉 + 标题与副题间渐隐金线；主标题采用阶色提亮渐变 + 锐利暗投影 + 极细光学描边，副题高对比象牙白。
+
+### 15.3 验收结果（2026-12-19）
+
+- `cd douyin && env -u NODE_CHANNEL_FD -u NODE_CHANNEL_SERIALIZATION_MODE node --test`：**19/19 通过**（新增 `douyin/tests/hud-style.test.mjs` 3 条布局坐标不变、无 `shadowBlur/clip`、提示条中心与尺寸不变断言）。
+- `douyin-interact-bridge-cli check /tmp/dy-hudstyle-stage --json`：`ok: true`、`errors: []`、`files: 63`、`bytes: 6,173,002`（12 条非阻断提示，其中新增 `canvas2d.review-gradient-fill-opacity` 为静态文件级提示，已对阴影/光晕与渐变填充做 `save/restore` 隔离，待真机复核）。
+- `douyin-interact-bridge-cli pack /tmp/dy-hudstyle-stage --out /tmp/bigfish-douyin-hudstyle.zip --json`：`ok: true`，ZIP **5,954,017 B（≈ 5.68 MiB）**，SHA-256 `a6e8a38f9c7848b8e46a592c8e82f6fd525cc5346648af1a297f3f92b2c1924a`。
+- 模拟器实测截图（390×844 & 360×740，`errors: []`）：`docs/dy-shots/hudstyle-{390,360}-{stage1,stage1-crop,stage1-lostlife-muted-crop,stage2-toast,stage2-toast-crop}.png` 与 `docs/dy-shots/hudstyle-{390,360}-report.json`。
+
+
 
 
 
