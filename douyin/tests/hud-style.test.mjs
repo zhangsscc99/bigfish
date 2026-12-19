@@ -46,11 +46,11 @@ test('computeDetailLayout matches baseline coordinates exactly on 390x844 and 36
   }
 });
 
-test('drawPlayHud uses zero shadowBlur/clip and renders refined gold/ivory text hierarchy', () => {
+test('drawPlayHud uses zero shadowBlur, stays within safe Canvas 2D allowlist, and renders refined gold/ivory text hierarchy', () => {
   const fills = [];
-  let clipCalls = 0;
+  const unexpectedMembers = [];
   let shadowBlurSet = 0;
-  const ctx = {
+  const baseCtx = {
     font: '',
     fillStyle: '',
     strokeStyle: '',
@@ -75,12 +75,20 @@ test('drawPlayHud uses zero shadowBlur/clip and renders refined gold/ivory text 
     fill() {},
     stroke() {},
     drawImage() {},
-    clip() { clipCalls += 1; },
     set shadowBlur(v) { if (v > 0) shadowBlurSet += 1; },
     measureText(t) { return { width: String(t).length * 10 }; },
     fillText(t) { fills.push({ text: String(t), fill: this.fillStyle }); },
     strokeText() {},
   };
+  const ctx = new Proxy(baseCtx, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && !(prop in target)) {
+        unexpectedMembers.push(prop);
+        return () => {};
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  });
 
   const layout = computeDetailLayout(BASELINE_390.box, BASELINE_390.designPerCss);
   drawPlayHud(
@@ -98,7 +106,7 @@ test('drawPlayHud uses zero shadowBlur/clip and renders refined gold/ivory text 
     'normal'
   );
 
-  assert.equal(clipCalls, 0, 'HUD draw path must not call ctx.clip()');
+  assert.deepEqual(unexpectedMembers, [], 'HUD draw path must only use allowlisted safe Canvas 2D members');
   assert.equal(shadowBlurSet, 0, 'HUD draw path must not use shadowBlur');
   assert.ok(fills.some((f) => f.text === '第 1 阶' && f.fill === HUD_STYLE.gilt), 'stage eyebrow uses gilt');
   assert.ok(fills.some((f) => f.text === '蝌蚪' && f.fill === HUD_STYLE.ivoryBright), 'stage name uses bright ivory');
