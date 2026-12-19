@@ -1,0 +1,47 @@
+{
+  "videoDur": 84.87,
+  "trimStart": 0,
+  "totalRaw": 84.845,
+  "targetTotal": 20,
+  "avgSpeed": 4.24225,
+  "fullDur": 20,
+  "fullSize": 15312200,
+  "smallSize": 3095205,
+  "segs": [
+    {
+      "name": "cover",
+      "start": 0,
+      "end": 2.867,
+      "target": 1.8,
+      "speed": 1.5927777777777776
+    },
+    {
+      "name": "gameplay",
+      "start": 2.867,
+      "end": 73.244,
+      "target": 12.2,
+      "speed": 5.7686065573770495
+    },
+    {
+      "name": "dragon_delay",
+      "start": 73.244,
+      "end": 75.846,
+      "target": 1.2,
+      "speed": 2.1683333333333366
+    },
+    {
+      "name": "ceremony",
+      "start": 75.846,
+      "end": 81.345,
+      "target": 3,
+      "speed": 1.8329999999999984
+    },
+    {
+      "name": "settlement",
+      "start": 81.345,
+      "end": 84.845,
+      "target": 1.8,
+      "speed": 1.9444444444444444
+    }
+  ]
+}
