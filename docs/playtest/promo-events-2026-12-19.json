@@ -1,0 +1,829 @@
+{
+  "url": "https://openfolio.uk/bigfish/",
+  "pageTitle": "神龙：吞噬进化",
+  "W": 540,
+  "H": 960,
+  "DSF": 2,
+  "rawVideoFile": "session-raw.mp4",
+  "receivedFrames": 4893,
+  "writtenFrames": 2546,
+  "recordedAt": "2026-12-19T05:59:12.081Z",
+  "rawVideoBytes": 111533186,
+  "won": true,
+  "attempts": [
+    {
+      "attempt": 1,
+      "startMs": 6364,
+      "stageUp": {
+        "1": 0,
+        "2": 1.36,
+        "3": 4.82,
+        "4": 16.24,
+        "5": 23.5,
+        "6": 38.29,
+        "7": 52.89,
+        "8": 69.67
+      },
+      "hits": [],
+      "endMs": 78868,
+      "result": "victory",
+      "eaten": 76,
+      "minGap": 0.12350408819985592,
+      "ticks": 925,
+      "dangerTicks": 272
+    }
+  ],
+  "events": [
+    {
+      "t": 1,
+      "vSec": 0,
+      "type": "nav_start",
+      "url": "https://openfolio.uk/bigfish/"
+    },
+    {
+      "t": 2998,
+      "vSec": 0,
+      "type": "cover_ready",
+      "pageTitle": "神龙：吞噬进化",
+      "viewportCheck": {
+        "innerWidth": 540,
+        "innerHeight": 960,
+        "dpr": 2,
+        "canvasW": 1080,
+        "canvasH": 1920,
+        "mq680": true
+      },
+      "audioCover": {
+        "src": null,
+        "created": false,
+        "desired": false,
+        "muted": false,
+        "paused": true,
+        "loop": false,
+        "volume": 0,
+        "targetVolume": 0.38,
+        "currentTime": 0,
+        "duration": 0,
+        "readyState": 0,
+        "pageHidden": false,
+        "failed": false
+      },
+      "coverInfo": {
+        "imgs": [
+          {
+            "src": "./cover/title.svg",
+            "complete": true,
+            "naturalWidth": 278,
+            "naturalHeight": 150
+          },
+          {
+            "src": "./cover/ascension.webp",
+            "complete": true,
+            "naturalWidth": 1080,
+            "naturalHeight": 1920
+          },
+          {
+            "src": "./cover/evolution.webp",
+            "complete": true,
+            "naturalWidth": 1280,
+            "naturalHeight": 128
+          }
+        ],
+        "startBtnText": "开始游戏",
+        "startBtnRect": {
+          "x": 82,
+          "y": 820,
+          "w": 375,
+          "h": 89
+        },
+        "fontsLoaded": []
+      }
+    },
+    {
+      "t": 5889,
+      "vSec": 2.867,
+      "type": "start_click",
+      "attemptNext": 1
+    },
+    {
+      "t": 6364,
+      "vSec": 3.342,
+      "type": "mode",
+      "from": "title",
+      "to": "playing"
+    },
+    {
+      "t": 6364,
+      "vSec": 3.342,
+      "type": "attempt_start",
+      "attempt": 1
+    },
+    {
+      "t": 6366,
+      "vSec": 3.344,
+      "type": "audio_playing",
+      "audioPlaying": {
+        "src": "./audio/bgm.mp3",
+        "created": true,
+        "desired": true,
+        "muted": false,
+        "paused": false,
+        "loop": true,
+        "volume": 0.38,
+        "targetVolume": 0.38,
+        "currentTime": 0.003,
+        "duration": 45.334,
+        "readyState": 3,
+        "pageHidden": false,
+        "failed": false
+      }
+    },
+    {
+      "t": 6489,
+      "vSec": 3.467,
+      "type": "sample",
+      "stage": 1,
+      "name": "蝌蚪",
+      "xp": 0,
+      "xpToNext": 40,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 59,
+      "victoryPending": false
+    },
+    {
+      "t": 7722,
+      "vSec": 4.7,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 2,
+      "name": "青蛙",
+      "lives": 3,
+      "sec": 1.36,
+      "eaten": 4
+    },
+    {
+      "t": 11182,
+      "vSec": 8.16,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 3,
+      "name": "金鱼",
+      "lives": 3,
+      "sec": 4.82,
+      "eaten": 10
+    },
+    {
+      "t": 11536,
+      "vSec": 8.514,
+      "type": "sample",
+      "stage": 3,
+      "name": "金鱼",
+      "xp": 2,
+      "xpToNext": 192,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 16556,
+      "vSec": 13.534,
+      "type": "sample",
+      "stage": 3,
+      "name": "金鱼",
+      "xp": 140,
+      "xpToNext": 192,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 21587,
+      "vSec": 18.565,
+      "type": "sample",
+      "stage": 3,
+      "name": "金鱼",
+      "xp": 176,
+      "xpToNext": 192,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 22602,
+      "vSec": 19.58,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 4,
+      "name": "鲨鱼",
+      "lives": 3,
+      "sec": 16.24,
+      "eaten": 20
+    },
+    {
+      "t": 26637,
+      "vSec": 23.615,
+      "type": "sample",
+      "stage": 4,
+      "name": "鲨鱼",
+      "xp": 226,
+      "xpToNext": 420,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 29868,
+      "vSec": 26.846,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 5,
+      "name": "鲸鱼",
+      "lives": 3,
+      "sec": 23.5,
+      "eaten": 32
+    },
+    {
+      "t": 31650,
+      "vSec": 28.628,
+      "type": "sample",
+      "stage": 5,
+      "name": "鲸鱼",
+      "xp": 198,
+      "xpToNext": 880,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 36658,
+      "vSec": 33.636,
+      "type": "sample",
+      "stage": 5,
+      "name": "鲸鱼",
+      "xp": 460,
+      "xpToNext": 880,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 41717,
+      "vSec": 38.695,
+      "type": "sample",
+      "stage": 5,
+      "name": "鲸鱼",
+      "xp": 772,
+      "xpToNext": 880,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 44651,
+      "vSec": 41.629,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 6,
+      "name": "鲲",
+      "lives": 3,
+      "sec": 38.29,
+      "eaten": 46
+    },
+    {
+      "t": 46719,
+      "vSec": 43.697,
+      "type": "sample",
+      "stage": 6,
+      "name": "鲲",
+      "xp": 434,
+      "xpToNext": 1800,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 51728,
+      "vSec": 48.706,
+      "type": "sample",
+      "stage": 6,
+      "name": "鲲",
+      "xp": 1034,
+      "xpToNext": 1800,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 56753,
+      "vSec": 53.731,
+      "type": "sample",
+      "stage": 6,
+      "name": "鲲",
+      "xp": 1344,
+      "xpToNext": 1800,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 59250,
+      "vSec": 56.228,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 7,
+      "name": "鹏",
+      "lives": 3,
+      "sec": 52.89,
+      "eaten": 59
+    },
+    {
+      "t": 61818,
+      "vSec": 58.796,
+      "type": "sample",
+      "stage": 7,
+      "name": "鹏",
+      "xp": 634,
+      "xpToNext": 3600,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 66850,
+      "vSec": 63.828,
+      "type": "sample",
+      "stage": 7,
+      "name": "鹏",
+      "xp": 1704,
+      "xpToNext": 3600,
+      "lives": 3,
+      "mode": "chase+avoid",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 71936,
+      "vSec": 68.914,
+      "type": "sample",
+      "stage": 7,
+      "name": "鹏",
+      "xp": 2104,
+      "xpToNext": 3600,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": false
+    },
+    {
+      "t": 76032,
+      "vSec": 73.01,
+      "type": "stage_up",
+      "attempt": 1,
+      "stage": 8,
+      "name": "神龙",
+      "lives": 3,
+      "sec": 69.67,
+      "eaten": 74
+    },
+    {
+      "t": 76266,
+      "vSec": 73.244,
+      "type": "dragon_delay_start",
+      "attempt": 1,
+      "stage": 8,
+      "victoryDelayTimer": 2.78
+    },
+    {
+      "t": 77333,
+      "vSec": 74.311,
+      "type": "sample",
+      "stage": 8,
+      "name": "神龙",
+      "xp": 0,
+      "xpToNext": null,
+      "lives": 3,
+      "mode": "chase",
+      "creatures": 16,
+      "fps": 60,
+      "victoryPending": true
+    },
+    {
+      "t": 78825,
+      "vSec": 75.803,
+      "type": "mode",
+      "from": "playing",
+      "to": "victory"
+    },
+    {
+      "t": 78868,
+      "vSec": 75.846,
+      "type": "victory_ceremony_start",
+      "attempt": 1,
+      "sec": 72.5,
+      "stats": {
+        "eatenCount": 76,
+        "totalXp": 7796,
+        "killedByStage": null,
+        "killedByName": null,
+        "eatenByStage": {
+          "1": 9,
+          "2": 13,
+          "3": 11,
+          "4": 12,
+          "5": 12,
+          "6": 11,
+          "7": 8
+        }
+      },
+      "survivedSeconds": 70.06
+    },
+    {
+      "t": 78868,
+      "vSec": 75.846,
+      "type": "victory_phase",
+      "phase": "ceremony",
+      "afterVictoryMs": 0,
+      "totalFrames": 132,
+      "uniqueFrames": 127,
+      "endedReason": null,
+      "vicTime": "01:10",
+      "vicEaten": "76"
+    },
+    {
+      "t": 83391,
+      "vSec": 80.369,
+      "type": "victory_phase",
+      "phase": "merging",
+      "afterVictoryMs": 4523,
+      "totalFrames": 132,
+      "uniqueFrames": 127,
+      "endedReason": null,
+      "vicTime": "01:10",
+      "vicEaten": "0"
+    },
+    {
+      "t": 84367,
+      "vSec": 81.345,
+      "type": "victory_phase",
+      "phase": "result",
+      "afterVictoryMs": 5499,
+      "totalFrames": 132,
+      "uniqueFrames": 127,
+      "endedReason": "ended",
+      "vicTime": "01:10",
+      "vicEaten": "76"
+    },
+    {
+      "t": 84368,
+      "vSec": 81.346,
+      "type": "ceremony_done",
+      "cerStats": {
+        "renderer": "canvas-webp-sequence",
+        "resolution": "720x1280",
+        "targetFps": 24,
+        "totalFrames": 132,
+        "uniqueFrames": 127,
+        "prefetchStartedAt": 63266.5,
+        "prefetchReadyAt": 64960.700000047684,
+        "prefetchDurationMs": 1694,
+        "playRequestedAt": 78813.79999995232,
+        "playStartedAt": 78830,
+        "startupLatencyMs": 16,
+        "mergeStartedAt": 83345.8,
+        "endedReason": "ended",
+        "lastError": null,
+        "playing": false,
+        "hasDrawnFirst": true,
+        "merging": false,
+        "currentFrame": 131,
+        "drawnFrames": 46,
+        "currentTime": 5.5,
+        "duration": 5.5,
+        "progress": 1,
+        "fetchedFrames": 65,
+        "decodedTotal": 45,
+        "failedFrames": 0,
+        "activeDecodedFrames": 0,
+        "peakDecodedFrames": 12,
+        "activeRgbaMB": 0,
+        "peakRgbaMB": 42.19,
+        "prefetchActive": false,
+        "prefetchDone": false,
+        "phase": "result",
+        "hasVideoElement": false,
+        "canvasWidth": 720,
+        "canvasHeight": 1280
+      },
+      "afterVictoryMs": 5500
+    },
+    {
+      "t": 85865,
+      "vSec": 82.843,
+      "type": "settlement_captured",
+      "afterVictoryMs": 6997
+    },
+    {
+      "t": 87867,
+      "vSec": 84.845,
+      "type": "end",
+      "won": true,
+      "attempts": 1,
+      "audioEnd": {
+        "src": "./audio/bgm.mp3",
+        "created": true,
+        "desired": true,
+        "muted": false,
+        "paused": false,
+        "loop": true,
+        "volume": 0.28,
+        "targetVolume": 0.28,
+        "currentTime": 36.096,
+        "duration": 45.334,
+        "readyState": 4,
+        "pageHidden": false,
+        "failed": false
+      },
+      "consoleIssueCount": 0
+    }
+  ],
+  "perf": [
+    {
+      "attempt": 1,
+      "stage": 1,
+      "game": {
+        "samples": 81,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 11.73,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 82,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 2,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 26.19,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 207,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 3,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 78.36,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 685,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 4,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 170.97,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 436,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 5,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 220.24,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 887,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 6,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 104.31,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 876,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.7,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 7,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 104.31,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 1007,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    },
+    {
+      "attempt": 1,
+      "stage": 7,
+      "game": {
+        "samples": 180,
+        "fps": 60,
+        "avgMs": 16.67,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "p99Ms": 16.8,
+        "maxMs": 16.8,
+        "longFrames33": 0,
+        "longFrames33Pct": 0,
+        "spriteRgbaMB": 44.07,
+        "canvasSize": "1080x1920",
+        "dpr": 2
+      },
+      "raf": {
+        "n": 171,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.8,
+        "longtasks": 1
+      }
+    }
+  ],
+  "consoleIssues": [],
+  "modeCount": {
+    "title": 1,
+    "playing": 925,
+    "victory": 1
+  },
+  "audioCover": {
+    "src": null,
+    "created": false,
+    "desired": false,
+    "muted": false,
+    "paused": true,
+    "loop": false,
+    "volume": 0,
+    "targetVolume": 0.38,
+    "currentTime": 0,
+    "duration": 0,
+    "readyState": 0,
+    "pageHidden": false,
+    "failed": false
+  },
+  "audioEnd": {
+    "src": "./audio/bgm.mp3",
+    "created": true,
+    "desired": true,
+    "muted": false,
+    "paused": false,
+    "loop": true,
+    "volume": 0.28,
+    "targetVolume": 0.28,
+    "currentTime": 36.096,
+    "duration": 45.334,
+    "readyState": 4,
+    "pageHidden": false,
+    "failed": false
+  }
+}
